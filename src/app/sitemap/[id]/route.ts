@@ -43,6 +43,7 @@ export async function GET(
             const staticUrls = [
                 '',
                 '/trouver-installateur',
+                '/espace-pro',
                 '/bureau-etude',
                 ...(isMoroccoHost ? [] : ['/diagnostic-immobilier']),
                 '/la-solution-gainable',
@@ -50,7 +51,7 @@ export async function GET(
                 '/faq-visibilite-referencement',
                 '/labels',
                 '/materiel',
-                '/articles',
+                ...(isMoroccoHost ? [] : ['/articles']),
                 '/plan-du-site',
                 '/contact',
             ].map(r => `  <url><loc>${baseUrl}${r}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>${r === '' ? '1.0' : '0.8'}</priority></url>`);
@@ -59,7 +60,16 @@ export async function GET(
             const [experts, artisanArticles] = await withDbRetry(() =>
                 Promise.all([
                     prisma.expert.findMany({
-                        where: { status: 'active' },
+                        where: {
+                            status: 'active',
+                            ...(isMoroccoHost ? {
+                                OR: [
+                                    { pays: { equals: 'Maroc', mode: 'insensitive' } },
+                                    { pays: { equals: 'Morocco', mode: 'insensitive' } },
+                                    { pays: { equals: 'MA', mode: 'insensitive' } }
+                                ]
+                            } : {})
+                        },
                         select: { slug: true }
                     }),
                     prisma.article.findMany({
@@ -81,7 +91,7 @@ export async function GET(
                 `  <url><loc>${baseUrl}/pro/${e.slug}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`
             );
 
-            const artisanArticleUrls = artisanArticles.map(a =>
+            const artisanArticleUrls = isMoroccoHost ? [] : artisanArticles.map(a =>
                 `  <url><loc>${baseUrl}/entreprise/${a.expert.slug}/articles/${a.slug}</loc><lastmod>${a.updatedAt.toISOString()}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
             );
 
@@ -92,7 +102,7 @@ export async function GET(
                 `  <url><loc>${baseUrl}/materiel/${toSlug(p.manufacturerSku)}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.85</priority></url>`
             );
 
-            // 4. Cities (Deduplicated)
+            // 4. Cities (Deduplicated & Segmented by Country)
             const { CITIES_100 } = await import('@/data/cities-100');
             const { CITIES_EXTENDED } = await import('@/data/cities-extended');
             const { CITIES_MEDIUM } = await import('@/data/cities-medium');
@@ -104,7 +114,10 @@ export async function GET(
                     uniqueCitiesMap.set(c.slug, c);
                 }
             });
-            const ALL_CITIES = Array.from(uniqueCitiesMap.values());
+            const allExtractedCities = Array.from(uniqueCitiesMap.values());
+            const ALL_CITIES = isMoroccoHost
+                ? allExtractedCities.filter(c => c.country === 'MA')
+                : allExtractedCities.filter(c => c.country !== 'MA');
 
             const regionSet = new Set(ALL_CITIES.map(c => c.region).filter(Boolean));
             const regionUrls = [...regionSet].map(r =>
@@ -118,6 +131,17 @@ export async function GET(
             xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.join('\n')}\n</urlset>`;
 
         } else if (id >= 1) {
+            const isMoroccoHost = host.includes('gainable.ma');
+            if (isMoroccoHost) {
+                // Morocco has all pages consolidated in sitemap 0 for 100% crawl efficiency and 0 index bloat
+                return new NextResponse(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>`, {
+                    status: 200,
+                    headers: {
+                        'Content-Type': 'application/xml; charset=utf-8',
+                        'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+                    },
+                });
+            }
             // All published articles remain in sitemaps 1..12 (zero pages lost), protected by withDbRetry against empty responses
             const chunkSize = 5000;
             const skip = (id - 1) * chunkSize;

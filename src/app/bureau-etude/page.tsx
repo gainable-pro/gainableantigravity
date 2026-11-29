@@ -4,25 +4,49 @@ import { Check, ClipboardList, Thermometer, Users, FileText, Lightbulb, Phone } 
 import Link from "next/link";
 
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 
-export const metadata: Metadata = {
-    title: "Bureau d’étude CVC & thermique : climatisation gainable | Gainable.fr",
-    description: "Trouvez un bureau d’étude CVC et thermique pour vos projets de climatisation gainable, tertiaire ou résidentiel (RE2020, rénovation) avec Gainable.fr.",
-    openGraph: {
-        title: "Bureau d’étude CVC & thermique : climatisation gainable | Gainable.fr",
-        description: "Trouvez un bureau d’étude CVC et thermique pour vos projets de climatisation gainable, tertiaire ou résidentiel (RE2020, rénovation) avec Gainable.fr.",
-        images: ['/gainable-fr-bureau-etude-thermique-hero.png'],
-        type: 'website',
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: "Bureau d’étude CVC & thermique : climatisation gainable | Gainable.fr",
-        description: "Trouvez un bureau d’étude CVC et thermique pour vos projets de climatisation gainable, tertiaire ou résidentiel (RE2020, rénovation) avec Gainable.fr.",
-    },
-    alternates: {
-        canonical: "https://www.gainable.fr/bureau-etude",
-    }
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const host = (headerList.get('host') || '').toLowerCase();
+    const isMorocco = host.includes('gainable.ma');
+    const baseUrl = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+    const siteName = isMorocco ? 'Gainable.ma' : 'Gainable.fr';
+
+    const title = isMorocco
+        ? "Bureau d’étude CVC & thermique : climatisation & VRV Maroc | Gainable.ma"
+        : "Bureau d’étude CVC & thermique : climatisation gainable | Gainable.fr";
+
+    const description = isMorocco
+        ? "Trouvez un bureau d’étude CVC et thermique pour vos projets de climatisation gainable, VRV et tertiaire au Maroc (études d'exécution, bilans thermiques)."
+        : "Trouvez un bureau d’étude CVC et thermique pour vos projets de climatisation gainable, tertiaire ou résidentiel (RE2020, rénovation) avec Gainable.fr.";
+
+    return {
+        title,
+        description,
+        openGraph: {
+            title,
+            description,
+            images: ['/gainable-fr-bureau-etude-thermique-hero.png'],
+            type: 'website',
+            siteName,
+            locale: isMorocco ? 'fr_MA' : 'fr_FR'
+        },
+        twitter: {
+            card: "summary_large_image",
+            title,
+            description,
+        },
+        alternates: {
+            canonical: `${baseUrl}/bureau-etude`,
+            languages: {
+                'fr-MA': 'https://www.gainable.ma/bureau-etude',
+                'ar-MA': 'https://www.gainable.ma/bureau-etude?lang=ar',
+                'fr-FR': 'https://www.gainable.fr/bureau-etude',
+            }
+        }
+    };
+}
 
 export default function BureauEtudePage() {
     // JSON-LD for SEO

@@ -1,3 +1,4 @@
+import { Metadata } from "next";
 import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +11,47 @@ import Link from "next/link";
 import Image from "next/image";
 import { headers } from "next/headers";
 import { ProPricingSection } from "@/components/features/pricing/pro-pricing-section";
+
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const host = (headerList.get("host") || "").toLowerCase();
+    const isMaroc = host.includes("gainable.ma");
+    const baseUrl = isMaroc ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+
+    const title = isMaroc
+        ? "Espace Pro Installateurs CVC & Froid au Maroc | Gainable.ma"
+        : "Espace Pro - Devenez Partenaire Gainable.fr | Climatisation & PAC";
+
+    const description = isMaroc
+        ? "Rejoignez le réseau n°1 des experts en génie climatique au Maroc. Visibilité qualifiée pour chantiers de climatisation gainable et VRV (villas, riads, tertiaire). 0% commission."
+        : "Rejoignez le premier réseau dédié à la climatisation gainable. Pas de commissions, juste des clients qualifiés et des outils professionnels.";
+
+    return {
+        title,
+        description,
+        keywords: isMaroc ? [
+            'espace pro climatisation maroc',
+            'adhesion installateur cvc maroc',
+            'reseau frigoriste casablanca',
+            'climatisation gainable marrakech',
+            'expert cvc maroc'
+        ] : [
+            'espace pro gainable',
+            'partenaire installateur',
+            'adhesion climatisation'
+        ],
+        alternates: {
+            canonical: `${baseUrl}/espace-pro`,
+        },
+        openGraph: {
+            title,
+            description,
+            url: `${baseUrl}/espace-pro`,
+            siteName: isMaroc ? 'Gainable.ma' : 'Gainable.fr',
+            locale: isMaroc ? 'fr_MA' : 'fr_FR'
+        }
+    };
+}
 
 export default async function EspaceProPage() {
     const headerList = await headers();

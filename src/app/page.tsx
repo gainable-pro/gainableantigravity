@@ -31,17 +31,42 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     const targetCountryCode = urlCountry ? (Object.keys(countryMap).find(k => countryMap[k] === urlCountry) || countryCode) : countryCode;
     const targetCountryName = countryMap[targetCountryCode] || "France";
 
+    const host = (headerList.get("host") || "").toLowerCase();
+    const isMorocco = host.includes("gainable.ma") || targetCountryCode === "MA";
+
     // Dynamic Title optimized for CTR (<60 chars) & Exact Match Keywords
-    const title = `Installateur de Climatisation Réversible & PAC | Expert Gainable.fr`;
+    const title = isMorocco
+        ? `Climatisation Gainable & VRV Maroc | Annuaire N°1 Installateurs CVC - Gainable.ma`
+        : `Installateur de Climatisation Réversible & PAC | Expert Gainable.fr`;
 
     // Meta Description optimized for CTR (150-160 chars)
-    const description = `Trouvez un installateur de climatisation réversible, pompe à chaleur & gainable certifié RGE en ${targetCountryName}. Devis gratuit & pros CVC vérifiés.`;
+    const description = isMorocco
+        ? `Trouvez un installateur certifié de climatisation gainable, VRV/DRV et pompe à chaleur au Maroc. Devis gratuit pour villa, riad, commerce & tertiaire (Casablanca, Rabat, Marrakech, Tanger...).`
+        : `Trouvez un installateur de climatisation réversible, pompe à chaleur & gainable certifié RGE en ${targetCountryName}. Devis gratuit & pros CVC vérifiés.`;
 
-    const canonicalUrl = 'https://www.gainable.fr/';
+    const canonicalUrl = isMorocco ? 'https://www.gainable.ma/' : 'https://www.gainable.fr/';
 
     return {
         title,
         description,
+        keywords: isMorocco ? [
+            'climatisation maroc',
+            'climatisation gainable maroc',
+            'installateur climatisation casablanca',
+            'climatisation villa marrakech',
+            'prix clim gainable maroc',
+            'vrv maroc',
+            'expert cvc maroc',
+            'frigoriste rabat',
+            'pompe a chaleur maroc',
+            'annuaire climatisation maroc'
+        ] : [
+            'climatisation reversible',
+            'pompe a chaleur',
+            'gainable',
+            'installateur rge',
+            'devis climatisation'
+        ],
         alternates: {
             canonical: canonicalUrl,
             languages: {
@@ -49,12 +74,15 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
                 'fr-CH': 'https://www.gainable.ch',
                 'fr-BE': 'https://www.gainable.be',
                 'fr-MA': 'https://www.gainable.ma',
-                'fr-CA': 'https://www.gainable.ca',
+                'ar-MA': 'https://www.gainable.ma/?lang=ar',
             },
         },
         openGraph: {
             title,
             description,
+            url: canonicalUrl,
+            siteName: isMorocco ? 'Gainable.ma' : 'Gainable.fr',
+            locale: isMorocco ? 'fr_MA' : 'fr_FR',
             images: ['/gainable-fr-climatisation-pompe-a-chaleur-hero.png'],
         }
     };

@@ -9,17 +9,20 @@ export async function GET(request: Request) {
     const baseUrl = `${protocol}://${host}`;
     const now = new Date().toISOString();
 
-    let totalSitemapsCount = 13;
-    try {
-        const articleCount = await withDbRetry(() =>
-            prisma.article.count({
-                where: { status: 'PUBLISHED' }
-            })
-        );
-        const articleSitemaps = Math.max(1, Math.ceil(articleCount / 5000));
-        totalSitemapsCount = 1 + articleSitemaps;
-    } catch (e) {
-        console.error("Error fetching article count for sitemap-index:", e);
+    const isMoroccoHost = host.includes('gainable.ma');
+    let totalSitemapsCount = isMoroccoHost ? 1 : 13;
+    if (!isMoroccoHost) {
+        try {
+            const articleCount = await withDbRetry(() =>
+                prisma.article.count({
+                    where: { status: 'PUBLISHED' }
+                })
+            );
+            const articleSitemaps = Math.max(1, Math.ceil(articleCount / 5000));
+            totalSitemapsCount = 1 + articleSitemaps;
+        } catch (e) {
+            console.error("Error fetching article count for sitemap-index:", e);
+        }
     }
 
     const sitemaps = Array.from({ length: totalSitemapsCount }, (_, i) =>

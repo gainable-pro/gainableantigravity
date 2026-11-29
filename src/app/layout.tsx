@@ -16,58 +16,75 @@ export const viewport = {
   initialScale: 1,
 };
 
-export const metadata: Metadata = {
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "Gainable.fr",
-  },
-  metadataBase: new URL('https://www.gainable.fr'),
-  title: {
-    default: "Gainable.fr - Trouvez votre Installateur de Climatisation Gainable & VRV",
-    template: "%s"
-  },
-  description: "La première plateforme de mise en relation d'experts en climatisation gainable & VRV. Trouvez un installateur, un bureau d'étude ou un diagnostiqueur certifié.",
-  alternates: {
-    canonical: './',
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'fr_FR',
-    url: 'https://www.gainable.fr',
-    siteName: 'Gainable.fr',
-    images: [{ url: '/assets/logo-share.png', width: 1200, height: 630, alt: 'Gainable.fr - Plateforme Nationale Climatisation Gainable & Pompes à Chaleur RGE' }],
-  },
-  icons: {
-    icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-    ],
-    shortcut: '/favicon.ico',
-    apple: [
-      { url: '/icon-512.png', sizes: '180x180', type: 'image/png' },
-    ],
-  },
-  verification: {
-    google: [
-      "N7eNofZ3dnrFYXk25IifYUbpEfWQ3WacFoGmmNFABSo",
-      "N7eNofZ3dnrFYXk25IIYUbpEIWQ3WacFoGn",
-      "7CpozW1B0HyKKwPSynXwVeV6-y7CK65t7Lb6MpMINgE",
-    ],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+export async function generateMetadata(): Promise<Metadata> {
+  const headerList = await headers();
+  const host = (headerList.get("host") || "").toLowerCase();
+  const isMaroc = host.includes("gainable.ma");
+  const baseUrl = isMaroc ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+  const siteName = isMaroc ? 'Gainable.ma' : 'Gainable.fr';
+
+  return {
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: siteName,
+    },
+    metadataBase: new URL(baseUrl),
+    title: {
+      default: isMaroc
+        ? "Gainable.ma - Trouvez votre Installateur de Climatisation Gainable & VRV au Maroc"
+        : "Gainable.fr - Trouvez votre Installateur de Climatisation Gainable & VRV",
+      template: isMaroc ? "%s | Gainable.ma" : "%s | Gainable.fr"
+    },
+    description: isMaroc
+      ? "La première plateforme de mise en relation d'experts en climatisation gainable, VRV et pompes à chaleur au Maroc. Trouvez un installateur certifié pour villas, riads et tertiaire."
+      : "La première plateforme de mise en relation d'experts en climatisation gainable & VRV. Trouvez un installateur, un bureau d'étude ou un diagnostiqueur certifié.",
+    alternates: {
+      canonical: './',
+      languages: {
+        'fr-MA': 'https://www.gainable.ma',
+        'ar-MA': 'https://www.gainable.ma?lang=ar',
+        'fr-FR': 'https://www.gainable.fr',
+      }
+    },
+    openGraph: {
+      type: 'website',
+      locale: isMaroc ? 'fr_MA' : 'fr_FR',
+      url: baseUrl,
+      siteName: siteName,
+      images: [{ url: '/assets/logo-share.png', width: 1200, height: 630, alt: `${siteName} - Plateforme Climatisation Gainable & Pompes à Chaleur` }],
+    },
+    icons: {
+      icon: [
+        { url: '/favicon.ico', sizes: 'any' },
+        { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+      ],
+      shortcut: '/favicon.ico',
+      apple: [
+        { url: '/icon-512.png', sizes: '180x180', type: 'image/png' },
+      ],
+    },
+    verification: {
+      google: [
+        "N7eNofZ3dnrFYXk25IifYUbpEfWQ3WacFoGmmNFABSo",
+        "N7eNofZ3dnrFYXk25IIYUbpEIWQ3WacFoGn",
+        "7CpozW1B0HyKKwPSynXwVeV6-y7CK65t7Lb6MpMINgE",
+      ],
+    },
+    robots: {
       index: true,
       follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
     },
-  },
-};
+  };
+}
 
 import { CookieBanner } from "@/components/layout/CookieBanner";
 import { PWAInstall } from "@/components/pwa/PWAInstall";

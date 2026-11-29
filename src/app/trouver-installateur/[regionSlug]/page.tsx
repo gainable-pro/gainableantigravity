@@ -27,12 +27,28 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     if (!citiesInRegion.length) return {};
 
     const regionName = citiesInRegion[0].region;
+    const isMoroccoRegion = citiesInRegion.some(c => c.country === 'MA');
+    const baseUrl = isMoroccoRegion ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+
+    const title = isMoroccoRegion
+        ? `Installateurs Climatisation Gainable & VRV en ${regionName} | Gainable.ma`
+        : `Trouvez votre Installateur Climatisation & Pompe à Chaleur en ${regionName}`;
+
+    const description = isMoroccoRegion
+        ? `Trouvez les meilleurs frigoristes et entreprises CVC certifiées en région ${regionName}. Devis gratuit en Dirhams pour villas, riads et locaux tertiaires.`
+        : `Comparez les meilleurs artisans et installateurs RGE certifiés Gainable pour votre projet de climatisation ou de chauffage en ${regionName}. Obtenez un devis local gratuit.`;
 
     return {
-        title: `Trouvez votre Installateur Climatisation & Pompe à Chaleur en ${regionName}`,
-        description: `Comparez les meilleurs artisans et installateurs RGE certifiés Gainable pour votre projet de climatisation ou de chauffage en ${regionName}. Obtenez un devis local gratuit.`,
+        title,
+        description,
         alternates: {
-            canonical: `https://www.gainable.fr/trouver-installateur/${regionSlug}`,
+            canonical: `${baseUrl}/trouver-installateur/${regionSlug}`,
+            ...(isMoroccoRegion ? {
+                languages: {
+                    'fr-MA': `https://www.gainable.ma/trouver-installateur/${regionSlug}`,
+                    'ar-MA': `https://www.gainable.ma/trouver-installateur/${regionSlug}?lang=ar`,
+                }
+            } : {})
         }
     };
 }
@@ -44,6 +60,7 @@ export default async function RegionPage({ params }: PageProps) {
     if (!citiesInRegion.length) notFound();
 
     const regionName = citiesInRegion[0].region;
+    const isMoroccoRegion = citiesInRegion.some(c => c.country === 'MA');
     
     // Group by department
     const byDepartment = citiesInRegion.reduce((acc, city) => {
@@ -70,10 +87,18 @@ export default async function RegionPage({ params }: PageProps) {
                     
                     <div className="relative z-10 w-full max-w-3xl">
                         <h1 className="text-4xl md:text-5xl font-extrabold text-[#1F2D3D] mb-6 tracking-tight tight-leading">
-                            Artisans Climatisation & PAC en <span className="text-[#D59B2B]">{regionName}</span>
+                            {isMoroccoRegion ? (
+                                <>Installateurs Climatisation & VRV en <span className="text-[#D59B2B]">{regionName}</span></>
+                            ) : (
+                                <>Artisans Climatisation & PAC en <span className="text-[#D59B2B]">{regionName}</span></>
+                            )}
                         </h1>
                         <p className="text-xl text-slate-600 leading-relaxed">
-                            Vous avez un projet d'installation ou de rénovation énergétique ? Découvrez la liste de nos <strong className="text-slate-800">artisans certifiés RGE Gainable</strong> intervenant en {regionName} pour réaliser votre devis gratuit.
+                            {isMoroccoRegion ? (
+                                <>Vous avez un projet d'équipement en climatisation ou VRV ? Découvrez la liste de nos <strong className="text-slate-800">artisans et frigoristes certifiés Gainable.ma</strong> intervenant en {regionName} pour réaliser votre devis gratuit en Dirhams.</>
+                            ) : (
+                                <>Vous avez un projet d'installation ou de rénovation énergétique ? Découvrez la liste de nos <strong className="text-slate-800">artisans certifiés RGE Gainable</strong> intervenant en {regionName} pour réaliser votre devis gratuit.</>
+                            )}
                         </p>
                     </div>
                 </div>

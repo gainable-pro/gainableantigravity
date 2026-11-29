@@ -1,7 +1,11 @@
 import { MetadataRoute } from 'next';
+import { headers } from 'next/headers';
 
-export default function robots(): MetadataRoute.Robots {
-    const baseUrl = 'https://www.gainable.fr';
+export default async function robots(): Promise<MetadataRoute.Robots> {
+    const headerList = await headers();
+    const host = (headerList.get('host') || '').toLowerCase();
+    const isMorocco = host.includes('gainable.ma');
+    const baseUrl = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
 
     return {
         rules: [

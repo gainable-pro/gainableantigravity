@@ -38,34 +38,58 @@ import Image from "next/image";
 import { VerifiedExpertBadge } from "@/components/ui/verified-expert-badge";
 import { ExpertShortVideoPlayer } from "@/components/features/video/ExpertShortVideoPlayer";
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 
-export const metadata: Metadata = {
-    title: "Label Expert Vérifié Gainable.fr : La Référence Qualité en Climatisation",
-    description: "Découvrez le label Expert Vérifié Gainable.fr : la protection officielle des particuliers contre les faux artisans, les fausses décennales et les abandons de SAV.",
-    openGraph: {
-        title: "Label Expert Vérifié Gainable.fr : La Référence Qualité en Climatisation",
-        description: "Découvrez le label Expert Vérifié Gainable.fr : la protection officielle des particuliers contre les faux artisans, les fausses décennales et les abandons de SAV.",
-        images: ['/gainable-fr-label-qualite-climatisation-rge.png'],
-        videos: [
-            {
-                url: "https://www.gainable.fr/videos/gainable-expert-short-fr.mp4",
-                secureUrl: "https://www.gainable.fr/videos/gainable-expert-short-fr.mp4",
-                type: "video/mp4",
-                width: 1920,
-                height: 1080,
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const host = (headerList.get('host') || '').toLowerCase();
+    const isMorocco = host.includes('gainable.ma');
+    const baseUrl = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+    const siteName = isMorocco ? 'Gainable.ma' : 'Gainable.fr';
+
+    const title = isMorocco
+        ? "Label Expert Vérifié Gainable.ma : La Référence Qualité CVC au Maroc"
+        : "Label Expert Vérifié Gainable.fr : La Référence Qualité en Climatisation";
+
+    const description = isMorocco
+        ? "Découvrez le label Expert Vérifié Gainable.ma : la charte qualité et la sélection rigoureuse des professionnels du génie climatique et frigoristes au Maroc."
+        : "Découvrez le label Expert Vérifié Gainable.fr : la protection officielle des particuliers contre les faux artisans, les fausses décennales et les abandons de SAV.";
+
+    return {
+        title,
+        description,
+        openGraph: {
+            title,
+            description,
+            images: ['/gainable-fr-label-qualite-climatisation-rge.png'],
+            videos: [
+                {
+                    url: `${baseUrl}/videos/gainable-expert-short-fr.mp4`,
+                    secureUrl: `${baseUrl}/videos/gainable-expert-short-fr.mp4`,
+                    type: "video/mp4",
+                    width: 1920,
+                    height: 1080,
+                }
+            ],
+            type: 'website',
+            siteName,
+            locale: isMorocco ? 'fr_MA' : 'fr_FR',
+        },
+        twitter: {
+            card: "summary_large_image",
+            title,
+            description,
+        },
+        alternates: {
+            canonical: `${baseUrl}/labels`,
+            languages: {
+                'fr-MA': 'https://www.gainable.ma/labels',
+                'ar-MA': 'https://www.gainable.ma/labels?lang=ar',
+                'fr-FR': 'https://www.gainable.fr/labels',
             }
-        ],
-        type: 'website',
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: "Label Expert Vérifié Gainable.fr : La Référence Qualité en Climatisation",
-        description: "Découvrez le label Expert Vérifié Gainable.fr : la protection officielle des particuliers contre les faux artisans, les fausses décennales et les abandons de SAV.",
-    },
-    alternates: {
-        canonical: "https://www.gainable.fr/labels",
-    }
-};
+        }
+    };
+}
 
 export default function LabelsPage() {
     return (

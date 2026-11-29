@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { MapPin, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { CITIES_100 } from "@/data/cities-100";
@@ -9,16 +10,66 @@ import { ItemListJsonLd } from '@/components/seo/JsonLd';
 
 export const revalidate = 3600;
 
-export const metadata: Metadata = {
-    title: "Annuaire Installateurs Climatisation Gainable RGE | Gainable.fr",
-    description: "Trouvez un installateur de climatisation réversible & pompe à chaleur gainable qualifié RGE près de chez vous. Annuaire vérifié par région.",
-    alternates: {
-        canonical: 'https://www.gainable.fr/trouver-installateur',
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const host = (headerList.get('host') || '').toLowerCase();
+    const isMorocco = host.includes('gainable.ma');
+
+    const title = isMorocco
+        ? "Annuaire Installateurs Climatisation Gainable & VRV Maroc | Gainable.ma"
+        : "Annuaire Installateurs Climatisation Gainable RGE | Gainable.fr";
+
+    const description = isMorocco
+        ? "Trouvez un installateur certifié de climatisation gainable, VRV/DRV ou pompe à chaleur au Maroc. Annuaire des professionnels CVC par ville et région (Casablanca, Rabat, Marrakech, Tanger...)."
+        : "Trouvez un installateur de climatisation réversible & pompe à chaleur gainable qualifié RGE près de chez vous. Annuaire vérifié par région.";
+
+    const canonicalUrl = isMorocco
+        ? 'https://www.gainable.ma/trouver-installateur'
+        : 'https://www.gainable.fr/trouver-installateur';
+
+    return {
+        title,
+        description,
+        keywords: isMorocco ? [
+            'annuaire climatisation maroc',
+            'installateur climatisation casablanca',
+            'frigoriste marrakech',
+            'societe climatisation rabat',
+            'climatisation gainable villa maroc',
+            'vrv maroc',
+            'devis climatisation dirhams'
+        ] : [
+            'annuaire climatisation',
+            'installateur rge',
+            'climatisation gainable'
+        ],
+        alternates: {
+            canonical: canonicalUrl,
+            languages: {
+                'fr-MA': 'https://www.gainable.ma/trouver-installateur',
+                'ar-MA': 'https://www.gainable.ma/trouver-installateur?lang=ar',
+                'fr-FR': 'https://www.gainable.fr/trouver-installateur',
+            }
+        },
+        openGraph: {
+            title,
+            description,
+            url: canonicalUrl,
+            siteName: isMorocco ? 'Gainable.ma' : 'Gainable.fr',
+            locale: isMorocco ? 'fr_MA' : 'fr_FR'
+        }
+    };
+}
 
 export default async function DirectoryPage() {
-    const ALL_CITIES = [...CITIES_100, ...CITIES_EXTENDED];
+    const headerList = await headers();
+    const host = (headerList.get('host') || '').toLowerCase();
+    const isMorocco = host.includes('gainable.ma');
+
+    const allRaw = [...CITIES_100, ...CITIES_EXTENDED];
+    const ALL_CITIES = isMorocco
+        ? allRaw.filter(c => c.country === 'MA')
+        : allRaw.filter(c => c.country !== 'MA');
     
     // Group cities by region
     const regionsMap = new Map<string, typeof ALL_CITIES>();
@@ -32,7 +83,16 @@ export default async function DirectoryPage() {
 
     const activeExperts = await withDbRetry(() =>
         prisma.expert.findMany({
-            where: { status: 'active' },
+            where: {
+                status: 'active',
+                ...(isMorocco ? {
+                    OR: [
+                        { pays: { equals: 'Maroc', mode: 'insensitive' } },
+                        { pays: { equals: 'Morocco', mode: 'insensitive' } },
+                        { pays: { equals: 'MA', mode: 'insensitive' } }
+                    ]
+                } : {})
+            },
             take: 12,
             select: {
                 slug: true,
@@ -47,8 +107,8 @@ export default async function DirectoryPage() {
     return (
         <div className="bg-slate-50 min-h-screen pb-20">
             <ItemListJsonLd
-                name="Annuaire Installateurs Climatisation Gainable RGE"
-                description="Liste des installateurs certifiés RGE répertoriés sur Gainable.fr"
+                name={isMorocco ? "Annuaire Installateurs Climatisation Gainable & VRV Maroc" : "Annuaire Installateurs Climatisation Gainable RGE"}
+                description={isMorocco ? "Liste des installateurs certifiés CVC et frigoristes répertoriés sur Gainable.ma" : "Liste des installateurs certifiés RGE répertoriés sur Gainable.fr"}
                 items={activeExperts.map(e => ({
                     name: e.nom_entreprise,
                     slug: e.slug,
@@ -62,13 +122,15 @@ export default async function DirectoryPage() {
                 <div className="max-w-6xl mx-auto text-center space-y-4">
                     <div className="inline-flex items-center gap-2 bg-[#D59B2B]/20 text-[#D59B2B] px-4 py-1.5 rounded-full text-sm font-semibold border border-[#D59B2B]/30">
                         <ShieldCheck className="w-4 h-4" />
-                        <span>Réseau National Vérifié RGE QualiPAC</span>
+                        <span>{isMorocco ? "Réseau National Vérifié CVC & Froid au Maroc" : "Réseau National Vérifié RGE QualiPAC"}</span>
                     </div>
                     <h1 className="text-3xl md:text-5xl font-bold tracking-tight">
-                        Annuaire des Installateurs de Climatisation Gainable
+                        {isMorocco ? "Annuaire des Installateurs Climatisation Gainable & VRV au Maroc" : "Annuaire des Installateurs de Climatisation Gainable"}
                     </h1>
                     <p className="text-slate-300 text-lg max-w-2xl mx-auto">
-                        Sélectionnez votre région ou votre ville pour contacter un artisan frigoriste certifié ou un bureau d'étude thermique qualifié.
+                        {isMorocco
+                            ? "Sélectionnez votre région ou ville au Maroc (Casablanca, Rabat, Marrakech, Tanger, Fès, Agadir...) pour contacter un artisan frigoriste ou bureau d'étude thermique qualifié."
+                            : "Sélectionnez votre région ou votre ville pour contacter un artisan frigoriste certifié ou un bureau d'étude thermique qualifié."}
                     </p>
                 </div>
             </div>
@@ -80,7 +142,7 @@ export default async function DirectoryPage() {
                     <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
                         <h2 className="text-2xl font-bold text-[#1F2D3D] mb-6 flex items-center gap-3">
                             <CheckCircle2 className="w-6 h-6 text-[#D59B2B]" />
-                            <span>Installateurs RGE à la Une</span>
+                            <span>{isMorocco ? "Installateurs CVC & Froid à la Une" : "Installateurs RGE à la Une"}</span>
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {activeExperts.map((exp) => (
@@ -105,7 +167,7 @@ export default async function DirectoryPage() {
                 {/* REGIONS & CITIES DIRECTORY GRID */}
                 <section className="space-y-8">
                     <h2 className="text-2xl font-bold text-[#1F2D3D] text-center">
-                        Trouver un Installateur par Région & Département
+                        {isMorocco ? "Trouver un Installateur par Région au Maroc" : "Trouver un Installateur par Région & Département"}
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {Array.from(regionsMap.entries()).map(([region, cities]) => (

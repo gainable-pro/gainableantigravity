@@ -4,25 +4,49 @@ import Link from "next/link";
 import Image from "next/image";
 
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 
-export const metadata: Metadata = {
-    title: "Pourquoi rejoindre Gainable.fr | Visibilité & chantiers pour experts CVC",
-    description: "Gainable.fr est un réseau d’experts vérifiés en climatisation, CVC et génie climatique. Augmentez votre visibilité, obtenez des contacts qualifiés et valorisez votre savoir-faire.",
-    openGraph: {
-        title: "Pourquoi rejoindre Gainable.fr | Visibilité & chantiers pour experts CVC",
-        description: "Gainable.fr est un réseau d’experts vérifiés en climatisation, CVC et génie climatique. Augmentez votre visibilité, obtenez des contacts qualifiés et valorisez votre savoir-faire.",
-        images: ['/images/relation-pro-client.png'],
-        type: 'website',
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: "Pourquoi rejoindre Gainable.fr | Visibilité & chantiers pour experts CVC",
-        description: "Gainable.fr est un réseau d’experts vérifiés en climatisation, CVC et génie climatique. Augmentez votre visibilité, obtenez des contacts qualifiés et valorisez votre savoir-faire.",
-    },
-    alternates: {
-        canonical: "https://www.gainable.fr/pourquoi-gainable",
-    }
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const host = (headerList.get('host') || '').toLowerCase();
+    const isMorocco = host.includes('gainable.ma');
+    const baseUrl = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+    const siteName = isMorocco ? 'Gainable.ma' : 'Gainable.fr';
+
+    const title = isMorocco
+        ? "Pourquoi choisir Gainable.ma | Réseau d'Experts CVC & Climatisation au Maroc"
+        : "Pourquoi rejoindre Gainable.fr | Visibilité & chantiers pour experts CVC";
+
+    const description = isMorocco
+        ? "Gainable.ma est le réseau d'experts vérifiés en climatisation gainable, VRV et génie climatique au Maroc. Contactez un artisan qualifié ou développez votre entreprise CVC."
+        : "Gainable.fr est un réseau d’experts vérifiés en climatisation, CVC et génie climatique. Augmentez votre visibilité, obtenez des contacts qualifiés et valorisez votre savoir-faire.";
+
+    return {
+        title,
+        description,
+        openGraph: {
+            title,
+            description,
+            images: ['/images/relation-pro-client.png'],
+            type: 'website',
+            siteName,
+            locale: isMorocco ? 'fr_MA' : 'fr_FR',
+        },
+        twitter: {
+            card: "summary_large_image",
+            title,
+            description,
+        },
+        alternates: {
+            canonical: `${baseUrl}/pourquoi-gainable`,
+            languages: {
+                'fr-MA': 'https://www.gainable.ma/pourquoi-gainable',
+                'ar-MA': 'https://www.gainable.ma/pourquoi-gainable?lang=ar',
+                'fr-FR': 'https://www.gainable.fr/pourquoi-gainable',
+            }
+        }
+    };
+}
 
 import { DemoModal } from "@/components/features/demo/DemoModal";
 import { PourquoiGainableVideoPlayer } from "@/components/features/video/PourquoiGainableVideoPlayer";

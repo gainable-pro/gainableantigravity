@@ -348,6 +348,29 @@ export default async function CityPage({ params }: PageProps) {
                         "text": item.a
                     }
                 }))
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": "Accueil",
+                        "item": siteDomain
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": isMorocco ? "Annuaire Maroc" : "Trouver un installateur",
+                        "item": `${siteDomain}/trouver-installateur`
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 3,
+                        "name": `Climatisation ${city.name}`,
+                        "item": `${siteDomain}/climatisation/${city.slug}`
+                    }
+                ]
             }
         ]
     };
