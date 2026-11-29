@@ -15,6 +15,25 @@ import { ContactWizard } from "@/components/features/contact/contact-wizard";
 import { NoResultsForm } from "./no-results-form";
 import { useCountry } from "@/components/layout/country-provider";
 import { GAINABLE_MA_I18N } from "@/lib/morocco-i18n";
+import { CountryFlag } from "@/components/ui/country-flag";
+
+const INTERNATIONAL_COUNTRIES = [
+    { value: "United Kingdom", label: "United Kingdom", code: "gb" },
+    { value: "United States", label: "United States", code: "us" },
+    { value: "Germany", label: "Germany", code: "de" },
+    { value: "Finland", label: "Finland", code: "fi" },
+    { value: "Spain", label: "Spain", code: "es" },
+    { value: "Italy", label: "Italy", code: "it" },
+    { value: "France", label: "France", code: "fr" },
+    { value: "Suisse", label: "Switzerland", code: "ch" },
+    { value: "Belgique", label: "Belgium", code: "be" },
+    { value: "Canada", label: "Canada", code: "ca" },
+    { value: "Australia", label: "Australia", code: "au" },
+    { value: "Maroc", label: "Morocco", code: "ma" },
+    { value: "Saudi Arabia", label: "Saudi Arabia", code: "sa" },
+    { value: "United Arab Emirates", label: "United Arab Emirates", code: "ae" },
+    { value: "Qatar", label: "Qatar", code: "qa" },
+];
 
 // Dynamically import Map to avoid SSR issues
 const SearchMap = dynamic(() => import("@/components/features/search-map"), {
@@ -135,37 +154,70 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
         }
     };
 
-    // Country selection with cross-platform redirection (Gainable.ma <-> Gainable.fr)
-    const handleCountrySelection = (item: string) => {
+    // Country selection with cross-platform redirection (Gainable.ma <-> Gainable.fr <-> DuctedExpert)
+    const handleCountrySelection = (countryValue: string, countryCode: string) => {
         if (typeof window !== "undefined") {
             const host = window.location.hostname.toLowerCase();
             const isMoroccoHost = host.includes("gainable.ma") || isMaroc;
 
-            // Si on est sur Gainable.ma et qu'on coche France, Suisse ou Belgique -> basculer immédiatement sur Gainable.fr
-            if (isMoroccoHost && ["France", "Suisse", "Belgique"].includes(item)) {
-                const currentParams = new URLSearchParams(window.location.search);
-                if (item === "France") {
+            // 1. France :
+            if (countryCode === "fr") {
+                if (isMoroccoHost) {
+                    const currentParams = new URLSearchParams(window.location.search);
                     currentParams.delete("country");
-                } else {
-                    currentParams.set("country", item);
+                    const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
+                    window.location.href = `https://www.gainable.fr${window.location.pathname}${qs}`;
+                    return;
                 }
-                const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
-                window.location.href = `https://www.gainable.fr${window.location.pathname}${qs}`;
+                setCountryFilter(countryFilter === "France" ? "" : "France");
                 return;
             }
 
-            // Si on est sur Gainable.fr et qu'on coche Maroc -> basculer immédiatement sur Gainable.ma
-            if (!isMoroccoHost && item === "Maroc") {
-                const currentParams = new URLSearchParams(window.location.search);
-                currentParams.delete("country");
-                const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
-                window.location.href = `https://www.gainable.ma${window.location.pathname}${qs}`;
+            // 2. Suisse :
+            if (countryCode === "ch") {
+                if (isMoroccoHost) {
+                    const currentParams = new URLSearchParams(window.location.search);
+                    currentParams.set("country", "Suisse");
+                    const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
+                    window.location.href = `https://www.gainable.fr${window.location.pathname}${qs}`;
+                    return;
+                }
+                setCountryFilter(countryFilter === "Suisse" ? "" : "Suisse");
                 return;
             }
+
+            // 3. Belgique :
+            if (countryCode === "be") {
+                if (isMoroccoHost) {
+                    const currentParams = new URLSearchParams(window.location.search);
+                    currentParams.set("country", "Belgique");
+                    const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
+                    window.location.href = `https://www.gainable.fr${window.location.pathname}${qs}`;
+                    return;
+                }
+                setCountryFilter(countryFilter === "Belgique" ? "" : "Belgique");
+                return;
+            }
+
+            // 4. Maroc :
+            if (countryCode === "ma") {
+                if (!isMoroccoHost) {
+                    const currentParams = new URLSearchParams(window.location.search);
+                    currentParams.delete("country");
+                    const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
+                    window.location.href = `https://www.gainable.ma${window.location.pathname}${qs}`;
+                    return;
+                }
+                setCountryFilter(countryFilter === "Maroc" ? "" : "Maroc");
+                return;
+            }
+
+            // 5. Autres pays internationaux (UK, USA, Allemagne, Finlande, etc.) -> DuctedExpert.com
+            window.location.href = `https://www.ductedexpert.com/?country=${encodeURIComponent(countryValue)}`;
+            return;
         }
 
-        // Comportement standard local
-        setCountryFilter(countryFilter === item ? "" : item);
+        setCountryFilter(countryFilter === countryValue ? "" : countryValue);
     };
 
     // Fetch Experts Logic
@@ -388,39 +440,40 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                 </div>
                             </FilterDropdown>
 
-                            {/* Filter: Pays */}
+                            {/* Filter: Pays (Même déroulé que DuctedExpert.com) */}
                             <FilterDropdown label={t.countryFilter || "Pays"} active={!!countryFilter}>
-                                <div className="space-y-1.5 min-w-[190px]">
-                                    {[
-                                        { name: "France", flag: "🇫🇷" },
-                                        { name: "Suisse", flag: "🇨🇭" },
-                                        { name: "Belgique", flag: "🇧🇪" },
-                                        { name: "Maroc", flag: "🇲🇦" },
-                                    ].map(({ name, flag }) => {
-                                        const isCrossRedirection = isMaroc
-                                            ? ["France", "Suisse", "Belgique"].includes(name)
-                                            : name === "Maroc";
+                                <div className="space-y-1 max-h-72 overflow-y-auto pr-1 min-w-[210px]">
+                                    {INTERNATIONAL_COUNTRIES.map((c) => {
+                                        const isChecked = countryFilter === c.value;
+                                        let badge: string | null = null;
+                                        if (isMaroc && ["fr", "ch", "be"].includes(c.code)) {
+                                            badge = ".FR ↗";
+                                        } else if (!isMaroc && c.code === "ma") {
+                                            badge = ".MA ↗";
+                                        } else if (!["fr", "ch", "be", "ma"].includes(c.code)) {
+                                            badge = "GLOBAL ↗";
+                                        }
 
                                         return (
                                             <label
-                                                key={name}
-                                                className="flex items-center justify-between gap-3 cursor-pointer py-1 px-1.5 rounded hover:bg-slate-50 transition-colors group"
+                                                key={c.code}
+                                                className="flex items-center justify-between gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors group"
                                             >
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-2.5">
                                                     <input
                                                         type="checkbox"
-                                                        className="rounded accent-[#D59B2B] w-4 h-4 cursor-pointer"
-                                                        checked={countryFilter === name}
-                                                        onChange={() => handleCountrySelection(name)}
+                                                        className="rounded accent-[#D59B2B] w-4 h-4 shrink-0 cursor-pointer"
+                                                        checked={isChecked}
+                                                        onChange={() => handleCountrySelection(c.value, c.code)}
                                                     />
-                                                    <span className="text-sm text-slate-700 flex items-center gap-1.5 font-medium group-hover:text-[#1F2D3D]">
-                                                        <span>{flag}</span>
-                                                        <span>{name}</span>
+                                                    <CountryFlag code={c.code} alt={c.label} className="w-5 h-3.5" />
+                                                    <span className="text-sm font-medium text-slate-700 group-hover:text-[#1F2D3D]">
+                                                        {c.label}
                                                     </span>
                                                 </div>
-                                                {isCrossRedirection && (
-                                                    <span className="text-[10px] text-[#D59B2B] font-bold tracking-wider">
-                                                        {isMaroc ? ".FR ↗" : ".MA ↗"}
+                                                {badge && (
+                                                    <span className="text-[10px] text-[#D59B2B] font-bold tracking-wider shrink-0">
+                                                        {badge}
                                                     </span>
                                                 )}
                                             </label>
