@@ -8,9 +8,16 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { headers } from "next/headers";
 import { ProPricingSection } from "@/components/features/pricing/pro-pricing-section";
 
-export default function EspaceProPage() {
+export default async function EspaceProPage() {
+    const headerList = await headers();
+    const host = (headerList.get("host") || "").toLowerCase();
+    const isMaroc = host.includes("gainable.ma");
+    const brandName = isMaroc ? "Gainable.ma" : "Gainable.fr";
+    const signupUrl = "/inscription";
+
     return (
         <div className="flex min-h-screen flex-col font-sans text-[#1F2D3D]">
 
@@ -38,7 +45,7 @@ export default function EspaceProPage() {
                             À cela s’ajoutent les plateformes traditionnelles de mise en relation qui revendent souvent les mêmes leads à plusieurs prestataires, générant une concurrence centrée uniquement sur le prix, au détriment de la qualité.
                         </p>
                         <div className="bg-white/10 p-8 rounded-xl border-l-4 border-[#D59B2B] mb-8 shadow-md">
-                            <p className="font-bold text-white text-xl mb-4">Gainable.fr est né pour répondre à un besoin simple :</p>
+                            <p className="font-bold text-white text-xl mb-4">{brandName} est né pour répondre à un besoin simple :</p>
                             <ul className="space-y-3 text-lg text-slate-100 list-disc pl-6 leading-relaxed">
                                 <li>valoriser les vrais professionnels,</li>
                                 <li>apporter des contacts réellement qualifiés,</li>
@@ -47,7 +54,7 @@ export default function EspaceProPage() {
                             </ul>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-4">
-                            <Link href="/pro/inscription">
+                            <Link href={signupUrl}>
                                 <Button className="bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold py-6 px-8 rounded-full text-lg shadow-lg">
                                     Devenir Expert Gainable
                                 </Button>
@@ -81,7 +88,7 @@ export default function EspaceProPage() {
                                 <li>ne garantit pas des contacts sérieux.</li>
                             </ul>
                             <p className="font-bold text-[#1F2D3D] text-lg">
-                                Avec Gainable.fr, ce fonctionnement change totalement.
+                                Avec {brandName}, ce fonctionnement change totalement.
                             </p>
                         </div>
                     </div>
@@ -93,7 +100,7 @@ export default function EspaceProPage() {
                 <div className="container max-w-7xl mx-auto px-4">
                     <div className="text-center mb-16">
                         <h2 className="text-3xl md:text-4xl font-bold font-montserrat text-[#1F2D3D] mb-4">
-                            L’alternative <span className="text-[#D59B2B]">Gainable.fr</span>
+                            L’alternative <span className="text-[#D59B2B]">{brandName}</span>
                         </h2>
                         <p className="text-xl text-slate-500">Simple, transparente, efficace.</p>
                     </div>
@@ -109,7 +116,7 @@ export default function EspaceProPage() {
                                     <Check className="w-6 h-6 text-[#D59B2B]" /> Pas de leads revendus
                                 </h3>
                                 <p className="text-slate-600 leading-relaxed italic">
-                                    « Contrairement aux plateformes traditionnelles, nous ne revendons pas de leads. Sur Gainable.fr, c’est le client qui choisit librement à quel(s) artisan(s) envoyer sa demande. Il peut contacter un seul professionnel ou plusieurs, selon ses besoins. Aucun système d’enchère, aucune revente, aucune redistribution : la mise en relation reste simple, directe et totalement transparente. »
+                                    « Contrairement aux plateformes traditionnelles, nous ne revendons pas de leads. Sur {brandName}, c’est le client qui choisit librement à quel(s) artisan(s) envoyer sa demande. Il peut contacter un seul professionnel ou plusieurs, selon ses besoins. Aucun système d’enchère, aucune revente, aucune redistribution : la mise en relation reste simple, directe et totalement transparente. »
                                 </p>
                             </div>
                         </div>
@@ -151,7 +158,7 @@ export default function EspaceProPage() {
                                 <h3 className="text-xl font-bold text-[#1F2D3D] mb-3 flex items-center gap-2">
                                     <Check className="w-5 h-5 text-[#D59B2B]" /> Une visibilité supplémentaire
                                 </h3>
-                                <p className="text-slate-600 mb-2">Gainable.fr devient un complément essentiel à votre présence :</p>
+                                <p className="text-slate-600 mb-2">{brandName} devient un complément essentiel à votre présence :</p>
                                 <p className="text-sm font-medium text-slate-700 bg-slate-50 p-2 rounded">Google • Réseaux sociaux • Avis clients • Bouche-à-oreille <br />+ Votre page dédiée optimisée.</p>
                             </div>
                         </div>
@@ -209,7 +216,7 @@ export default function EspaceProPage() {
                                 Plus qu'une plateforme, <span className="text-[#D59B2B]">un partenaire</span>
                             </h2>
                             <p className="text-lg text-slate-600 mb-8 leading-relaxed">
-                                Gainable.fr n’est pas une plateforme de leads comme les autres. C’est un outil de visibilité, un générateur de confiance, et un accélérateur d’activité pour les professionnels qualifiés.
+                                {brandName} n’est pas une plateforme de leads comme les autres. C’est un outil de visibilité, un générateur de confiance, et un accélérateur d’activité pour les professionnels qualifiés.
                             </p>
                             <div className="space-y-4 mb-10">
                                 <div className="flex items-center gap-3">
@@ -225,7 +232,7 @@ export default function EspaceProPage() {
                                     <span className="font-medium text-[#1F2D3D]">Une visibilité renforcée</span>
                                 </div>
                             </div>
-                            <Link href="/pro/inscription">
+                            <Link href={signupUrl}>
                                 <Button size="lg" className="bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold px-10 py-6 rounded-full text-lg shadow-lg">
                                     Devenir Expert Gainable
                                 </Button>

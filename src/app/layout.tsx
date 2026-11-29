@@ -72,21 +72,29 @@ export const metadata: Metadata = {
 import { CookieBanner } from "@/components/layout/CookieBanner";
 import { PWAInstall } from "@/components/pwa/PWAInstall";
 import { OrganizationJsonLd } from "@/components/seo/JsonLd";
+import { headers } from "next/headers";
 import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
-import { CountryProvider } from "@/components/layout/country-provider";
+import { CountryProvider, SiteCountry } from "@/components/layout/country-provider";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const headerList = await headers();
+  const host = (headerList.get("host") || "").toLowerCase();
+  let initialCountry: SiteCountry = "FR";
+  if (host.includes("gainable.ma")) initialCountry = "MA";
+  else if (host.includes("gainable.ch")) initialCountry = "CH";
+  else if (host.includes("gainable.be")) initialCountry = "BE";
+
   return (
     <html lang="fr">
       <head>
         <OrganizationJsonLd />
       </head>
       <body className={`${montserrat.variable} font-sans`}>
-        <CountryProvider>
+        <CountryProvider initialCountry={initialCountry}>
           <Header />
           <main className="min-h-screen">
             {children}

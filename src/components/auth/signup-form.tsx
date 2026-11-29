@@ -200,7 +200,7 @@ export function SignUpForm() {
         // Anti-gruge / Anti-fraude : Sécurisation exclusive pour le Maroc
         if (isMaroc) {
             if (formData.pays !== 'Maroc') {
-                alert("L'adhésion sur Gainable.ma au tarif préférentiel de 6 500 MAD est strictement réservée aux entreprises domiciliées au Maroc avec un siège et une adresse marocaine.");
+                alert("L'adhésion sur Gainable.ma au tarif préférentiel de 8 500 MAD est strictement réservée aux entreprises domiciliées au Maroc avec un siège et une adresse marocaine.");
                 return;
             }
             if (!formData.siret || formData.siret.trim().length < 5) {
@@ -340,7 +340,7 @@ export function SignUpForm() {
     const getPlanPrice = (p: string) => {
         if (p === 'societe') {
             if (isMaroc) {
-                return billingInterval === 'yearly' ? "6 500 MAD HT / an" : "650 MAD HT / mois";
+                return billingInterval === 'yearly' ? "8 500 MAD HT / an" : "850 MAD HT / mois";
             }
             return billingInterval === 'yearly' ? "1 200 € HT / an" : "120 € HT / mois";
         }
@@ -355,8 +355,8 @@ export function SignUpForm() {
         if (p === 'societe') {
             if (isMaroc) {
                 return billingInterval === 'yearly'
-                    ? { ht: "6 500 MAD", tva: "1 300 MAD", ttc: "7 800 MAD", period: "/an" }
-                    : { ht: "650 MAD", tva: "130 MAD", ttc: "780 MAD", period: "/mois" };
+                    ? { ht: "8 500 MAD", tva: "1 700 MAD", ttc: "10 200 MAD", period: "/an" }
+                    : { ht: "850 MAD", tva: "170 MAD", ttc: "1 020 MAD", period: "/mois" };
             }
             return billingInterval === 'yearly'
                 ? { ht: "1 200 €", tva: "240 €", ttc: "1 440 €", period: "/an" }
@@ -380,7 +380,7 @@ export function SignUpForm() {
                         <span className="text-amber-600 animate-pulse">⚡</span>
                         <span>
                             {isMaroc
-                                ? "OFFRE PRIVILÈGE EXPERT CVC MAROC : 6 500 MAD HT / AN AU LIEU DE 8 500 MAD HT • -2 000 MAD DE REMISE"
+                                ? "OFFRE PRIVILÈGE EXPERT CVC MAROC : 8 500 MAD HT / AN AU LIEU DE 12 000 MAD HT • -3 500 MAD DE REMISE"
                                 : "OFFRE PRIVILÈGE EXPERT CVC : 1 200 € HT / AN AU LIEU DE 1 550 € HT • -350 € DE REMISE IMMÉDIATE"}
                         </span>
                     </div>
@@ -520,12 +520,12 @@ export function SignUpForm() {
                                 <div className="flex items-baseline gap-2">
                                     <span className="text-[#D59B2B] font-black text-4xl tracking-tight">
                                         {isMaroc
-                                            ? (billingInterval === 'yearly' ? '6 500 MAD' : '650 MAD')
+                                            ? (billingInterval === 'yearly' ? '8 500 MAD' : '850 MAD')
                                             : (billingInterval === 'yearly' ? '1 200 €' : '120 €')}
                                     </span>
                                     <span className="text-base text-slate-400 line-through font-semibold">
                                         {isMaroc
-                                            ? (billingInterval === 'yearly' ? '8 500 MAD' : '850 MAD')
+                                            ? (billingInterval === 'yearly' ? '12 000 MAD' : '1 200 MAD')
                                             : (billingInterval === 'yearly' ? '1 550 €' : '160 €')}
                                     </span>
                                 </div>
@@ -555,7 +555,7 @@ export function SignUpForm() {
                                 </div>
                                 <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
                                     {isMaroc ? (
-                                        <>Profitez de <strong>-2 000 MAD de remise immédiate</strong> sur le tarif de base de <strong>8 500 MAD HT / an</strong>.</>
+                                        <>Profitez de <strong>-3 500 MAD de remise immédiate</strong> sur le tarif de base de <strong>12 000 MAD HT / an</strong>.</>
                                     ) : (
                                         <>Profitez de <strong>-350 € de remise immédiate</strong> sur le tarif de base de <strong>1 550 € HT / an</strong>.</>
                                     )}

@@ -52,15 +52,15 @@ export async function POST(req: NextRequest) {
                 const isMoroccoValid = cleanPays === 'maroc' || cleanPays === 'morocco' || cleanPays === 'ma';
                 if (!isMoroccoValid) {
                     return NextResponse.json({
-                        error: "Ce tarif d'adhésion en Dirhams (6 500 MAD) est strictement réservé aux entreprises immatriculées et domiciliées au Maroc. Votre compte est localisé hors du Maroc. Veuillez sélectionner le tarif Gainable.fr."
+                        error: "Ce tarif d'adhésion en Dirhams (8 500 MAD) est strictement réservé aux entreprises immatriculées et domiciliées au Maroc. Votre compte est localisé hors du Maroc. Veuillez sélectionner le tarif Gainable.fr."
                     }, { status: 403 });
                 }
             }
 
             if (interval === 'monthly') {
-                priceId = process.env.STRIPE_PRICE_CVC_MA_MONTHLY || 'price_1Uh7nFGfw444kXxvLDWUpLgy';
+                priceId = process.env.STRIPE_PRICE_CVC_MA_MONTHLY || 'price_1Uh8UmGfw444kXxvErkb75yf';
             } else {
-                priceId = process.env.STRIPE_PRICE_CVC_MA_YEARLY || 'price_1Uh7n7Gfw444kXxvFFyifaDy';
+                priceId = process.env.STRIPE_PRICE_CVC_MA_YEARLY || 'price_1Uh8UlGfw444kXxvKFy2BP7F';
             }
         } else if (planId === 'cvc') {
             if (interval === 'monthly') {

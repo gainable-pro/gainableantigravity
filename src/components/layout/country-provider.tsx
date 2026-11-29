@@ -19,7 +19,13 @@ const CountryContext = createContext<CountryContextType>({
   setLanguage: () => {},
 });
 
-export function CountryProvider({ children }: { children: React.ReactNode }) {
+export function CountryProvider({
+  children,
+  initialCountry = "FR",
+}: {
+  children: React.ReactNode;
+  initialCountry?: SiteCountry;
+}) {
   const [country, setCountry] = useState<SiteCountry>(() => {
     if (typeof window !== "undefined") {
       const host = window.location.hostname.toLowerCase();
@@ -29,7 +35,7 @@ export function CountryProvider({ children }: { children: React.ReactNode }) {
       // Fallback check cookie
       if (document.cookie.includes("gainable_country=MA")) return "MA";
     }
-    return "FR";
+    return initialCountry;
   });
   const [language, setLanguageState] = useState<SiteLanguage>("fr");
 
