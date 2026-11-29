@@ -160,7 +160,6 @@ export default async function CityPage({ params }: PageProps) {
 
     if (isMorocco) {
         currency = 'MAD';
-        priceMultiplier = 10 * 0.7;
     } else if (isSwitzerland) {
         currency = 'CHF';
         priceMultiplier = 1.6;
@@ -168,10 +167,17 @@ export default async function CityPage({ params }: PageProps) {
 
     const currencyCode = isSwitzerland ? 'CHF' : isMorocco ? 'MAD' : 'EUR';
 
-    const priceMinRaw = 12000 * city.priceIndex * priceMultiplier;
-    const priceMaxRaw = 18000 * city.priceIndex * priceMultiplier;
+    // Marché marocain : calibré sur les prix réels constatés en Dirhams (matériel + réseau aéraulique + pose clé en main)
+    // Gainable standard : 26 000 MAD à 52 000 MAD de base
+    // France / Suisse : base 12 000 € à 18 000 €
+    const priceMinRaw = isMorocco 
+        ? 26000 * city.priceIndex 
+        : 12000 * city.priceIndex * priceMultiplier;
+    const priceMaxRaw = isMorocco 
+        ? 52000 * city.priceIndex 
+        : 18000 * city.priceIndex * priceMultiplier;
 
-    const roundTo = isMorocco ? 1000 : 100;
+    const roundTo = isMorocco ? 500 : 100;
     const priceMin = Math.round(priceMinRaw / roundTo) * roundTo;
     const priceMax = Math.round(priceMaxRaw / roundTo) * roundTo;
 
@@ -179,14 +185,29 @@ export default async function CityPage({ params }: PageProps) {
     const priceMaxStr = priceMax.toLocaleString('fr-FR');
 
     // Pricing table estimates based on local price index
-    const priceMonoMin = Math.round((1500 * city.priceIndex * priceMultiplier) / 100) * 100;
-    const priceMonoMax = Math.round((3000 * city.priceIndex * priceMultiplier) / 100) * 100;
-    const priceMultiMin = Math.round((3500 * city.priceIndex * priceMultiplier) / 100) * 100;
-    const priceMultiMax = Math.round((6500 * city.priceIndex * priceMultiplier) / 100) * 100;
+    const priceMonoMin = isMorocco 
+        ? Math.round((4500 * city.priceIndex) / 100) * 100 
+        : Math.round((1500 * city.priceIndex * priceMultiplier) / 100) * 100;
+    const priceMonoMax = isMorocco 
+        ? Math.round((8500 * city.priceIndex) / 100) * 100 
+        : Math.round((3000 * city.priceIndex * priceMultiplier) / 100) * 100;
+
+    const priceMultiMin = isMorocco 
+        ? Math.round((14000 * city.priceIndex) / 100) * 100 
+        : Math.round((3500 * city.priceIndex * priceMultiplier) / 100) * 100;
+    const priceMultiMax = isMorocco 
+        ? Math.round((24000 * city.priceIndex) / 100) * 100 
+        : Math.round((6500 * city.priceIndex * priceMultiplier) / 100) * 100;
+
     const priceGainableMin = priceMin;
     const priceGainableMax = priceMax;
-    const priceAirzoneMin = Math.round((priceMin * 1.25) / 100) * 100;
-    const priceAirzoneMax = Math.round((priceMax * 1.25) / 100) * 100;
+
+    const priceAirzoneMin = isMorocco 
+        ? Math.round((48000 * city.priceIndex) / 500) * 500 
+        : Math.round((priceMin * 1.25) / 100) * 100;
+    const priceAirzoneMax = isMorocco 
+        ? Math.round((78000 * city.priceIndex) / 500) * 500 
+        : Math.round((priceMax * 1.25) / 100) * 100;
 
     // ** SPINTAX ENGINE FOR UNIQUE TEXT **
     const heroH1 = pick(seed, isMorocco ? [
@@ -214,7 +235,7 @@ export default async function CityPage({ params }: PageProps) {
 
     // Block 2: Prix / Budget Choices
     const pricingChoices = isMorocco ? [
-        `Le <strong>prix d'une climatisation à ${city.name}</strong> est établi en Dirhams (MAD) selon la puissance frigorifique requise (en BTU ou kW), le nombre d'unités et la typologie de votre bâtiment. Pour une pièce unique (mono-split inverter), comptez généralement entre ${priceMonoMin.toLocaleString('fr-FR')} MAD et ${priceMonoMax.toLocaleString('fr-FR')} MAD matériel et pose inclus. Pour équiper une villa ou un bureau à ${city.name}, le gainable centralisé avec zoning offre le meilleur rapport confort/valorisation patrimoniale.`,
+        `Le <strong>prix d'une climatisation à ${city.name}</strong> est établi en Dirhams (MAD) selon la puissance frigorifique requise (en BTU ou kW), le nombre d'unités et la typologie de votre bâtiment. Pour une pièce unique (mono-split inverter), comptez généralement entre ${priceMonoMin.toLocaleString('fr-FR')} MAD et ${priceMonoMax.toLocaleString('fr-FR')} MAD matériel et pose inclus. Pour équiper une villa ou un bureau à ${city.name}, le gainable centralisé démarre dès ${priceGainableMin.toLocaleString('fr-FR')} MAD et se situe en moyenne entre ${priceGainableMin.toLocaleString('fr-FR')} MAD et ${priceAirzoneMax.toLocaleString('fr-FR')} MAD pour les configurations multizones avec régulation Airzone ou VRV.`,
         `Budgétiser son projet de confort thermique à ${city.name} passe par une estimation transparente. Un <strong>système gainable réversible à ${city.name}</strong> représente un investissement très rentable sur la durée grâce aux compresseurs Inverter à haute efficacité énergétique qui diminuent la facture d'électricité jusqu'à 45%. Comparez facilement plusieurs <strong>devis climatisation en Dirhams à ${city.name}</strong> sans frais d'intermédiaire.`,
         `Quel budget prévoir pour climatiser ou chauffer votre intérieur à ${city.name} ? Outre le groupe et les diffuseurs, l'installation par un frigoriste qualifié intègre le tirage au vide, les liaisons frigorifiques isolées et l'équilibrage des débits d'air. Obtenir un <strong>devis gratuit à ${city.name}</strong> vous permet de comparer les marques leaders mondiales adaptées au climat marocain comme Daikin, Carrier, Mitsubishi Electric ou Midea.`
     ] : [
