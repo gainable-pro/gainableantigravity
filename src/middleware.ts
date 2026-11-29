@@ -65,7 +65,6 @@ export function middleware(request: NextRequest) {
     const response = NextResponse.next();
 
     // Propagate country via cookie based on Host or IP
-    const host = request.headers.get('host') || '';
     const ipCountry = request.headers.get('x-vercel-ip-country');
     const targetCountry = host.includes('gainable.ma') ? 'MA' : (host.includes('gainable.ch') ? 'CH' : (host.includes('gainable.be') ? 'BE' : ipCountry));
 
