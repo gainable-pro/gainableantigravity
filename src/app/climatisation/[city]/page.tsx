@@ -462,7 +462,7 @@ export default async function CityPage({ params }: PageProps) {
     const heroImage = (isMorocco && moroccoProfile?.imageHero)
         ? moroccoProfile.imageHero
         : (hasCityImage ? `/city-images/${city.slug}.jpg` : (
-            isMorocco ? '/gainable-fr-climatisation-secteur-tertiaire.jpg' :
+            isMorocco ? '/city-images/khemisset.jpg' :
             (city.housingType === 'urbain-dense' ? '/city-images/template-urban.jpg' :
                 city.climateZone === 'mediterranean' ? '/city-images/template-villa.jpg' :
                     city.housingType === 'historique' ? '/city-images/template-historic.jpg' :
