@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Volume2, VolumeX, ChevronDown } from "lucide-react";
+import { useCountry } from "@/components/layout/country-provider";
 
 function VideoPlayerInner() {
     const searchParams = useSearchParams();
@@ -10,6 +11,7 @@ function VideoPlayerInner() {
     const [isMobile, setIsMobile] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
+    const { isMaroc, language } = useCountry();
 
     useEffect(() => {
         const checkMobile = () => {
@@ -20,9 +22,65 @@ function VideoPlayerInner() {
         return () => window.removeEventListener("resize", checkMobile);
     }, []);
 
-    const activeSrc = isMobile
-        ? "/videos/gainable-lancement-motion-mobile.mp4?v=2"
-        : "/videos/gainable-lancement-motion.mp4?v=2";
+    // Vidéo spécifique :
+    // - Si on est sur le Maroc ET en Arabe -> Vidéo Gainable MA Morocco
+    // - Si on est en Français (que ce soit France ou Maroc FR) -> Vidéo French officielle
+    let activeSrc = "/videos/gainable-lancement-motion.mp4?v=2";
+    let activePoster = "/images/thumbnail-onboarding-frame.jpg";
+
+    if (isMaroc && language === "ar") {
+        activeSrc = "/videos/gainable-ma-morocco.mp4";
+        activePoster = "/videos/gainable-ma-morocco-poster.jpg";
+    } else if (isMobile) {
+        activeSrc = "/videos/gainable-lancement-motion-mobile.mp4?v=2";
+    }
+
+    // Google Video SEO Structured Data (Spécifique au Maroc quand isMaroc est vrai)
+    const videoSchema = isMaroc ? {
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        "name": language === "ar"
+            ? "Gainable.ma | المنصة الرسمية لخبراء التكييف المركزي والمخفي في المغرب"
+            : "Gainable.ma | La Plateforme des Experts Climatisation Gainable & VRV au Maroc",
+        "description": language === "ar"
+            ? "اكتشف كيف تربط منصة Gainable.ma أصحاب المشاريع والفلل في المغرب (الدار البيضاء، مراكش، الرباط، طنجة...) بأفضل مقاولي ومكاتب دراسات التكييف والتبريد المعتمدين."
+            : "Découvrez comment Gainable.ma connecte les propriétaires et professionnels au Maroc (Casablanca, Marrakech, Rabat, Tanger...) aux meilleurs installateurs de gainable et VRV.",
+        "thumbnailUrl": ["https://www.gainable.ma/videos/gainable-ma-morocco-poster.jpg"],
+        "uploadDate": "2026-11-29T08:00:00+01:00",
+        "duration": "PT1M50S",
+        "contentUrl": "https://www.gainable.ma/videos/gainable-ma-morocco.mp4",
+        "embedUrl": "https://www.gainable.ma/videos/gainable-ma-morocco.mp4",
+        "inLanguage": language === "ar" ? "ar-MA" : "fr-MA",
+        "regionsAllowed": ["MA", "FR"],
+        "keywords": "Gainable Maroc, climatisation gainable Maroc, VRV Maroc, Daikin Maroc, climatiseur Casablanca, installation gainable Marrakech, AMPF Maroc",
+        "publisher": {
+            "@type": "Organization",
+            "name": "Gainable.ma",
+            "logo": {
+                "@type": "ImageObject",
+                "url": "https://www.gainable.ma/gainable-ma-logo-climatisation-maroc.png"
+            }
+        }
+    } : {
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        "name": "Pourquoi Gainable.fr | La plateforme des experts de la climatisation gainable",
+        "description": "Présentation officielle de Gainable.fr pour les professionnels du génie climatique et de la climatisation gainable en France.",
+        "thumbnailUrl": ["https://www.gainable.fr/images/thumbnail-onboarding-frame.jpg"],
+        "uploadDate": "2026-11-04T08:00:00+01:00",
+        "duration": "PT1M17S",
+        "contentUrl": "https://www.gainable.fr/videos/gainable-lancement-motion.mp4",
+        "embedUrl": "https://www.gainable.fr/videos/gainable-lancement-motion.mp4",
+        "inLanguage": "fr-FR",
+        "publisher": {
+            "@type": "Organization",
+            "name": "Gainable.fr",
+            "logo": {
+                "@type": "ImageObject",
+                "url": "https://www.gainable.fr/gainable-fr-logo-officiel-climatisation.png"
+            }
+        }
+    };
 
     useEffect(() => {
         const video = videoRef.current;
@@ -39,49 +97,50 @@ function VideoPlayerInner() {
                 setIsMuted(video.muted);
             } catch (err) {
                 // If browser blocks unmuted autoplay, fallback to muted autoplay
-                console.log("[VIDEO_PLAYER] Unmuted autoplay blocked, falling back to muted:", err);
                 video.muted = true;
                 setIsMuted(true);
                 try {
                     await video.play();
                     setIsPlaying(true);
-                } catch (e) {
-                    console.log("[VIDEO_PLAYER] Playback failed:", e);
-                }
+                } catch (e) {}
             }
         };
 
         startPlayback();
     }, [searchParams, activeSrc]);
 
-    // Unmute automatically to 70% on the very first user interaction (touch/click)
+    // Unmute automatically to 70% on the very first user interaction
     useEffect(() => {
         const handleFirstInteraction = () => {
             const video = videoRef.current;
-            if (video) {
-                video.volume = 0.7;
+            if (video && video.muted) {
                 video.muted = false;
+                video.volume = 0.7;
                 setIsMuted(false);
-                video.play().catch(() => {});
             }
+            window.removeEventListener("click", handleFirstInteraction);
+            window.removeEventListener("touchstart", handleFirstInteraction);
+            window.removeEventListener("scroll", handleFirstInteraction);
         };
 
-        window.addEventListener("click", handleFirstInteraction, { once: true });
-        window.addEventListener("touchstart", handleFirstInteraction, { once: true });
+        window.addEventListener("click", handleFirstInteraction);
+        window.addEventListener("touchstart", handleFirstInteraction);
+        window.addEventListener("scroll", handleFirstInteraction);
+
         return () => {
             window.removeEventListener("click", handleFirstInteraction);
             window.removeEventListener("touchstart", handleFirstInteraction);
+            window.removeEventListener("scroll", handleFirstInteraction);
         };
     }, []);
 
-    const toggleSound = (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const toggleSound = () => {
         const video = videoRef.current;
         if (!video) return;
 
         if (video.muted) {
             video.muted = false;
-            video.volume = 0.7; // 70%
+            video.volume = 0.7;
             setIsMuted(false);
         } else {
             video.muted = true;
@@ -89,72 +148,56 @@ function VideoPlayerInner() {
         }
     };
 
+    const unmuteLabel = isMaroc && language === "ar" ? "تشغيل الصوت 🔊" : "Activer le son 🔊";
+    const soundOnLabel = isMaroc && language === "ar" ? "الصوت يعمل" : "Son activé";
+
     return (
-        <div className="w-full">
-            <div className={`relative transition-all duration-300 ${
-                isMobile
-                    ? "max-w-[360px] sm:max-w-[390px] mx-auto p-1.5 sm:p-2 bg-gradient-to-b from-[#D59B2B]/40 via-slate-200/60 to-[#1F2D3D]/20 rounded-[2.5rem] shadow-2xl border-2 border-amber-300/40"
-                    : "w-full p-2 bg-gradient-to-b from-[#D59B2B]/30 via-slate-200/60 to-slate-200/30 rounded-3xl shadow-2xl border border-slate-200/80"
-            }`}>
-                <div className={`relative overflow-hidden bg-black group transition-all duration-300 ${
-                    isMobile
-                        ? "aspect-[9/16] rounded-[2rem] max-h-[78vh]"
-                        : "aspect-video rounded-2xl"
-                }`}>
-                    <video
-                        ref={videoRef}
-                        key={activeSrc}
-                        src={activeSrc}
-                        autoPlay
-                        loop
-                        controls
-                        playsInline
-                        preload="auto"
-                        className="w-full h-full object-cover"
-                        onVolumeChange={() => {
-                            if (videoRef.current) {
-                                setIsMuted(videoRef.current.muted);
-                            }
-                        }}
-                    />
+        <>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(videoSchema) }}
+            />
+            <div className="relative aspect-video w-full rounded-2xl overflow-hidden shadow-2xl bg-black border border-slate-200">
+                <video
+                    ref={videoRef}
+                    key={activeSrc}
+                    className="w-full h-full object-cover"
+                    loop
+                    playsInline
+                    preload="auto"
+                    controls
+                    poster={activePoster}
+                >
+                    <source src={activeSrc} type="video/mp4" />
+                    Votre navigateur ne prend pas en charge la vidéo.
+                </video>
 
-                    {/* Floating sound toggle badge if muted */}
-                    {isMuted && (
-                        <button
-                            type="button"
-                            onClick={toggleSound}
-                            className="absolute top-4 right-4 z-20 flex items-center gap-2 px-3 py-1.5 bg-black/75 hover:bg-black text-white text-xs font-bold rounded-full backdrop-blur-md shadow-lg transition-transform hover:scale-105 border border-white/20 animate-pulse"
-                            aria-label="Activer le son"
-                        >
-                            <VolumeX className="w-4 h-4 text-amber-400" />
-                            <span>Activer le son</span>
-                        </button>
+                {/* Floating Sound Toggle Pill */}
+                <button
+                    onClick={toggleSound}
+                    type="button"
+                    className="absolute top-4 right-4 z-20 flex items-center gap-2 bg-[#1F2D3D]/90 hover:bg-[#1F2D3D] text-white text-xs sm:text-sm font-semibold px-3 py-2 sm:px-4 sm:py-2 rounded-full shadow-xl backdrop-blur-md transition-all duration-300 transform hover:scale-105 border border-white/20 cursor-pointer"
+                >
+                    {isMuted ? (
+                        <>
+                            <VolumeX className="w-4 h-4 text-[#D59B2B] animate-pulse" />
+                            <span>{unmuteLabel}</span>
+                        </>
+                    ) : (
+                        <>
+                            <Volume2 className="w-4 h-4 text-emerald-400" />
+                            <span>{soundOnLabel}</span>
+                        </>
                     )}
-                </div>
+                </button>
             </div>
-
-            {/* Scroll Indicator below vertical video on mobile */}
-            {isMobile && (
-                <div className="mt-4 flex flex-col items-center justify-center text-center space-y-1">
-                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Faites défiler pour choisir un créneau
-                    </span>
-                    <div className="w-8 h-8 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-[#D59B2B] shadow-xs animate-bounce">
-                        <ChevronDown className="w-4 h-4" />
-                    </div>
-                </div>
-            )}
-        </div>
+        </>
     );
 }
 
 export function PourquoiGainableVideoPlayer() {
     return (
-        <Suspense fallback={
-            <div className="relative rounded-3xl p-4 bg-slate-200 aspect-video flex items-center justify-center text-slate-500 font-bold">
-                Chargement de la vidéo...
-            </div>
-        }>
+        <Suspense fallback={<div className="aspect-video w-full bg-slate-900 animate-pulse rounded-2xl" />}>
             <VideoPlayerInner />
         </Suspense>
     );
