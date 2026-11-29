@@ -100,7 +100,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     });
 
     const [locationFilter, setLocationFilter] = useState(getParam('city') || "");
-    const [countryFilter, setCountryFilter] = useState(getParam('country') || (isMaroc ? "Maroc" : ""));
+    const [countryFilter, setCountryFilter] = useState(getParam('country') || "");
     const [selectedTechs, setSelectedTechs] = useState<string[]>(getListParam('technologies'));
     const [selectedDiags, setSelectedDiags] = useState<string[]>(getListParam('interventions'));
     const [selectedBatiments, setSelectedBatiments] = useState<string[]>(getListParam('batiments'));

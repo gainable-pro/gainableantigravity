@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     const filters = {
         q: searchParams.get("q")?.trim() || "",
         city: searchParams.get("city")?.trim() || "",
-        country: searchParams.get("country")?.trim() || (isMoroccoHost ? "Maroc" : ""),
+        country: searchParams.get("country")?.trim() || "",
         types: searchParams.getAll("type"),
         technologies: searchParams.get("technologies")?.split(",") || [],
         batiments: searchParams.get("batiments")?.split(",") || [],

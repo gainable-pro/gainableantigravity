@@ -127,7 +127,7 @@ export default async function SearchPage({
     const filters = {
         q: (resolvedParams.q as string)?.trim() || "",
         city: activeCity,
-        country: (resolvedParams.country as string)?.trim() || (isMorocco ? "Maroc" : "France"),
+        country: (resolvedParams.country as string)?.trim() || "",
         types: Array.isArray(resolvedParams.type) ? resolvedParams.type : (resolvedParams.type ? [resolvedParams.type as string] : []),
         technologies: (resolvedParams.technologies as string)?.split(",") || [],
         batiments: (resolvedParams.batiments as string)?.split(",") || [],
