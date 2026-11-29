@@ -74,6 +74,11 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const pathname = usePathname();
     const { isMaroc, language } = useCountry();
 
+    // Cadrage carte : si Maroc détecté, garantir le cadrage Maroc [31.7917, -7.0926] zoom 6
+    const activeView = isMaroc
+        ? { center: [31.7917, -7.0926], zoom: 6 }
+        : initialView;
+
     const t = isMaroc
         ? (language === "ar" ? GAINABLE_MA_I18N.ar.home : GAINABLE_MA_I18N.fr.home)
         : {
@@ -474,7 +479,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                     <aside className="hidden lg:block lg:col-span-5 h-[calc(100vh-200px)] sticky top-[180px]">
                         <div className="w-full h-full bg-slate-200 rounded-xl overflow-hidden relative border border-slate-300 shadow-md group">
                             {/* Real Interactive Map */}
-                            <SearchMap experts={experts} hasLocationFilter={!!locationFilter || !!countryFilter} initialView={initialView} searchCoords={searchCoords} />
+                            <SearchMap experts={experts} hasLocationFilter={!!locationFilter} initialView={activeView} searchCoords={searchCoords} />
                         </div>
                     </aside>
                 </div>
