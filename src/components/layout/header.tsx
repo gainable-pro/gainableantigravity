@@ -9,10 +9,13 @@ import { LanguageDropdown } from "@/components/layout/language-dropdown";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { usePathname } from "next/navigation";
 import * as React from "react";
+import { useCountry } from "@/components/layout/country-provider";
+import { GAINABLE_MA_I18N } from "@/lib/morocco-i18n";
 
 export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
     const pathname = usePathname();
     const isLandingPage = pathname === '/demo' || pathname?.startsWith('/demo');
+    const { isMaroc, language } = useCountry();
     const [detectedCountry, setDetectedCountry] = React.useState(countryCode);
 
     React.useEffect(() => {
@@ -36,10 +39,22 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
         }
     }, []);
 
+    // Textes de navigation adaptés selon le pays et la langue
+    const t = isMaroc ? GAINABLE_MA_I18N[language].nav : {
+        experts: "Nos Experts",
+        climatisation: "Climatisation & Chauffage",
+        bureauEtude: "Bureau d'étude",
+        diagImmo: "Diagnostic Immobilier",
+        verifiedExpert: "Expert Vérifié",
+        whyUs: "Pourquoi Gainable.fr",
+        brands: "Marques",
+        contact: "Contact",
+    };
+
     // Dynamic Logo based on Country
     let logoSrc = "/gainable-fr-logo-officiel-climatisation.png"; // Default (FR/Global)
     if (detectedCountry === 'CH') logoSrc = "/gainable-ch-logo-climatisation-suisse.png"; // Suisse
-    if (detectedCountry === 'MA') logoSrc = "/gainable-ma-logo-climatisation-maroc.png"; // Maroc
+    if (detectedCountry === 'MA' || isMaroc) logoSrc = "/gainable-ma-logo-climatisation-maroc.png"; // Maroc
     if (detectedCountry === 'BE') logoSrc = "/gainable-fr-logo-bureau-etude-thermique.png"; // Belgique
 
     if (isLandingPage) {
@@ -50,7 +65,7 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
                     <div className="relative h-20 w-52 md:h-24 md:w-60 block">
                         <Image
                             src={logoSrc}
-                            alt="Gainable.fr"
+                            alt={isMaroc ? "Gainable.ma" : "Gainable.fr"}
                             fill
                             className="object-contain"
                             priority
@@ -59,22 +74,21 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
 
                     <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200/80 rounded-full px-3.5 py-1.5 shadow-sm">
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Réseau Officiel Certifié • Démonstration Professionnelle
+                        {isMaroc ? "Réseau Officiel Certifié Maroc • Démonstration Professionnelle" : "Réseau Officiel Certifié • Démonstration Professionnelle"}
                     </div>
                 </div>
             </header>
         );
     }
 
-
     return (
         <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
             <div className="container mx-auto flex py-0 items-center justify-between px-4">
                 {/* Logo */}
-                <a href="/" className="relative h-24 w-60 md:h-28 md:w-[250px] block transition-all" aria-label="Gainable.fr - Retour à l'accueil">
+                <a href="/" className="relative h-24 w-60 md:h-28 md:w-[250px] block transition-all" aria-label="Retour à l'accueil">
                     <Image
                         src={logoSrc}
-                        alt="Gainable.fr"
+                        alt={isMaroc ? "Gainable.ma" : "Gainable.fr"}
                         fill
                         className="object-contain"
                         priority
@@ -83,23 +97,21 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
 
                 {/* Desktop Nav */}
                 <nav className="hidden md:flex items-center gap-6 text-base font-medium text-slate-700">
-
-                    <Link href="https://www.gainable.fr" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Nos Experts</Link>
-                    <Link href="/climatisation" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Climatisation & Chauffage</Link>
-                    {/* <Link href="/materiel" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Matériel</Link> */}
-                    <Link href="/bureau-etude" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">
-                        Bureau d'étude
-                    </Link>
-                    <Link href="/diagnostic-immobilier" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Diagnostic Immobilier</Link>
-                    <Link href="/labels" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Expert Vérifié</Link>
+                    <Link href="/" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.experts}</Link>
+                    <Link href="/climatisation" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.climatisation}</Link>
+                    <Link href="/bureau-etude" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.bureauEtude}</Link>
+                    {!isMaroc && (
+                        <Link href="/diagnostic-immobilier" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Diagnostic Immobilier</Link>
+                    )}
+                    <Link href="/labels" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.verifiedExpert}</Link>
                     <Link href="/pourquoi-gainable" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
-                        Pourquoi Gainable.fr
+                        {t.whyUs}
                     </Link>
                     <Link href="/materiel" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
-                        Marques
+                        {t.brands}
                     </Link>
                     <Link href="/contact" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
-                        Contact
+                        {t.contact}
                     </Link>
                 </nav>
 
@@ -121,6 +133,18 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
 
 function MobileMenu() {
     const [isOpen, setIsOpen] = React.useState(false);
+    const { isMaroc, language } = useCountry();
+
+    const t = isMaroc ? GAINABLE_MA_I18N[language].nav : {
+        experts: "Nos Experts",
+        climatisation: "Climatisation & Chauffage",
+        bureauEtude: "Bureau d'étude",
+        diagImmo: "Diagnostic Immobilier",
+        verifiedExpert: "Expert Vérifié",
+        whyUs: "Pourquoi Gainable.fr",
+        brands: "Marques",
+        contact: "Contact",
+    };
 
     return (
         <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -139,22 +163,21 @@ function MobileMenu() {
                     <LanguageDropdown mobile={true} />
                     <hr className="border-slate-100" />
 
-                    <Link href="https://www.gainable.fr" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">Nos Experts</Link>
-                    <Link href="/climatisation" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">Climatisation & Chauffage</Link>
-                    {/* <Link href="/materiel" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">Matériel</Link> */}
-                    <Link href="/bureau-etude" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">
-                        Bureau d'étude
-                    </Link>
-                    <Link href="/diagnostic-immobilier" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">Diagnostic Immobilier</Link>
-                    <Link href="/labels" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">Expert Vérifié</Link>
+                    <Link href="/" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">{t.experts}</Link>
+                    <Link href="/climatisation" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">{t.climatisation}</Link>
+                    <Link href="/bureau-etude" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">{t.bureauEtude}</Link>
+                    {!isMaroc && (
+                        <Link href="/diagnostic-immobilier" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">Diagnostic Immobilier</Link>
+                    )}
+                    <Link href="/labels" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#1F2D3D] transition-colors">{t.verifiedExpert}</Link>
                     <Link href="/pourquoi-gainable" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
-                        Pourquoi Gainable.fr
+                        {t.whyUs}
                     </Link>
                     <Link href="/materiel" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
-                        Marques
+                        {t.brands}
                     </Link>
                     <Link href="/contact" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
-                        Contact
+                        {t.contact}
                     </Link>
                 </nav>
             </SheetContent>
