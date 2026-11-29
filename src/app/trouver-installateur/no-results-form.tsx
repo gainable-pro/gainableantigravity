@@ -13,6 +13,7 @@ import {
     SelectValue
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { useCountry } from "@/components/layout/country-provider";
 
 interface NoResultsFormProps {
     location?: string;
@@ -21,6 +22,7 @@ interface NoResultsFormProps {
 type FormType = 'cvc' | 'diag' | 'bureau';
 
 export function NoResultsForm({ location = "" }: NoResultsFormProps) {
+    const { isMaroc } = useCountry();
     const [isSuccess, setIsSuccess] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formType, setFormType] = useState<FormType>('cvc'); // Default to CVC
@@ -114,7 +116,7 @@ export function NoResultsForm({ location = "" }: NoResultsFormProps) {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="cvc">Climatisation & Chauffage</SelectItem>
-                            <SelectItem value="diag">Diagnostics Immobiliers</SelectItem>
+                            {!isMaroc && <SelectItem value="diag">Diagnostics Immobiliers</SelectItem>}
                             <SelectItem value="bureau">Bureau d'Étude Thermique</SelectItem>
                         </SelectContent>
                     </Select>

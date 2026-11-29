@@ -39,11 +39,12 @@ export async function GET(
             const nowStr = new Date().toISOString();
 
             // 1. Static pages (strictly existing 200 OK indexable routes - excluding noindex pages)
+            const isMoroccoHost = host.includes('gainable.ma');
             const staticUrls = [
                 '',
                 '/trouver-installateur',
                 '/bureau-etude',
-                '/diagnostic-immobilier',
+                ...(isMoroccoHost ? [] : ['/diagnostic-immobilier']),
                 '/la-solution-gainable',
                 '/pourquoi-gainable',
                 '/faq-visibilite-referencement',

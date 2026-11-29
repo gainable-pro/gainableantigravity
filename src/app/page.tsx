@@ -70,6 +70,9 @@ export default async function SearchPage({
     const headerList = await headers();
     const countryCode = headerList.get("x-vercel-ip-country") || "FR";
 
+    const host = headerList.get("host") || "";
+    const isMorocco = host.includes("gainable.ma") || countryCode === "MA" || resolvedParams.country === "Maroc";
+
     // Read IP latitude and longitude (or test query params)
     const latStr = headerList.get("x-vercel-ip-latitude");
     const lngStr = headerList.get("x-vercel-ip-longitude");
@@ -223,10 +226,21 @@ export default async function SearchPage({
                                 Nous intégrons également des bureaux d’études CVC pour valider vos projets techniques et optimiser la performance énergétique de vos installations.
                             </p>
 
-                            <h2 className="text-xl font-bold text-[#D59B2B] mb-3">Diagnostiqueurs immobiliers et diagnostics techniques</h2>
-                            <p className="text-slate-600">
-                                Retrouvez aussi des diagnostiqueurs immobiliers certifiés (amiante, DPE, diagnostics techniques) pour accompagner vos transactions et rénovations.
-                            </p>
+                            {isMorocco ? (
+                                <div>
+                                    <h2 className="text-xl font-bold text-[#D59B2B] mb-3">Froid commercial & Climatisation Tertiaire</h2>
+                                    <p className="text-slate-600">
+                                        Installation et maintenance pour hôtels, riads, commerces, sièges d'entreprises et villas au Maroc avec des systèmes VRV/DRV Inverter de haute précision.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div>
+                                    <h2 className="text-xl font-bold text-[#D59B2B] mb-3">Diagnostiqueurs immobiliers et diagnostics techniques</h2>
+                                    <p className="text-slate-600">
+                                        Retrouvez aussi des diagnostiqueurs immobiliers certifiés (amiante, DPE, diagnostics techniques) pour accompagner vos transactions et rénovations.
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     </div>
 

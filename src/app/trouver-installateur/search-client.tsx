@@ -266,15 +266,17 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                         />
                                         <span className={`text-sm ${expertFilters.bureau ? 'text-[#D59B2B] font-bold' : 'text-slate-600'}`}>{t.engineeringOffice || "Bureau d’étude"}</span>
                                     </label>
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            className="rounded accent-[#D59B2B] w-4 h-4"
-                                            checked={expertFilters.diag}
-                                            onChange={() => handleExpertChange('diag')}
-                                        />
-                                        <span className={`text-sm ${expertFilters.diag ? 'text-[#D59B2B] font-bold' : 'text-slate-600'}`}>{t.diagImmo || "Diagnostiqueur immobilier"}</span>
-                                    </label>
+                                    {!isMaroc && (
+                                        <label className="flex items-center gap-2 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                className="rounded accent-[#D59B2B] w-4 h-4"
+                                                checked={expertFilters.diag}
+                                                onChange={() => handleExpertChange('diag')}
+                                            />
+                                            <span className={`text-sm ${expertFilters.diag ? 'text-[#D59B2B] font-bold' : 'text-slate-600'}`}>{t.diagImmo || "Diagnostiqueur immobilier"}</span>
+                                        </label>
+                                    )}
                                 </div>
                             </FilterDropdown>
 
@@ -300,8 +302,8 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                 </FilterDropdown>
                             )}
 
-                            {/* Filter 3b: Diagnostics */}
-                            {(expertFilters.diag || expertFilters.bureau) && (
+                            {/* Filter 3b: Diagnostics (Hors Maroc uniquement) */}
+                            {!isMaroc && (expertFilters.diag || expertFilters.bureau) && (
                                 <FilterDropdown label="Types de diagnostic" active={selectedDiags.length > 0}>
                                     <div className="space-y-2">
                                         {EXPERT_INTERVENTIONS_DIAG.map((item) => (

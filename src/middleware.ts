@@ -55,6 +55,13 @@ export function middleware(request: NextRequest) {
         return NextResponse.redirect(new URL(cleanPath + request.nextUrl.search, request.url), 301);
     }
 
+    const host = request.headers.get('host') || '';
+
+    // Morocco domain (gainable.ma): diagnostic-immobilier is France-specific, redirect to root
+    if (host.includes('gainable.ma') && pathname.startsWith('/diagnostic-immobilier')) {
+        return NextResponse.redirect(new URL('/', request.url), 301);
+    }
+
     const response = NextResponse.next();
 
     // Propagate country via cookie based on Host or IP
