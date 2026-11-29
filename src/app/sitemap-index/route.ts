@@ -3,8 +3,10 @@ import { prisma, withDbRetry } from '@/lib/prisma';
 
 export const revalidate = 3600; // Cache sitemap index for 1 hour
 
-export async function GET() {
-    const baseUrl = 'https://www.gainable.fr';
+export async function GET(request: Request) {
+    const host = request.headers.get('host') || 'www.gainable.fr';
+    const protocol = host.includes('localhost') ? 'http' : 'https';
+    const baseUrl = `${protocol}://${host}`;
     const now = new Date().toISOString();
 
     let totalSitemapsCount = 13;

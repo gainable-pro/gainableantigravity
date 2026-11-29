@@ -28,6 +28,9 @@ export async function GET(
 ) {
     const { id: idStr } = await params;
     const id = Number(idStr);
+    const host = request.headers.get('host') || 'www.gainable.fr';
+    const protocol = host.includes('localhost') ? 'http' : 'https';
+    const baseUrl = `${protocol}://${host}`;
 
     try {
         let xml = '';
@@ -49,7 +52,7 @@ export async function GET(
                 '/articles',
                 '/plan-du-site',
                 '/contact',
-            ].map(r => `  <url><loc>${BASE_URL}${r}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>${r === '' ? '1.0' : '0.8'}</priority></url>`);
+            ].map(r => `  <url><loc>${baseUrl}${r}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>${r === '' ? '1.0' : '0.8'}</priority></url>`);
 
             // 2. Active Experts + Real Artisan Articles in Sitemap 0 (Priority Crawl)
             const [experts, artisanArticles] = await withDbRetry(() =>
@@ -74,18 +77,18 @@ export async function GET(
             );
 
             const expertUrls = experts.map(e =>
-                `  <url><loc>${BASE_URL}/pro/${e.slug}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`
+                `  <url><loc>${baseUrl}/pro/${e.slug}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`
             );
 
             const artisanArticleUrls = artisanArticles.map(a =>
-                `  <url><loc>${BASE_URL}/entreprise/${a.expert.slug}/articles/${a.slug}</loc><lastmod>${a.updatedAt.toISOString()}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
+                `  <url><loc>${baseUrl}/entreprise/${a.expert.slug}/articles/${a.slug}</loc><lastmod>${a.updatedAt.toISOString()}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
             );
 
             // 3. Catalogue Products
             const rawCatalog = await import('@/data/sonepar_catalog.json').then(m => m.default || m);
             const toSlug = (sku: string) => sku.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
             const productUrls = (rawCatalog as any[]).map(p =>
-                `  <url><loc>${BASE_URL}/materiel/${toSlug(p.manufacturerSku)}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.85</priority></url>`
+                `  <url><loc>${baseUrl}/materiel/${toSlug(p.manufacturerSku)}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.85</priority></url>`
             );
 
             // 4. Cities (Deduplicated)
@@ -104,10 +107,10 @@ export async function GET(
 
             const regionSet = new Set(ALL_CITIES.map(c => c.region).filter(Boolean));
             const regionUrls = [...regionSet].map(r =>
-                `  <url><loc>${BASE_URL}/trouver-installateur/${slugify(r)}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
+                `  <url><loc>${baseUrl}/trouver-installateur/${slugify(r)}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
             );
             const cityUrls = ALL_CITIES.map(c =>
-                `  <url><loc>${BASE_URL}/climatisation/${c.slug}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
+                `  <url><loc>${baseUrl}/climatisation/${c.slug}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
             );
 
             const all = [...staticUrls, ...expertUrls, ...artisanArticleUrls, ...productUrls, ...regionUrls, ...cityUrls];
@@ -136,7 +139,7 @@ export async function GET(
             const urls = articles
                 .filter(a => expertMap.has(a.expertId))
                 .map(a =>
-                    `  <url><loc>${BASE_URL}/entreprise/${expertMap.get(a.expertId)}/articles/${a.slug}</loc><lastmod>${a.updatedAt.toISOString()}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`
+                    `  <url><loc>${baseUrl}/entreprise/${expertMap.get(a.expertId)}/articles/${a.slug}</loc><lastmod>${a.updatedAt.toISOString()}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`
                 );
 
             xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`;
