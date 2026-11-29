@@ -13,6 +13,8 @@ import {
 } from "@/lib/constants";
 import { ContactWizard } from "@/components/features/contact/contact-wizard";
 import { NoResultsForm } from "./no-results-form";
+import { useCountry } from "@/components/layout/country-provider";
+import { GAINABLE_MA_I18N } from "@/lib/morocco-i18n";
 
 // Dynamically import Map to avoid SSR issues
 const SearchMap = dynamic(() => import("@/components/features/search-map"), {
@@ -70,6 +72,9 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const searchParams = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
+    const { isMaroc, language } = useCountry();
+
+    const t = isMaroc && language === "ar" ? GAINABLE_MA_I18N.ar.home : GAINABLE_MA_I18N.fr.home;
 
     // -- INIT STATE FROM URL PARAMS OR DEFAULTS --
     // Helper to get initial param value
@@ -238,10 +243,10 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
                         {/* Filters List - Hidden on Mobile unless toggled */}
                         <div className={`${showMobileFilters ? 'flex' : 'hidden'} lg:flex flex-wrap items-center gap-3 w-full lg:w-auto border-b lg:border-b-0 pb-4 lg:pb-0 border-slate-100 mb-2 lg:mb-0`}>
-                            <span className="hidden lg:inline text-sm font-bold text-[#1F2D3D] mr-2">Filtres :</span>
+                            <span className="hidden lg:inline text-sm font-bold text-[#1F2D3D] mr-2">{t.filterLabel || "Filtres :"}</span>
 
                             {/* Filter 1: Type d'expert */}
-                            <FilterDropdown label="Type d'expert" active={expertFilters.societe || expertFilters.bureau || expertFilters.diag}>
+                            <FilterDropdown label={t.expertTypeFilter || "Type d'expert"} active={expertFilters.societe || expertFilters.bureau || expertFilters.diag}>
                                 <div className="space-y-3">
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input
@@ -250,7 +255,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                             checked={expertFilters.societe}
                                             onChange={() => handleExpertChange('societe')}
                                         />
-                                        <span className={`text-sm ${expertFilters.societe ? 'text-[#D59B2B] font-bold' : 'text-slate-600 font-medium'}`}>Société experte en climatisation</span>
+                                        <span className={`text-sm ${expertFilters.societe ? 'text-[#D59B2B] font-bold' : 'text-slate-600 font-medium'}`}>{t.hvacCompany || "Société experte en climatisation"}</span>
                                     </label>
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input
@@ -259,7 +264,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                             checked={expertFilters.bureau}
                                             onChange={() => handleExpertChange('bureau')}
                                         />
-                                        <span className={`text-sm ${expertFilters.bureau ? 'text-[#D59B2B] font-bold' : 'text-slate-600'}`}>Bureau d’étude</span>
+                                        <span className={`text-sm ${expertFilters.bureau ? 'text-[#D59B2B] font-bold' : 'text-slate-600'}`}>{t.engineeringOffice || "Bureau d’étude"}</span>
                                     </label>
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input
@@ -268,14 +273,14 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                             checked={expertFilters.diag}
                                             onChange={() => handleExpertChange('diag')}
                                         />
-                                        <span className={`text-sm ${expertFilters.diag ? 'text-[#D59B2B] font-bold' : 'text-slate-600'}`}>Diagnostiqueur immobilier</span>
+                                        <span className={`text-sm ${expertFilters.diag ? 'text-[#D59B2B] font-bold' : 'text-slate-600'}`}>{t.diagImmo || "Diagnostiqueur immobilier"}</span>
                                     </label>
                                 </div>
                             </FilterDropdown>
 
                             {/* Filter 3: Technologies (Only for Sociétés) */}
                             {expertFilters.societe && (
-                                <FilterDropdown label="Technologies" active={selectedTechs.length > 0}>
+                                <FilterDropdown label={t.technologiesFilter || "Technologies"} active={selectedTechs.length > 0}>
                                     <div className="space-y-2">
                                         {EXPERT_TECHNOLOGIES.map((item) => (
                                             <label key={item} className="flex items-center gap-2 cursor-pointer">
@@ -318,7 +323,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                             )}
 
                             {/* Filter 4: Bâtiment (For Everyone) */}
-                            <FilterDropdown label="Type de bâtiment" active={selectedBatiments.length > 0}>
+                            <FilterDropdown label={t.buildingTypeFilter || "Type de bâtiment"} active={selectedBatiments.length > 0}>
                                 <div className="space-y-2">
                                     {EXPERT_BATIMENTS.map((item) => (
                                         <label key={item} className="flex items-center gap-2 cursor-pointer">
@@ -338,7 +343,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                             </FilterDropdown>
 
                             {/* Filter: Pays */}
-                            <FilterDropdown label="Pays" active={!!countryFilter}>
+                            <FilterDropdown label={t.countryFilter || "Pays"} active={!!countryFilter}>
                                 <div className="space-y-2">
                                     {["France", "Suisse", "Belgique", "Maroc"].map((item) => (
                                         <label key={item} className="flex items-center gap-2 cursor-pointer">
@@ -376,7 +381,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                 <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
                                 <input
                                     type="text"
-                                    placeholder="Ville, département..."
+                                    placeholder={t.cityPlaceholder || "Ville, département..."}
                                     value={locationFilter}
                                     onChange={(e) => setLocationFilter(e.target.value)}
                                     aria-label="Rechercher par ville ou département"
@@ -388,7 +393,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                 onClick={triggerSearch}
                                 className="bg-[#D59B2B] hover:bg-[#b88622] text-white h-10 px-4 flex items-center gap-2 shadow-sm whitespace-nowrap"
                             >
-                                <span className="hidden sm:inline">Rechercher</span>
+                                <span className="hidden sm:inline">{t.searchBtn}</span>
                                 <Filter className="w-4 h-4" />
                             </Button>
                         </div>
@@ -403,13 +408,13 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                     {/* --- LEFT: LISTING (Scrollable) --- */}
                     <main className="lg:col-span-7 space-y-6">
                         <div className="flex items-center justify-between mb-6">
-                            <h2 className="text-2xl font-bold text-[#1F2D3D]">Experts à proximité</h2>
+                            <h2 className="text-2xl font-bold text-[#1F2D3D]">{t.nearbyExperts}</h2>
                             {/* Count hidden as requested */}
                         </div>
 
                         <div className="space-y-4">
                             {isLoading ? (
-                                <p>Chargement des experts en cours...</p>
+                                <p>{t.loadingExperts}</p>
                             ) : experts.length > 0 ? (
                                 experts.map(pro => (
                                     <ProCard
@@ -437,7 +442,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                                 }]}
                                                 triggerButton={
                                                     <Button className="w-full bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold">
-                                                        Devis gratuit
+                                                        {t.freeQuote}
                                                     </Button>
                                                 }
                                             />

@@ -7,6 +7,7 @@ import { MapPin, Building2, Wrench, CheckCircle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { VerifiedExpertBadge } from "@/components/ui/verified-expert-badge";
+import { useCountry } from "@/components/layout/country-provider";
 
 interface ProCardProps {
     id: string;
@@ -36,6 +37,8 @@ export function ProCard({
     isSelected = false, onToggleSelect, selectable = false, actionButton, isLabeled = false, priority = false
 }: ProCardProps) {
     const [showPhone, setShowPhone] = useState(false);
+    const { isMaroc, language } = useCountry();
+    const isAr = isMaroc && language === "ar";
 
     const handleContactClick = () => {
         if (!telephone) return;
@@ -89,14 +92,14 @@ export function ProCard({
                 <div className="space-y-1.5 md:space-y-2 text-xs md:text-sm text-slate-600">
                     <p className="flex items-start gap-2">
                         <Building2 className="w-3.5 h-3.5 md:w-4 md:h-4 mt-0.5 text-slate-400 flex-shrink-0" />
-                        <span className="font-semibold text-slate-700">Expert :</span>
+                        <span className="font-semibold text-slate-700">{isAr ? "التخصص :" : "Expert :"}</span>
                         <span>{expertTypes.join(", ")}</span>
                     </p>
 
                     {/* Hidden on mobile to save space */}
                     <p className="hidden md:flex items-start gap-2">
                         <Wrench className="w-4 h-4 mt-0.5 text-slate-400 flex-shrink-0" />
-                        <span className="font-semibold text-slate-700">Interventions :</span>
+                        <span className="font-semibold text-slate-700">{isAr ? "مجال التدخل :" : "Interventions :"}</span>
                         <span>{interventions.join(", ")}</span>
                     </p>
 
@@ -104,7 +107,7 @@ export function ProCard({
                     {technologies.length > 0 && (
                         <p className="flex items-start gap-2">
                             <CheckCircle className="w-3.5 h-3.5 md:w-4 md:h-4 mt-0.5 text-slate-400 flex-shrink-0" />
-                            <span className="font-semibold text-slate-700">Technos :</span>
+                            <span className="font-semibold text-slate-700">{isAr ? "الأنظمة :" : "Technos :"}</span>
                             <span className="md:hidden">{technologies.slice(0, 3).join(", ")}{technologies.length > 3 ? "..." : ""}</span>
                             <span className="hidden md:inline">{technologies.join(", ")}</span>
                         </p>
@@ -124,7 +127,7 @@ export function ProCard({
             <div className="flex flex-col gap-2 justify-center lg:min-w-[150px] xl:min-w-[180px]">
                 <a href={`/pro/${slug}`} target="_blank" rel="noopener noreferrer" className="w-full">
                     <Button variant="outline" className="w-full border-slate-300 text-slate-700 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 transition-colors">
-                        Voir la fiche
+                        {isAr ? "عرض الملف" : "Voir la fiche"}
                     </Button>
                 </a>
 
