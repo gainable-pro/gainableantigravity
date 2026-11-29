@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
             }
 
             if (interval === 'monthly') {
-                priceId = process.env.STRIPE_PRICE_CVC_MA_MONTHLY || 'price_1Uh8UmGfw444kXxvErkb75yf';
+                priceId = process.env.STRIPE_PRICE_CVC_MA_MONTHLY || 'price_1Uh8crGfw444kXxvg4ktAjar';
             } else {
                 priceId = process.env.STRIPE_PRICE_CVC_MA_YEARLY || 'price_1Uh8UlGfw444kXxvKFy2BP7F';
             }

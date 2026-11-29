@@ -123,7 +123,7 @@ export function ProPricingSection({ showRedirect = true }: { showRedirect?: bool
                                 <div className="flex items-baseline gap-2">
                                     <span className="text-[#D59B2B] font-black text-4xl tracking-tight">
                                         {isMaroc
-                                            ? (billingInterval === 'yearly' ? '8 500 MAD' : '850 MAD')
+                                            ? (billingInterval === 'yearly' ? '8 500 MAD' : '1 000 MAD')
                                             : (billingInterval === 'yearly' ? '1 200 €' : '120 €')}
                                     </span>
                                     <span className="text-base text-slate-400 line-through font-semibold">

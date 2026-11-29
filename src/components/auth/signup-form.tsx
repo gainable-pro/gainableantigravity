@@ -340,7 +340,7 @@ export function SignUpForm() {
     const getPlanPrice = (p: string) => {
         if (p === 'societe') {
             if (isMaroc) {
-                return billingInterval === 'yearly' ? "8 500 MAD HT / an" : "850 MAD HT / mois";
+                return billingInterval === 'yearly' ? "8 500 MAD HT / an" : "1 000 MAD HT / mois";
             }
             return billingInterval === 'yearly' ? "1 200 € HT / an" : "120 € HT / mois";
         }
@@ -356,7 +356,7 @@ export function SignUpForm() {
             if (isMaroc) {
                 return billingInterval === 'yearly'
                     ? { ht: "8 500 MAD", tva: "1 700 MAD", ttc: "10 200 MAD", period: "/an" }
-                    : { ht: "850 MAD", tva: "170 MAD", ttc: "1 020 MAD", period: "/mois" };
+                    : { ht: "1 000 MAD", tva: "200 MAD", ttc: "1 200 MAD", period: "/mois" };
             }
             return billingInterval === 'yearly'
                 ? { ht: "1 200 €", tva: "240 €", ttc: "1 440 €", period: "/an" }
@@ -520,7 +520,7 @@ export function SignUpForm() {
                                 <div className="flex items-baseline gap-2">
                                     <span className="text-[#D59B2B] font-black text-4xl tracking-tight">
                                         {isMaroc
-                                            ? (billingInterval === 'yearly' ? '8 500 MAD' : '850 MAD')
+                                            ? (billingInterval === 'yearly' ? '8 500 MAD' : '1 000 MAD')
                                             : (billingInterval === 'yearly' ? '1 200 €' : '120 €')}
                                     </span>
                                     <span className="text-base text-slate-400 line-through font-semibold">
