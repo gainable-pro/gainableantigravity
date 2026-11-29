@@ -7,8 +7,10 @@ export interface MoroccoTranslations {
         verifiedExpert: string;
         whyUs: string;
         brands: string;
+        careers: string;
         contact: string;
         proSpace: string;
+        commercialPortal: string;
     };
     home: {
         metaTitle: string;
@@ -50,8 +52,10 @@ export const GAINABLE_MA_I18N: Record<'fr' | 'ar', MoroccoTranslations> = {
             verifiedExpert: "Expert Vérifié",
             whyUs: "Pourquoi Gainable.ma",
             brands: "Marques",
+            careers: "Recrutement",
             contact: "Contact",
             proSpace: "Espace Pro",
+            commercialPortal: "Espace Commercial",
         },
         home: {
             metaTitle: "Gainable.ma | La Plateforme des Experts Climatisation & Froid au Maroc",
@@ -91,8 +95,10 @@ export const GAINABLE_MA_I18N: Record<'fr' | 'ar', MoroccoTranslations> = {
             verifiedExpert: "خبير معتمد",
             whyUs: "لماذا Gainable.ma",
             brands: "العلامات التجارية",
+            careers: "التوظيف",
             contact: "اتصل بنا",
             proSpace: "المجال المهني",
+            commercialPortal: "بوابة المبيعات",
         },
         home: {
             metaTitle: "Gainable.ma | منصة خبراء التكييف المركزي والمخفي في المغرب",

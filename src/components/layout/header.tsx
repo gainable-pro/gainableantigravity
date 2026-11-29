@@ -48,6 +48,7 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
         verifiedExpert: "Expert Vérifié",
         whyUs: "Pourquoi Gainable.fr",
         brands: "Marques",
+        careers: "Recrutement",
         contact: "Contact",
     };
 
@@ -110,6 +111,9 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
                     <Link href="/materiel" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
                         {t.brands}
                     </Link>
+                    <Link href="/carrieres" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
+                        {t.careers || "Recrutement"}
+                    </Link>
                     <Link href="/contact" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
                         {t.contact}
                     </Link>
@@ -143,6 +147,7 @@ function MobileMenu() {
         verifiedExpert: "Expert Vérifié",
         whyUs: "Pourquoi Gainable.fr",
         brands: "Marques",
+        careers: "Recrutement",
         contact: "Contact",
     };
 
@@ -175,6 +180,9 @@ function MobileMenu() {
                     </Link>
                     <Link href="/materiel" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
                         {t.brands}
+                    </Link>
+                    <Link href="/carrieres" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
+                        {t.careers || "Recrutement"}
                     </Link>
                     <Link href="/contact" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
                         {t.contact}
