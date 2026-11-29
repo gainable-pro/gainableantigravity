@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma, withDbRetry } from '@/lib/prisma';
+import { GET as getSitemapPart } from '../sitemap/[id]/route';
 
 export const revalidate = 3600; // Cache sitemap index for 1 hour
 
@@ -10,19 +11,25 @@ export async function GET(request: Request) {
     const now = new Date().toISOString();
 
     const isMoroccoHost = host.includes('gainable.ma');
-    let totalSitemapsCount = isMoroccoHost ? 1 : 13;
-    if (!isMoroccoHost) {
-        try {
-            const articleCount = await withDbRetry(() =>
-                prisma.article.count({
-                    where: { status: 'PUBLISHED' }
-                })
-            );
-            const articleSitemaps = Math.max(1, Math.ceil(articleCount / 5000));
-            totalSitemapsCount = 1 + articleSitemaps;
-        } catch (e) {
-            console.error("Error fetching article count for sitemap-index:", e);
-        }
+
+    // Pour le Maroc (~450 URLs), retourner directement le <urlset> complet à /sitemap.xml
+    // Permet à Google Search Console de valider immédiatement le sitemap en 1 seule requête
+    // sans avoir à passer par un sitemapindex intermédiaire !
+    if (isMoroccoHost) {
+        return getSitemapPart(request, { params: Promise.resolve({ id: '0' }) });
+    }
+
+    let totalSitemapsCount = 13;
+    try {
+        const articleCount = await withDbRetry(() =>
+            prisma.article.count({
+                where: { status: 'PUBLISHED' }
+            })
+        );
+        const articleSitemaps = Math.max(1, Math.ceil(articleCount / 5000));
+        totalSitemapsCount = 1 + articleSitemaps;
+    } catch (e) {
+        console.error("Error fetching article count for sitemap-index:", e);
     }
 
     const sitemaps = Array.from({ length: totalSitemapsCount }, (_, i) =>
