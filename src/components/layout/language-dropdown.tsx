@@ -57,6 +57,12 @@ export function LanguageDropdown({ mobile = false }: { mobile?: boolean }) {
       domainLabel: "DUCTEDEXPERT.COM ↗",
       url: "https://www.ductedexpert.com/miksi-ducted-expert",
     },
+    {
+      code: "AR",
+      name: "العربية (الشرق الأوسط والخليج)",
+      domainLabel: "DUCTEDEXPERT.COM ↗",
+      url: "https://www.ductedexpert.com/ar",
+    },
   ];
 
   if (mobile) {
