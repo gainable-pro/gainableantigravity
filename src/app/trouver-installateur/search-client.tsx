@@ -135,6 +135,39 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
         }
     };
 
+    // Country selection with cross-platform redirection (Gainable.ma <-> Gainable.fr)
+    const handleCountrySelection = (item: string) => {
+        if (typeof window !== "undefined") {
+            const host = window.location.hostname.toLowerCase();
+            const isMoroccoHost = host.includes("gainable.ma") || isMaroc;
+
+            // Si on est sur Gainable.ma et qu'on coche France, Suisse ou Belgique -> basculer immédiatement sur Gainable.fr
+            if (isMoroccoHost && ["France", "Suisse", "Belgique"].includes(item)) {
+                const currentParams = new URLSearchParams(window.location.search);
+                if (item === "France") {
+                    currentParams.delete("country");
+                } else {
+                    currentParams.set("country", item);
+                }
+                const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
+                window.location.href = `https://www.gainable.fr${window.location.pathname}${qs}`;
+                return;
+            }
+
+            // Si on est sur Gainable.fr et qu'on coche Maroc -> basculer immédiatement sur Gainable.ma
+            if (!isMoroccoHost && item === "Maroc") {
+                const currentParams = new URLSearchParams(window.location.search);
+                currentParams.delete("country");
+                const qs = currentParams.toString() ? `?${currentParams.toString()}` : "";
+                window.location.href = `https://www.gainable.ma${window.location.pathname}${qs}`;
+                return;
+            }
+        }
+
+        // Comportement standard local
+        setCountryFilter(countryFilter === item ? "" : item);
+    };
+
     // Fetch Experts Logic
     const fetchExperts = async () => {
         setIsLoading(true);
@@ -357,18 +390,42 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
                             {/* Filter: Pays */}
                             <FilterDropdown label={t.countryFilter || "Pays"} active={!!countryFilter}>
-                                <div className="space-y-2">
-                                    {["France", "Suisse", "Belgique", "Maroc"].map((item) => (
-                                        <label key={item} className="flex items-center gap-2 cursor-pointer">
-                                            <input
-                                                type="checkbox"
-                                                className="rounded accent-[#D59B2B] w-4 h-4"
-                                                checked={countryFilter === item}
-                                                onChange={() => setCountryFilter(countryFilter === item ? "" : item)}
-                                            />
-                                            <span className="text-sm text-slate-600">{item}</span>
-                                        </label>
-                                    ))}
+                                <div className="space-y-1.5 min-w-[190px]">
+                                    {[
+                                        { name: "France", flag: "🇫🇷" },
+                                        { name: "Suisse", flag: "🇨🇭" },
+                                        { name: "Belgique", flag: "🇧🇪" },
+                                        { name: "Maroc", flag: "🇲🇦" },
+                                    ].map(({ name, flag }) => {
+                                        const isCrossRedirection = isMaroc
+                                            ? ["France", "Suisse", "Belgique"].includes(name)
+                                            : name === "Maroc";
+
+                                        return (
+                                            <label
+                                                key={name}
+                                                className="flex items-center justify-between gap-3 cursor-pointer py-1 px-1.5 rounded hover:bg-slate-50 transition-colors group"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="rounded accent-[#D59B2B] w-4 h-4 cursor-pointer"
+                                                        checked={countryFilter === name}
+                                                        onChange={() => handleCountrySelection(name)}
+                                                    />
+                                                    <span className="text-sm text-slate-700 flex items-center gap-1.5 font-medium group-hover:text-[#1F2D3D]">
+                                                        <span>{flag}</span>
+                                                        <span>{name}</span>
+                                                    </span>
+                                                </div>
+                                                {isCrossRedirection && (
+                                                    <span className="text-[10px] text-[#D59B2B] font-bold tracking-wider">
+                                                        {isMaroc ? ".FR ↗" : ".MA ↗"}
+                                                    </span>
+                                                )}
+                                            </label>
+                                        );
+                                    })}
                                 </div>
                             </FilterDropdown>
 
