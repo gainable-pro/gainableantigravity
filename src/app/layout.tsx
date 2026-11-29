@@ -69,7 +69,6 @@ import { CookieBanner } from "@/components/layout/CookieBanner";
 import { PWAInstall } from "@/components/pwa/PWAInstall";
 import { OrganizationJsonLd } from "@/components/seo/JsonLd";
 import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
-import { GoogleTranslateScript } from "@/components/layout/google-translate-script";
 
 export default function RootLayout({
   children,
@@ -82,7 +81,6 @@ export default function RootLayout({
         <OrganizationJsonLd />
       </head>
       <body className={`${montserrat.variable} font-sans`}>
-        <GoogleTranslateScript />
         <Header />
         <main className="min-h-screen">
           {children}
