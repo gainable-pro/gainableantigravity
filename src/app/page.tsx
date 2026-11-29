@@ -110,15 +110,16 @@ export default async function SearchPage({
     const ipLat = testLat || (latStr ? parseFloat(latStr) : undefined);
     const ipLng = testLng || (lngStr ? parseFloat(lngStr) : undefined);
 
-    // Default View: France (Global)
-    let initialView = { center: [46.603354, 1.888334], zoom: 6 };
+    // Default View: Cadrage stratégique englobant le Maroc et la France
+    let initialView = { center: [39.0, -2.0], zoom: 5 };
 
     if (countryCode === "BE") {
         initialView = { center: [50.5039, 4.4699], zoom: 7 };
     } else if (countryCode === "CH") {
         initialView = { center: [46.8182, 8.2275], zoom: 7 };
-    } else if (countryCode === "MA") {
-        initialView = { center: [31.7917, -7.0926], zoom: 6 };
+    } else {
+        // Vue binationale combinée France + Maroc
+        initialView = { center: [39.0, -2.0], zoom: 5 };
     }
 
     const activeCity = (resolvedParams.city as string)?.trim() || "";

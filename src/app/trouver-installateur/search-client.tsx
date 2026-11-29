@@ -503,8 +503,8 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 }
 
 export default function SearchPageClient({ initialExperts = [], initialView }: { initialExperts?: any[], initialView?: { center: number[], zoom: number } }) {
-    // Default fallback if not provided
-    const safeView = initialView || { center: [46.603354, 1.888334], zoom: 6 };
+    // Default fallback: cadrage France + Maroc
+    const safeView = initialView || { center: [39.0, -2.0], zoom: 5 };
     return (
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Chargement...</div>}>
             <SearchPageContent initialExperts={initialExperts} initialView={safeView} />
