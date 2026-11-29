@@ -32,8 +32,7 @@ export function CountryProvider({
       if (host.includes("gainable.ma")) return "MA";
       if (host.includes("gainable.ch")) return "CH";
       if (host.includes("gainable.be")) return "BE";
-      // Fallback check cookie
-      if (document.cookie.includes("gainable_country=MA")) return "MA";
+      if (host.includes("gainable.fr")) return "FR";
     }
     return initialCountry;
   });
@@ -52,6 +51,8 @@ export function CountryProvider({
         detectedCountry = "CH";
       } else if (host.includes("gainable.be")) {
         detectedCountry = "BE";
+      } else if (host.includes("gainable.fr")) {
+        detectedCountry = "FR";
       }
 
       setCountry(detectedCountry);

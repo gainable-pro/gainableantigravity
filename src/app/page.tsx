@@ -98,8 +98,8 @@ export default async function SearchPage({
     const headerList = await headers();
     const countryCode = headerList.get("x-vercel-ip-country") || "FR";
 
-    const host = headerList.get("host") || "";
-    const isMorocco = host.includes("gainable.ma") || countryCode === "MA" || resolvedParams.country === "Maroc";
+    const host = (headerList.get("host") || "").toLowerCase();
+    const isMorocco = host.includes("gainable.ma") || resolvedParams.country === "Maroc";
 
     // Read IP latitude and longitude (or test query params)
     const latStr = headerList.get("x-vercel-ip-latitude");
@@ -110,16 +110,19 @@ export default async function SearchPage({
     const ipLat = testLat || (latStr ? parseFloat(latStr) : undefined);
     const ipLng = testLng || (lngStr ? parseFloat(lngStr) : undefined);
 
-    // Default View: Cadrage stratégique englobant le Maroc et la France
-    let initialView = { center: [39.0, -2.0], zoom: 5 };
+    // Cadrage de la map :
+    // - Sur Gainable.fr -> Cadrage sur la France [46.603354, 1.888334], zoom: 6
+    // - Sur Gainable.ma -> Cadrage sur le Maroc [31.7917, -7.0926], zoom: 6
+    let initialView = { center: [46.603354, 1.888334], zoom: 6 };
 
-    if (countryCode === "BE") {
+    if (isMorocco) {
+        initialView = { center: [31.7917, -7.0926], zoom: 6 };
+    } else if (countryCode === "BE" || host.includes("gainable.be")) {
         initialView = { center: [50.5039, 4.4699], zoom: 7 };
-    } else if (countryCode === "CH") {
+    } else if (countryCode === "CH" || host.includes("gainable.ch")) {
         initialView = { center: [46.8182, 8.2275], zoom: 7 };
     } else {
-        // Vue binationale combinée France + Maroc
-        initialView = { center: [39.0, -2.0], zoom: 5 };
+        initialView = { center: [46.603354, 1.888334], zoom: 6 };
     }
 
     const activeCity = (resolvedParams.city as string)?.trim() || "";

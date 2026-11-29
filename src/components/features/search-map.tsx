@@ -60,8 +60,8 @@ function MapUpdater({ experts, geocodedCoords, hasLocationFilter, initialView, s
 export default function SearchMap({ experts, hasLocationFilter = false, initialView, searchCoords }: { experts: any[], hasLocationFilter?: boolean, initialView?: { center: number[], zoom: number }, searchCoords?: [number, number] }) {
     const [geocodedCoords, setGeocodedCoords] = useState<Record<string, [number, number]>>({});
 
-    // Default fallback: cadrage binationale France + Maroc
-    const defaultView = initialView || { center: [39.0, -2.0], zoom: 5 };
+    // Default fallback: cadrage France
+    const defaultView = initialView || { center: [46.603354, 1.888334], zoom: 6 };
 
     useEffect(() => {
         // ... (existing logic)

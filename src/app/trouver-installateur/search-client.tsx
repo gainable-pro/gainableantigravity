@@ -74,7 +74,13 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const pathname = usePathname();
     const { isMaroc, language } = useCountry();
 
-    const t = isMaroc && language === "ar" ? GAINABLE_MA_I18N.ar.home : GAINABLE_MA_I18N.fr.home;
+    const t = isMaroc
+        ? (language === "ar" ? GAINABLE_MA_I18N.ar.home : GAINABLE_MA_I18N.fr.home)
+        : {
+            ...GAINABLE_MA_I18N.fr.home,
+            nearbyExperts: "Experts recommandés à proximité",
+            cityPlaceholder: "Ville, département ou code postal...",
+        };
 
     // -- INIT STATE FROM URL PARAMS OR DEFAULTS --
     // Helper to get initial param value
@@ -503,8 +509,8 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 }
 
 export default function SearchPageClient({ initialExperts = [], initialView }: { initialExperts?: any[], initialView?: { center: number[], zoom: number } }) {
-    // Default fallback: cadrage France + Maroc
-    const safeView = initialView || { center: [39.0, -2.0], zoom: 5 };
+    // Default fallback sur Gainable.fr: cadrage France
+    const safeView = initialView || { center: [46.603354, 1.888334], zoom: 6 };
     return (
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Chargement...</div>}>
             <SearchPageContent initialExperts={initialExperts} initialView={safeView} />
