@@ -93,9 +93,9 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const pathname = usePathname();
     const { isMaroc, language } = useCountry();
 
-    // Cadrage carte : si Maroc détecté, garantir le cadrage Maroc [31.7917, -7.0926] zoom 6
+    // Cadrage carte : si Maroc détecté, garantir le cadrage Maroc [32.8, -6.8] zoom 6
     const activeView = isMaroc
-        ? { center: [31.7917, -7.0926], zoom: 6 }
+        ? { center: [32.8, -6.8], zoom: 6 }
         : initialView;
 
     const t = isMaroc

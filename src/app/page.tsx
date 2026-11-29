@@ -112,11 +112,11 @@ export default async function SearchPage({
 
     // Cadrage de la map :
     // - Sur Gainable.fr -> Cadrage sur la France [46.603354, 1.888334], zoom: 6
-    // - Sur Gainable.ma -> Cadrage sur le Maroc [31.7917, -7.0926], zoom: 6
+    // - Sur Gainable.ma -> Cadrage sur le Maroc [32.8, -6.8], zoom: 6
     let initialView = { center: [46.603354, 1.888334], zoom: 6 };
 
     if (isMorocco) {
-        initialView = { center: [31.7917, -7.0926], zoom: 6 };
+        initialView = { center: [32.8, -6.8], zoom: 6 };
     } else if (countryCode === "BE" || host.includes("gainable.be")) {
         initialView = { center: [50.5039, 4.4699], zoom: 7 };
     } else if (countryCode === "CH" || host.includes("gainable.ch")) {

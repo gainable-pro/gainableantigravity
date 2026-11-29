@@ -79,13 +79,18 @@ https://www.gainable.fr
 
     try {
         const response = await resend.emails.send({
-            from: 'Gainable.fr Recrutement <conseil@gainable.ch>',
-            replyTo: 'contact@gainable.fr',
+            from: 'Gainable Recrutement <conseil@gainable.ch>',
+            replyTo: 'conseil@gainable.ch',
             to: email,
             bcc: [copyEmail],
             subject: subject,
             html: htmlContent,
-            text: textContent
+            text: textContent,
+            headers: {
+                'List-Unsubscribe': '<https://www.gainable.fr/api/desinscription>',
+                'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                'X-Entity-Ref-ID': `candidat-${Date.now()}`
+            }
         });
 
         if (response.error) {

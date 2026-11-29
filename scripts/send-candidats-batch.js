@@ -73,12 +73,16 @@ function sleep(ms) {
 
 async function main() {
     const htmlPath = path.join(process.cwd(), 'emails_marketing', 'email_candidats_commercial.html');
+    const txtPath = path.join(process.cwd(), 'emails_marketing', 'email_candidats_commercial.txt');
+
     if (!fs.existsSync(htmlPath)) {
         console.error(`HTML file not found at ${htmlPath}`);
         process.exit(1);
     }
 
     const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
+    const textContent = fs.existsSync(txtPath) ? fs.readFileSync(txtPath, 'utf-8') : undefined;
+
     const subject = 'Confirmation de candidature — Consultant Commercial B2B Indépendant | Gainable.fr';
 
     console.log(`Starting batch send for ${recipients.length} candidates...`);
@@ -86,18 +90,35 @@ async function main() {
     const results = [];
     let successCount = 0;
     let failureCount = 0;
+    let skippedCount = 0;
 
     for (let i = 0; i < recipients.length; i++) {
         const email = recipients[i].trim();
+
+        // Anti-Spam / Reputation Protection: Skip Indeed relay addresses
+        // Indeed email proxies bounce when sent through external SMTP/Resend, poisoning sender domain reputation.
+        if (email.endsWith('@indeedemail.com')) {
+            console.warn(`[SKIP] (${i + 1}/${recipients.length}) ${email} - Indeed relay address skipped (must be messaged directly on Indeed to prevent bounce rate > 2%).`);
+            skippedCount++;
+            results.push({ email, status: 'skipped', reason: 'indeed_relay_bounce_protection', timestamp: new Date().toISOString() });
+            continue;
+        }
+
         console.log(`[${i + 1}/${recipients.length}] Sending to ${email}...`);
 
         try {
             const response = await resend.emails.send({
-                from: 'Gainable.fr Recrutement <conseil@gainable.ch>',
-                replyTo: 'contact@gainable.fr',
+                from: 'Gainable Recrutement <conseil@gainable.ch>',
+                replyTo: 'conseil@gainable.ch', // Matches sending domain to avoid domain mismatch spoofing alerts
                 to: email,
                 subject: subject,
-                html: htmlContent
+                html: htmlContent,
+                text: textContent, // Multipart text/plain to avoid MIME_HTML_ONLY spam penalty
+                headers: {
+                    'List-Unsubscribe': '<https://www.gainable.fr/api/desinscription>',
+                    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                    'X-Entity-Ref-ID': `candidat-${Date.now()}`
+                }
             });
 
             if (response.error) {
@@ -120,7 +141,7 @@ async function main() {
     }
 
     console.log('\n========================================');
-    console.log(`BATCH SEND COMPLETED: ${successCount} Successes, ${failureCount} Failures`);
+    console.log(`BATCH SEND COMPLETED: ${successCount} Successes, ${failureCount} Failures, ${skippedCount} Skipped`);
     console.log('========================================\n');
 
     const logFile = path.join(process.cwd(), 'emails_marketing', 'candidats_batch_send_log.json');

@@ -22,9 +22,9 @@ const iconBrand = new L.Icon({
 export const COUNTRY_MAP_VIEWS: Record<string, { center: [number, number]; zoom: number }> = {
     "France": { center: [46.603354, 1.888334], zoom: 6 },
     "fr": { center: [46.603354, 1.888334], zoom: 6 },
-    "Maroc": { center: [31.7917, -7.0926], zoom: 6 },
-    "Morocco": { center: [31.7917, -7.0926], zoom: 6 },
-    "ma": { center: [31.7917, -7.0926], zoom: 6 },
+    "Maroc": { center: [32.8, -6.8], zoom: 6 },
+    "Morocco": { center: [32.8, -6.8], zoom: 6 },
+    "ma": { center: [32.8, -6.8], zoom: 6 },
     "Suisse": { center: [46.8182, 8.2275], zoom: 7 },
     "Switzerland": { center: [46.8182, 8.2275], zoom: 7 },
     "ch": { center: [46.8182, 8.2275], zoom: 7 },

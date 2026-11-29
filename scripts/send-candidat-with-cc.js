@@ -27,19 +27,28 @@ async function sendCandidateEmail(candidateEmail) {
     }
 
     const htmlPath = path.join(process.cwd(), 'emails_marketing', 'email_candidats_commercial.html');
+    const txtPath = path.join(process.cwd(), 'emails_marketing', 'email_candidats_commercial.txt');
+
     const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
+    const textContent = fs.existsSync(txtPath) ? fs.readFileSync(txtPath, 'utf-8') : undefined;
     const subject = 'Confirmation de candidature — Consultant Commercial B2B Indépendant | Gainable.fr';
 
     console.log(`Sending candidate email to: ${candidateEmail} with CC to gmaroann@gmail.com...`);
 
     try {
         const response = await resend.emails.send({
-            from: 'Gainable.fr Recrutement <conseil@gainable.ch>',
-            replyTo: 'contact@gainable.fr',
+            from: 'Gainable Recrutement <conseil@gainable.ch>',
+            replyTo: 'conseil@gainable.ch',
             to: candidateEmail.trim(),
             cc: 'gmaroann@gmail.com',
             subject: subject,
-            html: htmlContent
+            html: htmlContent,
+            text: textContent,
+            headers: {
+                'List-Unsubscribe': '<https://www.gainable.fr/api/desinscription>',
+                'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                'X-Entity-Ref-ID': `candidat-${Date.now()}`
+            }
         });
 
         console.log('✅ CANDIDATE EMAIL SENT WITH CC!');
