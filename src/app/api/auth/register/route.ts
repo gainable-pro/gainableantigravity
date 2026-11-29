@@ -20,6 +20,22 @@ export async function POST(req: Request) {
         } = body;
 
         // --- SERVER-SIDE VALIDATION ---
+        // 1. Anti-gruge / Anti-fraude : Sécurisation exclusive de Gainable.ma pour les entreprises marocaines
+        const origin = req.headers.get('origin') || '';
+        const host = req.headers.get('host') || '';
+        const isMoroccoRequest = host.includes('gainable.ma') || origin.includes('gainable.ma') || body.country === 'MA' || pays === 'Maroc';
+
+        if (host.includes('gainable.ma') || origin.includes('gainable.ma') || body.country === 'MA') {
+            const cleanPays = (pays || '').toLowerCase().trim();
+            const isMoroccan = cleanPays === 'maroc' || cleanPays === 'morocco' || cleanPays === 'ma';
+            if (!isMoroccan) {
+                return NextResponse.json(
+                    { message: "Inscription non autorisée : Gainable.ma est exclusivement réservé aux entreprises implantées au Maroc avec une adresse et un siège social marocains (ICE). Pour la France ou l'international, rendez-vous sur Gainable.fr." },
+                    { status: 403 }
+                );
+            }
+        }
+
         const VALID_APE_PREFIXES: Record<string, string[]> = {
             'bureau_etude': ['71.12', '74.90'],
             'diagnostiqueur': ['71.20', '68.31'],

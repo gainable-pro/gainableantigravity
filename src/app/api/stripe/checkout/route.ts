@@ -36,7 +36,33 @@ export async function POST(req: NextRequest) {
         // Use Stripe catalog Price IDs (managed via Stripe Dashboard)
         let priceId = '';
 
-        if (planId === 'cvc') {
+        const origin = req.headers.get('origin') || '';
+        const host = req.headers.get('host') || '';
+        const isMorocco = planId === 'cvc_ma' || body.country === 'MA' || origin.includes('gainable.ma') || host.includes('gainable.ma');
+
+        if (isMorocco && (planId === 'cvc' || planId === 'cvc_ma')) {
+            // Anti-gruge / Anti-fraud check:
+            // Verify in DB that the expert is actually from Morocco
+            if (expertId && expertId !== "pending_creation") {
+                const expert = await prisma.expert.findUnique({
+                    where: { id: expertId },
+                    select: { pays: true, ville: true, code_postal: true }
+                });
+                const cleanPays = (expert?.pays || '').toLowerCase().trim();
+                const isMoroccoValid = cleanPays === 'maroc' || cleanPays === 'morocco' || cleanPays === 'ma';
+                if (!isMoroccoValid) {
+                    return NextResponse.json({
+                        error: "Ce tarif d'adhésion en Dirhams (6 500 MAD) est strictement réservé aux entreprises immatriculées et domiciliées au Maroc. Votre compte est localisé hors du Maroc. Veuillez sélectionner le tarif Gainable.fr."
+                    }, { status: 403 });
+                }
+            }
+
+            if (interval === 'monthly') {
+                priceId = process.env.STRIPE_PRICE_CVC_MA_MONTHLY || 'price_1Uh7nFGfw444kXxvLDWUpLgy';
+            } else {
+                priceId = process.env.STRIPE_PRICE_CVC_MA_YEARLY || 'price_1Uh7n7Gfw444kXxvFFyifaDy';
+            }
+        } else if (planId === 'cvc') {
             if (interval === 'monthly') {
                 priceId = process.env.STRIPE_PRICE_CVC_MONTHLY_120 || 'price_1UXruXGfw444kXxvFJGU7dbA';
             } else {
@@ -53,8 +79,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Determine base URL dynamically or use env
-        const origin = req.headers.get('origin');
-        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || origin || "https://www.gainable.fr";
+        const baseUrl = isMorocco ? "https://www.gainable.ma" : (process.env.NEXT_PUBLIC_APP_URL || origin || "https://www.gainable.fr");
 
         // Check if existing customerId exists for expert
         let stripeCustomerId: string | undefined = undefined;

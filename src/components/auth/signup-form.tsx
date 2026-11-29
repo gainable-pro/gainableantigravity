@@ -19,6 +19,7 @@ import {
     EXPERT_BATIMENTS,
     EXPERT_CERTIFICATIONS
 } from "@/lib/constants";
+import { useCountry } from "@/components/layout/country-provider";
 
 const VALID_APE_PREFIXES: Record<string, string[]> = {
     'bureau_etude': ['7112', '7490'],
@@ -33,6 +34,8 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export function SignUpForm() {
+    const { isMaroc } = useCountry();
+
     // STATE: Selection & Steps
     const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
     const formRef = useRef<HTMLDivElement>(null);
@@ -59,6 +62,12 @@ export function SignUpForm() {
         pays: "France",
         promoCode: ""
     });
+
+    useEffect(() => {
+        if (isMaroc) {
+            setFormData(prev => ({ ...prev, pays: "Maroc" }));
+        }
+    }, [isMaroc]);
 
     // Multi-value States
     const [technologies, setTechnologies] = useState<string[]>([]);
@@ -188,6 +197,18 @@ export function SignUpForm() {
 
         setShowErrors(false);
 
+        // Anti-gruge / Anti-fraude : Sécurisation exclusive pour le Maroc
+        if (isMaroc) {
+            if (formData.pays !== 'Maroc') {
+                alert("L'adhésion sur Gainable.ma au tarif préférentiel de 6 500 MAD est strictement réservée aux entreprises domiciliées au Maroc avec un siège et une adresse marocaine.");
+                return;
+            }
+            if (!formData.siret || formData.siret.trim().length < 5) {
+                alert("Veuillez renseigner un identifiant d'entreprise marocain valide (ICE ou Registre de Commerce).");
+                return;
+            }
+        }
+
         // Validation APE only for France
         let isApeValid = validateApe(formData.codeApe, selectedPlan);
         if (selectedPlan === 'societe' && hasDifferentApe && attestationCapacite.trim() !== '') {
@@ -207,6 +228,8 @@ export function SignUpForm() {
         setIsSubmitting(true);
         const payload = {
             ...formData,
+            country: isMaroc ? 'MA' : 'FR',
+            isMorocco: isMaroc,
             expertType: selectedPlan,
             attestationCapacite: hasDifferentApe ? attestationCapacite : undefined,
             technologies: selectedPlan === 'societe' ? technologies : [],
@@ -243,12 +266,9 @@ export function SignUpForm() {
                 return;
             }
 
-
-
             // PAID PLANS -> Stripe Checkout
             let planMap = '';
-            // Pass the selected interval. Backend should handle 'cvc' + 'monthly' mapping.
-            if (selectedPlan === 'societe') planMap = 'cvc';
+            if (selectedPlan === 'societe') planMap = isMaroc ? 'cvc_ma' : 'cvc';
             if (selectedPlan === 'diagnostiqueur') planMap = 'diag';
 
             try {
@@ -257,10 +277,11 @@ export function SignUpForm() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         planId: planMap,
-                        interval: billingInterval, // New param
+                        interval: billingInterval,
                         expertId: expertId,
                         email: formData.email,
-                        promoCode: formData.promoCode
+                        promoCode: formData.promoCode,
+                        country: isMaroc ? 'MA' : 'FR'
                     })
                 });
 
@@ -310,7 +331,7 @@ export function SignUpForm() {
 
     // --- RENDER HELPERS ---
     const getPlanName = (p: string) => {
-        if (p === 'societe') return "Offre Expert CVC";
+        if (p === 'societe') return isMaroc ? "Offre Expert CVC Maroc" : "Offre Expert CVC";
         if (p === 'bureau_etude') return "Bureau d'étude";
         if (p === 'diagnostiqueur') return "Diagnostiqueur";
         return "";
@@ -318,6 +339,9 @@ export function SignUpForm() {
 
     const getPlanPrice = (p: string) => {
         if (p === 'societe') {
+            if (isMaroc) {
+                return billingInterval === 'yearly' ? "6 500 MAD HT / an" : "650 MAD HT / mois";
+            }
             return billingInterval === 'yearly' ? "1 200 € HT / an" : "120 € HT / mois";
         }
         if (p === 'bureau_etude') return "Offert (100 premiers)";
@@ -329,6 +353,11 @@ export function SignUpForm() {
 
     const getTTCPrice = (p: string) => {
         if (p === 'societe') {
+            if (isMaroc) {
+                return billingInterval === 'yearly'
+                    ? { ht: "6 500 MAD", tva: "1 300 MAD", ttc: "7 800 MAD", period: "/an" }
+                    : { ht: "650 MAD", tva: "130 MAD", ttc: "780 MAD", period: "/mois" };
+            }
             return billingInterval === 'yearly'
                 ? { ht: "1 200 €", tva: "240 €", ttc: "1 440 €", period: "/an" }
                 : { ht: "120 €", tva: "24 €", ttc: "144 €", period: "/mois" };
@@ -344,18 +373,24 @@ export function SignUpForm() {
     return (
         <div className="w-full bg-gradient-to-b from-slate-50/50 via-white to-slate-50/35">
 
-            {/* --- SECTION 1: CHOIX DE L'OFFRE (Grid 3 Cards) --- */}
+            {/* --- SECTION 1: CHOIX DE L'OFFRE (Grid Cards) --- */}
             <div className="max-w-7xl mx-auto px-4 py-12 mb-16">
                 <div className="text-center max-w-3xl mx-auto mb-16">
                     <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-black mb-4 uppercase tracking-wider shadow-xs">
                         <span className="text-amber-600 animate-pulse">⚡</span>
-                        <span>OFFRE PRIVILÈGE EXPERT CVC : 1 200 € HT / AN AU LIEU DE 1 550 € HT • -350 € DE REMISE IMMÉDIATE</span>
+                        <span>
+                            {isMaroc
+                                ? "OFFRE PRIVILÈGE EXPERT CVC MAROC : 6 500 MAD HT / AN AU LIEU DE 8 500 MAD HT • -2 000 MAD DE REMISE"
+                                : "OFFRE PRIVILÈGE EXPERT CVC : 1 200 € HT / AN AU LIEU DE 1 550 € HT • -350 € DE REMISE IMMÉDIATE"}
+                        </span>
                     </div>
                     <h1 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900 mb-4 leading-tight">
                         Choisissez l'offre qui <span className="bg-gradient-to-r from-[#D59B2B] to-[#b58221] bg-clip-text text-transparent">propulsera</span> votre activité
                     </h1>
                     <p className="text-slate-500 text-base md:text-lg font-light leading-relaxed max-w-2xl mx-auto mb-8">
-                        Dominez votre secteur grâce à nos outils d'audit SEO avancés et à l'assistant IA de rédaction intégrés.
+                        {isMaroc
+                            ? "Rejoignez le réseau d'élite du génie climatique et de la climatisation au Maroc. Visibilité directe, 0 intermédiaire."
+                            : "Dominez votre secteur grâce à nos outils d'audit SEO avancés et à l'assistant IA de rédaction intégrés."}
                     </p>
 
                     {/* Visual Highlight Feature Card */}
@@ -366,10 +401,14 @@ export function SignUpForm() {
                             </div>
                             <div>
                                 <h4 className="text-sm md:text-base font-bold text-slate-900">
-                                    Accélération du référencement local
+                                    {isMaroc ? "Référencement local stratégique au Maroc" : "Accélération du référencement local"}
                                 </h4>
                                 <p className="text-xs md:text-sm text-slate-600 font-normal mt-1 leading-relaxed">
-                                    Profitez d'une structure de <span className="text-[#D59B2B] font-bold">58 921 pages locales (dont plus de 18 000 sont déjà indexées par Google)</span> pour héberger votre fiche professionnelle et vos articles de blog afin de développer votre présence locale de manière pérenne et conforme aux règles de référencement.
+                                    {isMaroc ? (
+                                        <>Bénéficiez d'une visibilité ciblée sur les plus grandes villes économiques et touristiques du Maroc (Casablanca, Rabat, Marrakech, Tanger, Fès, Agadir...) pour capter des chantiers en direct (villas, riads, tertiaire, commerces).</>
+                                    ) : (
+                                        <>Profitez d'une structure de <span className="text-[#D59B2B] font-bold">58 921 pages locales (dont plus de 18 000 sont déjà indexées par Google)</span> pour héberger votre fiche professionnelle et vos articles de blog afin de développer votre présence locale de manière pérenne et conforme aux règles de référencement.</>
+                                    )}
                                 </p>
                             </div>
                         </div>
@@ -381,7 +420,7 @@ export function SignUpForm() {
                     </div>
                 </div>
 
-                <div className="grid md:grid-cols-3 gap-8 items-stretch pt-4">
+                <div className={`grid gap-8 items-stretch pt-4 ${isMaroc ? 'md:grid-cols-2 max-w-5xl mx-auto' : 'md:grid-cols-3'}`}>
                     {/* CARD 1: BUREAU D'ÉTUDE */}
                     <div
                         onClick={() => setSelectedPlan('bureau_etude')}
@@ -413,14 +452,14 @@ export function SignUpForm() {
                             {[
                                 "0% commission sur contact",
                                 "0 vente de contact",
-                                "Visibilité sur Gainable.fr",
+                                isMaroc ? "Visibilité sur Gainable.ma" : "Visibilité sur Gainable.fr",
                                 "Page dédiée",
                                 "Création 10 articles / mois (Optimisé SEO)",
-                                "Zone d'intervention possible élargie sur toute la France",
+                                isMaroc ? "Zone d'intervention possible élargie sur tout le Maroc" : "Zone d'intervention possible élargie sur toute la France",
                                 "Assistant IA : Génération intégrale du contenu",
                                 "SEO standard",
                                 "Leads & contacts illimités",
-                                "Accès codes APE dédiés BE"
+                                isMaroc ? "Accès BET & Ingénierie climatique" : "Accès codes APE dédiés BE"
                             ].map((feat, i) => (
                                 <li key={i} className="flex items-start gap-2.5 text-sm text-slate-600">
                                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -454,7 +493,9 @@ export function SignUpForm() {
                             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#D59B2B] to-[#b58221] flex items-center justify-center text-white mb-5 shadow-md shadow-[#D59B2B]/20">
                                 <Building2 className="w-6 h-6" />
                             </div>
-                            <h3 className="text-xl font-bold text-slate-900">Société Expert CVC</h3>
+                            <h3 className="text-xl font-bold text-slate-900">
+                                {isMaroc ? "Société Expert CVC Maroc" : "Société Expert CVC"}
+                            </h3>
                             <p className="text-slate-400 text-xs mt-1">Pour les installateurs clim / PAC</p>
 
                             {/* Toggle Switch Enhanced */}
@@ -478,10 +519,14 @@ export function SignUpForm() {
                             <div className="mt-4">
                                 <div className="flex items-baseline gap-2">
                                     <span className="text-[#D59B2B] font-black text-4xl tracking-tight">
-                                        {billingInterval === 'yearly' ? '1 200 €' : '120 €'}
+                                        {isMaroc
+                                            ? (billingInterval === 'yearly' ? '6 500 MAD' : '650 MAD')
+                                            : (billingInterval === 'yearly' ? '1 200 €' : '120 €')}
                                     </span>
                                     <span className="text-base text-slate-400 line-through font-semibold">
-                                        {billingInterval === 'yearly' ? '1 550 €' : '160 €'}
+                                        {isMaroc
+                                            ? (billingInterval === 'yearly' ? '8 500 MAD' : '850 MAD')
+                                            : (billingInterval === 'yearly' ? '1 550 €' : '160 €')}
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-2 mt-1">
@@ -494,7 +539,7 @@ export function SignUpForm() {
                                 </div>
                             </div>
 
-                            {/* Flash Promo Box (31 octobre - passage à 1300€) */}
+                            {/* Flash Promo Box */}
                             <div className="mt-3.5 p-3 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-400/15 to-amber-500/10 border border-amber-300/90 text-left relative overflow-hidden">
                                 <div className="flex items-center gap-1.5">
                                     <span className="flex h-2 w-2 relative">
@@ -502,14 +547,18 @@ export function SignUpForm() {
                                         <span className="relative inline-flex rounded-full h-2 w-2 bg-[#D59B2B]"></span>
                                     </span>
                                     <span className="text-[11px] font-black text-amber-900 uppercase tracking-wide">
-                                        ⚡ OFFRE PRIVILÈGE PARTENAIRE
+                                        ⚡ {isMaroc ? "OFFRE PRIVILÈGE PARTENAIRE MAROC" : "OFFRE PRIVILÈGE PARTENAIRE"}
                                     </span>
                                 </div>
                                 <div className="text-[11px] font-bold text-amber-800 mt-1">
                                     Tarif annuel préférentiel garanti
                                 </div>
                                 <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                                    Profitez de <strong>-350 € de remise immédiate</strong> sur le tarif de base de <strong>1 550 € HT / an</strong>.
+                                    {isMaroc ? (
+                                        <>Profitez de <strong>-2 000 MAD de remise immédiate</strong> sur le tarif de base de <strong>8 500 MAD HT / an</strong>.</>
+                                    ) : (
+                                        <>Profitez de <strong>-350 € de remise immédiate</strong> sur le tarif de base de <strong>1 550 € HT / an</strong>.</>
+                                    )}
                                 </p>
                             </div>
 
@@ -530,12 +579,12 @@ export function SignUpForm() {
                                 "0% commission sur contact",
                                 "0 vente de contact",
                                 "Outil d'Audit SEO & Analyse Concurrentielle en direct",
-                                "Priorité SEO réelle et mesurable",
-                                "Mise en avant Premium (Site + Carte)",
-                                "Badge Expert visible (Confiance)",
-                                "Création 10 articles / mois (Optimisé SEO)",
+                                isMaroc ? "Priorité SEO réelle et mesurable au Maroc" : "Priorité SEO réelle et mesurable",
+                                isMaroc ? "Mise en avant Premium (Gainable.ma + Carte)" : "Mise en avant Premium (Site + Carte)",
+                                isMaroc ? "Badge Expert visible (Confiance & Réseau)" : "Badge Expert visible (Confiance)",
+                                isMaroc ? "Création 10 articles / mois (Optimisé SEO Maroc)" : "Création 10 articles / mois (Optimisé SEO)",
                                 "Assistant IA : Génération intégrale du contenu",
-                                "Leads qualifiés orientés installation",
+                                isMaroc ? "Leads qualifiés orientés installation (Villas, Tertiaire, Riads)" : "Leads qualifiés orientés installation",
                                 "Le client choisit lui-même",
                                 "Toutes fonctionnalités incluses"
                             ].map((feat, i) => (
@@ -555,98 +604,100 @@ export function SignUpForm() {
                         </div>
                     </div>
 
-                    {/* CARD 3: DIAGNOSTIQUEUR */}
-                    <div
-                        onClick={() => setSelectedPlan('diagnostiqueur')}
-                        className={`cursor-pointer rounded-3xl p-8 border transition-all duration-300 relative flex flex-col h-full ${
-                            selectedPlan === 'diagnostiqueur'
-                                ? 'border-[#D59B2B] ring-4 ring-[#D59B2B]/20 bg-gradient-to-b from-purple-50/10 to-white shadow-xl hover:-translate-y-1'
-                                : 'border-slate-200/80 hover:shadow-xl hover:border-slate-300 hover:-translate-y-1 bg-white'
-                        }`}
-                    >
-                        <div className="mb-6">
-                            <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-600 mb-5 border border-purple-100/40">
-                                <FileText className="w-6 h-6" />
-                            </div>
-                            <h3 className="text-xl font-bold text-slate-900">Diagnostiqueur</h3>
-                            <p className="text-slate-400 text-xs mt-1">Pour les diagnostiqueurs immobiliers</p>
-
-                            {/* Toggle Switch Enhanced */}
-                            <div className="flex items-center gap-1 mt-5 mb-4 bg-slate-100 p-1 rounded-xl w-full border border-slate-200/40" onClick={(e) => e.stopPropagation()}>
-                                <button
-                                    type="button"
-                                    className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${billingInterval === 'yearly' ? 'bg-white text-[#1F2D3D] shadow-sm ring-1 ring-slate-200/30' : 'text-slate-500 hover:text-slate-800'}`}
-                                    onClick={() => setBillingInterval('yearly')}
-                                >
-                                    Annuel
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${billingInterval === 'monthly' ? 'bg-[#1F2D3D] text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                                    onClick={() => setBillingInterval('monthly')}
-                                >
-                                    Mensuel
-                                </button>
-                            </div>
-
-                            <div className="mt-4">
-                                <div className="flex items-baseline gap-2">
-                                    <span className="text-purple-600 font-extrabold text-3xl tracking-tight">
-                                        {billingInterval === 'yearly' ? '750 €' : '90 €'}
-                                    </span>
-                                    <span className="text-base text-slate-400 line-through font-medium">
-                                        {billingInterval === 'yearly' ? '1 100 €' : '130 €'}
-                                    </span>
+                    {/* CARD 3: DIAGNOSTIQUEUR (Uniquement hors Maroc) */}
+                    {!isMaroc && (
+                        <div
+                            onClick={() => setSelectedPlan('diagnostiqueur')}
+                            className={`cursor-pointer rounded-3xl p-8 border transition-all duration-300 relative flex flex-col h-full ${
+                                selectedPlan === 'diagnostiqueur'
+                                    ? 'border-[#D59B2B] ring-4 ring-[#D59B2B]/20 bg-gradient-to-b from-purple-50/10 to-white shadow-xl hover:-translate-y-1'
+                                    : 'border-slate-200/80 hover:shadow-xl hover:border-slate-300 hover:-translate-y-1 bg-white'
+                            }`}
+                        >
+                            <div className="mb-6">
+                                <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-600 mb-5 border border-purple-100/40">
+                                    <FileText className="w-6 h-6" />
                                 </div>
-                                <div className="flex items-center gap-2 mt-1">
-                                    <span className="text-xs text-slate-500 font-medium">
-                                        {billingInterval === 'yearly' ? ' / an HT' : ' / mois HT'}
+                                <h3 className="text-xl font-bold text-slate-900">Diagnostiqueur</h3>
+                                <p className="text-slate-400 text-xs mt-1">Pour les diagnostiqueurs immobiliers</p>
+
+                                {/* Toggle Switch Enhanced */}
+                                <div className="flex items-center gap-1 mt-5 mb-4 bg-slate-100 p-1 rounded-xl w-full border border-slate-200/40" onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                        type="button"
+                                        className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${billingInterval === 'yearly' ? 'bg-white text-[#1F2D3D] shadow-sm ring-1 ring-slate-200/30' : 'text-slate-500 hover:text-slate-800'}`}
+                                        onClick={() => setBillingInterval('yearly')}
+                                    >
+                                        Annuel
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${billingInterval === 'monthly' ? 'bg-[#1F2D3D] text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                                        onClick={() => setBillingInterval('monthly')}
+                                    >
+                                        Mensuel
+                                    </button>
+                                </div>
+
+                                <div className="mt-4">
+                                    <div className="flex items-baseline gap-2">
+                                        <span className="text-purple-600 font-extrabold text-3xl tracking-tight">
+                                            {billingInterval === 'yearly' ? '750 €' : '90 €'}
+                                        </span>
+                                        <span className="text-base text-slate-400 line-through font-medium">
+                                            {billingInterval === 'yearly' ? '1 100 €' : '130 €'}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 mt-1">
+                                        <span className="text-xs text-slate-500 font-medium">
+                                            {billingInterval === 'yearly' ? ' / an HT' : ' / mois HT'}
+                                        </span>
+                                        <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200/50 px-2 py-0.5 rounded-md uppercase tracking-wider">Tarif lancement</span>
+                                    </div>
+                                </div>
+                                
+                                {/* Commitment Note */}
+                                <div className="mt-4 text-[11px] leading-relaxed text-slate-500 bg-purple-50/5 p-3 rounded-xl border border-purple-200/10 text-left">
+                                    <span className="text-[#D59B2B] font-bold">
+                                        {billingInterval === 'monthly' ? 'Engagement 12 mois reconductible.' : 'Abonnement annuel reconductible.'}
                                     </span>
-                                    <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200/50 px-2 py-0.5 rounded-md uppercase tracking-wider">Tarif lancement</span>
+                                    <br />
+                                    Résiliation possible 1 mois avant la {billingInterval === 'monthly' ? 'fin du contrat' : "date d'anniversaire"}.
                                 </div>
                             </div>
+
+                            <div className="h-px bg-slate-100 w-full mb-6" />
+
+                            <ul className="space-y-3.5 mb-8 flex-1">
+                                {[
+                                    "0% commission sur contact",
+                                    "0 vente de contact",
+                                    "Outil d'Audit SEO & Analyse Concurrentielle en direct",
+                                    "Visibilité locale sur Gainable.fr",
+                                    "Page PRO dédiée",
+                                    "Création 10 articles / mois (Optimisé SEO)",
+                                    "Assistant IA : Génération intégrale du contenu",
+                                    "Carte interactive",
+                                    "Leads & contacts illimités",
+                                    "Missions de diagnostic",
+                                    "Le client choisit lui-même"
+                                ].map((feat, i) => (
+                                    <li key={i} className="flex items-start gap-2.5 text-sm text-slate-600">
+                                        <CheckCircle2 className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
+                                        <span className="leading-snug">{feat}</span>
+                                    </li>
+                                ))}
+                            </ul>
                             
-                            {/* Commitment Note */}
-                            <div className="mt-4 text-[11px] leading-relaxed text-slate-500 bg-purple-50/5 p-3 rounded-xl border border-purple-200/10 text-left">
-                                <span className="text-[#D59B2B] font-bold">
-                                    {billingInterval === 'monthly' ? 'Engagement 12 mois reconductible.' : 'Abonnement annuel reconductible.'}
-                                </span>
-                                <br />
-                                Résiliation possible 1 mois avant la {billingInterval === 'monthly' ? 'fin du contrat' : "date d'anniversaire"}.
+                            <div className={`mt-auto w-full py-3 px-4 rounded-xl text-center font-bold text-sm border transition-all ${
+                                selectedPlan === 'diagnostiqueur'
+                                    ? 'bg-[#D59B2B] text-white border-[#D59B2B] shadow-lg shadow-[#D59B2B]/20'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200/60 hover:bg-slate-100'
+                            }`}>
+                                {selectedPlan === 'diagnostiqueur' ? 'Sélectionné' : 'Choisir cette offre'}
                             </div>
                         </div>
-
-                        <div className="h-px bg-slate-100 w-full mb-6" />
-
-                        <ul className="space-y-3.5 mb-8 flex-1">
-                            {[
-                                "0% commission sur contact",
-                                "0 vente de contact",
-                                "Outil d'Audit SEO & Analyse Concurrentielle en direct",
-                                "Visibilité locale sur Gainable.fr",
-                                "Page PRO dédiée",
-                                "Création 10 articles / mois (Optimisé SEO)",
-                                "Assistant IA : Génération intégrale du contenu",
-                                "Carte interactive",
-                                "Leads & contacts illimités",
-                                "Missions de diagnostic",
-                                "Le client choisit lui-même"
-                            ].map((feat, i) => (
-                                <li key={i} className="flex items-start gap-2.5 text-sm text-slate-600">
-                                    <CheckCircle2 className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
-                                    <span className="leading-snug">{feat}</span>
-                                </li>
-                            ))}
-                        </ul>
-                        
-                        <div className={`mt-auto w-full py-3 px-4 rounded-xl text-center font-bold text-sm border transition-all ${
-                            selectedPlan === 'diagnostiqueur'
-                                ? 'bg-[#D59B2B] text-white border-[#D59B2B] shadow-lg shadow-[#D59B2B]/20'
-                                : 'bg-slate-50 text-slate-600 border-slate-200/60 hover:bg-slate-100'
-                        }`}>
-                            {selectedPlan === 'diagnostiqueur' ? 'Sélectionné' : 'Choisir cette offre'}
-                        </div>
-                    </div>
+                    )}
                 </div>
 
                 {/* CENTERED DEMO BUTTON BELOW PRICING CARDS */}
@@ -720,66 +771,85 @@ export function SignUpForm() {
                                 </h2>
 
                                 <div className="space-y-6">
-                                    {/* Country & SIRET */}
+                                    {/* Country & SIRET / ICE */}
                                     <div className="grid md:grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <Label>Pays <span className="text-red-500">*</span></Label>
-                                            <Select value={formData.pays} onValueChange={(val) => setFormData(prev => ({ ...prev, pays: val }))}>
-                                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="France">France 🇫🇷</SelectItem>
-                                                    <SelectItem value="Suisse">Suisse 🇨🇭</SelectItem>
-                                                    <SelectItem value="Belgique">Belgique 🇧🇪</SelectItem>
-                                                    <SelectItem value="Maroc">Maroc 🇲🇦</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
+                                        {isMaroc ? (
+                                            <div className="space-y-2">
+                                                <Label>Pays d'implantation <span className="text-red-500">*</span></Label>
+                                                <div className="flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-slate-900 font-semibold text-sm">
+                                                    <span>🇲🇦 Maroc (Réservé aux sociétés basées au Maroc)</span>
+                                                </div>
+                                                <p className="text-[11px] text-slate-500">
+                                                    L'adhésion Gainable.ma est strictement réservée aux entreprises installées au Maroc.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-2">
+                                                <Label>Pays <span className="text-red-500">*</span></Label>
+                                                <Select value={formData.pays} onValueChange={(val) => setFormData(prev => ({ ...prev, pays: val }))}>
+                                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="France">France 🇫🇷</SelectItem>
+                                                        <SelectItem value="Suisse">Suisse 🇨🇭</SelectItem>
+                                                        <SelectItem value="Belgique">Belgique 🇧🇪</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
                                         <div className="space-y-2">
                                             <Label>
-                                                {formData.pays === 'France' ? 'SIRET (France)' : 'Identifiant (IDE/BCE/ICE)'} <span className="text-red-500">*</span>
+                                                {isMaroc
+                                                    ? "Identifiant Entreprise Maroc (ICE / RC)"
+                                                    : (formData.pays === 'France' ? 'SIRET (France)' : 'Identifiant (IDE/BCE)')} <span className="text-red-500">*</span>
                                             </Label>
                                             <div className="flex gap-2">
                                                 <Input
-                                                    placeholder={formData.pays === 'France' ? "14 chiffres" : "ID Officiel"}
+                                                    placeholder={isMaroc ? "Ex: 001524856000088 (ICE 15 chiffres)" : (formData.pays === 'France' ? "14 chiffres" : "ID Officiel")}
                                                     value={siretInput}
                                                     onChange={(e) => {
                                                         setSiretInput(e.target.value);
-                                                        if (formData.pays !== 'France' || hasDifferentApe) {
+                                                        if (formData.pays !== 'France' || hasDifferentApe || isMaroc) {
                                                             setFormData(prev => ({ ...prev, siret: e.target.value }));
                                                         }
                                                     }}
                                                     className={showErrors && !formData.siret ? "border-red-500" : ""}
                                                 />
-                                                {formData.pays === 'France' && !hasDifferentApe && (
+                                                {!isMaroc && formData.pays === 'France' && !hasDifferentApe && (
                                                     <Button type="button" variant="outline" onClick={checkSiret} disabled={isLoadingSiret}>
                                                         {isLoadingSiret ? "..." : "Vérifier"}
                                                     </Button>
                                                 )}
                                             </div>
+                                            {isMaroc && (
+                                                <p className="text-[11px] text-slate-500">
+                                                    Identifiant Commun de l'Entreprise (15 chiffres) ou Registre du Commerce.
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
 
                                     {/* Auto-filled details */}
                                     <div className="grid md:grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <Label>Nom de l'entreprise</Label>
+                                            <Label>Nom de l'entreprise <span className="text-red-500">*</span></Label>
                                             <Input 
                                                 name="nomEntreprise" 
                                                 value={formData.nomEntreprise} 
                                                 onChange={handleCommonChange} 
-                                                disabled={formData.pays === 'France' && !hasDifferentApe} 
-                                                className={formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
+                                                disabled={!isMaroc && formData.pays === 'France' && !hasDifferentApe} 
+                                                className={!isMaroc && formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
+                                                placeholder={isMaroc ? "Ex: Clim & Génie Maroc SARL" : "Nom de la société"}
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>Code APE</Label>
+                                            <Label>{isMaroc ? "Spécialité / Agrément" : "Code APE"}</Label>
                                             <Input 
                                                 name="codeApe" 
                                                 value={formData.codeApe} 
                                                 onChange={handleCommonChange} 
-                                                disabled={formData.pays === 'France' && !hasDifferentApe} 
-                                                className={formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
-                                                placeholder="XXXXX" 
+                                                disabled={!isMaroc && formData.pays === 'France' && !hasDifferentApe} 
+                                                className={!isMaroc && formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
+                                                placeholder={isMaroc ? "Ex: Génie Climatique / Froid commercial" : "XXXXX"} 
                                             />
                                             {selectedPlan === 'societe' && formData.pays === 'France' && (
                                                 <div className="mt-3 space-y-3 bg-slate-50 p-3 rounded-lg border border-slate-100">
@@ -812,32 +882,39 @@ export function SignUpForm() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label>Adresse</Label>
+                                        <Label>Adresse du siège au Maroc / Entreprise <span className="text-red-500">*</span></Label>
                                         <Input 
                                             name="adresse" 
                                             value={formData.adresse} 
                                             onChange={handleCommonChange} 
-                                            disabled={formData.pays === 'France' && !hasDifferentApe} 
-                                            className={formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
+                                            disabled={!isMaroc && formData.pays === 'France' && !hasDifferentApe} 
+                                            className={!isMaroc && formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
+                                            placeholder={isMaroc ? "Ex: Boulevard Zerktouni, Quartier Gauthier" : "Adresse complète"}
                                         />
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
-                                        <Input 
-                                            name="codePostal" 
-                                            placeholder="Code Postal" 
-                                            value={formData.codePostal} 
-                                            onChange={handleCommonChange} 
-                                            disabled={formData.pays === 'France' && !hasDifferentApe} 
-                                            className={formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
-                                        />
-                                        <Input 
-                                            name="ville" 
-                                            placeholder="Ville" 
-                                            value={formData.ville} 
-                                            onChange={handleCommonChange} 
-                                            disabled={formData.pays === 'France' && !hasDifferentApe} 
-                                            className={formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
-                                        />
+                                        <div className="space-y-1">
+                                            <Label className="text-xs text-slate-500">Code Postal</Label>
+                                            <Input 
+                                                name="codePostal" 
+                                                placeholder={isMaroc ? "Ex: 20000" : "Code Postal"} 
+                                                value={formData.codePostal} 
+                                                onChange={handleCommonChange} 
+                                                disabled={!isMaroc && formData.pays === 'France' && !hasDifferentApe} 
+                                                className={!isMaroc && formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs text-slate-500">Ville <span className="text-red-500">*</span></Label>
+                                            <Input 
+                                                name="ville" 
+                                                placeholder={isMaroc ? "Ex: Casablanca, Rabat, Marrakech..." : "Ville"} 
+                                                value={formData.ville} 
+                                                onChange={handleCommonChange} 
+                                                disabled={!isMaroc && formData.pays === 'France' && !hasDifferentApe} 
+                                                className={!isMaroc && formData.pays === 'France' && !hasDifferentApe ? 'bg-slate-50' : ''} 
+                                            />
+                                        </div>
                                     </div>
 
                                     <div className="space-y-2">
