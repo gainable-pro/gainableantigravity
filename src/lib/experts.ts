@@ -68,7 +68,21 @@ export async function getExperts(filters: ExpertFilters) {
 
         // 3. Country Filter
         if (filters.country) {
-            where.pays = { contains: filters.country, mode: 'insensitive' };
+            const cLower = filters.country.toLowerCase().trim();
+            if (cLower === 'maroc' || cLower === 'ma' || cLower === 'morocco') {
+                where.OR = [
+                    { pays: { contains: 'Maroc', mode: 'insensitive' } },
+                    { pays: { contains: 'Morocco', mode: 'insensitive' } },
+                    { pays: { equals: 'MA', mode: 'insensitive' } }
+                ];
+            } else if (cLower === 'france' || cLower === 'fr') {
+                where.OR = [
+                    { pays: { contains: 'France', mode: 'insensitive' } },
+                    { pays: { equals: 'FR', mode: 'insensitive' } }
+                ];
+            } else {
+                where.pays = { contains: filters.country, mode: 'insensitive' };
+            }
         }
 
         // 4. Expert Type Filter

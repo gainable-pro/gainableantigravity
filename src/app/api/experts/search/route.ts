@@ -14,10 +14,13 @@ export async function GET(request: Request) {
     const ipLat = testLat || (latStr ? parseFloat(latStr) : undefined);
     const ipLng = testLng || (lngStr ? parseFloat(lngStr) : undefined);
 
+    const host = (request.headers.get("host") || "").toLowerCase();
+    const isMoroccoHost = host.includes("gainable.ma");
+
     const filters = {
         q: searchParams.get("q")?.trim() || "",
         city: searchParams.get("city")?.trim() || "",
-        country: searchParams.get("country")?.trim() || "",
+        country: searchParams.get("country")?.trim() || (isMoroccoHost ? "Maroc" : ""),
         types: searchParams.getAll("type"),
         technologies: searchParams.get("technologies")?.split(",") || [],
         batiments: searchParams.get("batiments")?.split(",") || [],
