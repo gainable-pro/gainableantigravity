@@ -441,7 +441,7 @@ export default async function CityPage({ params }: PageProps) {
     const heroImage = (isMorocco && moroccoProfile?.imageHero)
         ? moroccoProfile.imageHero
         : (hasCityImage ? `/city-images/${city.slug}.jpg` : (
-            isMorocco ? 'https://images.unsplash.com/photo-1577147443647-81856d5151af?auto=format&fit=crop&w=1200&q=80' :
+            isMorocco ? '/gainable-fr-climatisation-secteur-tertiaire.jpg' :
             (city.housingType === 'urbain-dense' ? '/city-images/template-urban.jpg' :
                 city.climateZone === 'mediterranean' ? '/city-images/template-villa.jpg' :
                     city.housingType === 'historique' ? '/city-images/template-historic.jpg' :
@@ -456,11 +456,11 @@ export default async function CityPage({ params }: PageProps) {
             <section className="relative h-[500px] lg:h-[600px] flex items-center justify-center overflow-hidden">
                 <div className="absolute inset-0 z-0">
                     <Image src={heroImage} alt={`Climatisation à ${city.name}`} fill className="object-cover" priority sizes="100vw" />
-                    <div className="absolute inset-0 bg-gradient-to-r from-slate-900/80 to-slate-900/40"></div>
+                    <div className="absolute inset-0 bg-gradient-to-r from-slate-900/85 via-slate-900/70 to-slate-900/85"></div>
                 </div>
 
                 <div className="container mx-auto px-6 relative z-10 text-center text-white">
-                    <span className="inline-block py-1 px-4 rounded-full bg-white/20 backdrop-blur-md text-white font-medium text-sm mb-6 border border-white/30">
+                    <span className="inline-block py-1 px-4 rounded-full bg-white/20 backdrop-blur-md !text-white font-medium text-sm mb-6 border border-white/30 shadow-sm">
                         {isMorocco ? (
                             <>
                                 🇲🇦 {city.name} {moroccoProfile?.arabicName ? `(${moroccoProfile.arabicName})` : ''} • {city.region}
@@ -469,8 +469,8 @@ export default async function CityPage({ params }: PageProps) {
                             `${city.department} • ${city.region}`
                         )}
                     </span>
-                    <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 font-montserrat tracking-tight leading-tight" dangerouslySetInnerHTML={{ __html: heroH1 }}></h1>
-                    <p className="text-xl md:text-2xl text-slate-100 max-w-2xl mx-auto mb-10 leading-relaxed font-light">
+                    <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 font-montserrat tracking-tight leading-tight !text-white text-white drop-shadow-md" dangerouslySetInnerHTML={{ __html: heroH1 }}></h1>
+                    <p className="text-xl md:text-2xl text-slate-100 max-w-2xl mx-auto mb-10 leading-relaxed font-light drop-shadow-sm">
                         {pick(seed, [
                             "Dites adieu aux unités apparentes.",
                             "Le confort thermique intégral 4 saisons.",
@@ -506,7 +506,7 @@ export default async function CityPage({ params }: PageProps) {
                 </div>
             </div>
 
-            {localExperts.length > 0 ? (
+            {localExperts.length > 0 && (
                 <section className="py-16 bg-white border-b border-slate-100">
                     <div className="container mx-auto px-6 max-w-6xl">
                         <div className="text-center mb-12">
@@ -519,7 +519,7 @@ export default async function CityPage({ params }: PageProps) {
                                     <div className="border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:border-[#D59B2B]/30 transition-all bg-white h-full flex flex-col items-center text-center group-hover:-translate-y-1">
                                         <div className="w-24 h-24 relative mb-6 p-2 border border-slate-100 rounded-full bg-slate-50">
                                             {expert.logo_url ? (
-                                                <img src={expert.logo_url} alt={`Logo ${expert.nom_entreprise} - Artisan Climatisation RGE ${city.name}`} className="object-contain w-full h-full rounded-full" />
+                                                <img src={expert.logo_url} alt={`Logo ${expert.nom_entreprise} - Artisan Climatisation ${isMorocco ? 'CVC' : 'RGE'} ${city.name}`} className="object-contain w-full h-full rounded-full" />
                                             ) : (
                                                 <div className="w-full h-full bg-white rounded-full flex items-center justify-center"><ShieldCheck className="w-10 h-10 text-slate-300" /></div>
                                             )}
@@ -530,27 +530,6 @@ export default async function CityPage({ params }: PageProps) {
                                     </div>
                                 </Link>
                             ))}
-                        </div>
-                    </div>
-                </section>
-            ) : (
-                <section className="py-20 bg-white border-b border-slate-100">
-                    <div className="container mx-auto px-6">
-                        <div className="max-w-4xl mx-auto bg-gradient-to-br from-slate-50 to-white rounded-3xl p-8 md:p-12 border border-slate-100 shadow-xl relative overflow-hidden text-center">
-                            <div className="relative z-10">
-                                <span className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#D59B2B]/10 text-[#D59B2B] mb-6">
-                                    <Star className="w-8 h-8 fill-current" />
-                                </span>
-                                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4">Trouvez les meilleurs installateurs à {city.name}</h2>
-                                <p className="text-lg text-slate-600 mb-8 max-w-2xl mx-auto leading-relaxed">
-                                    Nous avons sélectionné des installateurs de climatisation confirmés intervenant dans le secteur de {city.department}. Comparez leurs offres gratuitement.
-                                </p>
-                                <div className="flex justify-center mt-8">
-                                    <div className="w-full max-w-2xl text-left">
-                                        <InternationalLeadForm city={city.name} />
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </section>
@@ -584,18 +563,40 @@ export default async function CityPage({ params }: PageProps) {
                 <section className="py-20 bg-gradient-to-b from-slate-900 to-slate-800 text-white border-t border-slate-700/50">
                     <div className="container mx-auto px-6 max-w-6xl">
                         {/* HEADER SECTION */}
-                        <div className="text-center max-w-3xl mx-auto mb-16">
+                        <div className="text-center max-w-4xl mx-auto mb-16">
                             <span className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-[#D59B2B]/20 text-[#D59B2B] text-xs font-bold uppercase tracking-wider border border-[#D59B2B]/30 mb-4">
                                 <Sparkles className="w-4 h-4" />
                                 Vision Maroc 2030 & Essor Économique
                             </span>
-                            <h2 className="text-3xl md:text-4xl font-extrabold font-montserrat tracking-tight leading-tight mb-6">
+                            <h2 className="text-3xl md:text-5xl font-extrabold font-montserrat tracking-tight leading-tight mb-6 !text-white text-white drop-shadow-md">
                                 {moroccoProfile?.editorialH2 || `Génie Climatique & Vision 2030 à ${city.name} : Confort Thermique Haute Précision`}
                             </h2>
-                            <p className="text-slate-300 text-lg leading-relaxed font-light">
+                            <p className="text-slate-300 text-lg md:text-xl leading-relaxed font-light">
                                 {moroccoProfile?.editorialText || `Locomotive économique de l'Afrique du Nord, le Maroc vit une mutation spectaculaire portée par la Coupe du Monde 2030, l'expansion du réseau TGV Al Boraq, le pôle Tanger Med et le boom touristique historique (dépassant 19,8 millions de visiteurs). À ${city.name}, cette modernisation des infrastructures tertiaires, industrielles et résidentielles s'accompagne d'une exigence accrue en matière de génie climatique. Face au dérèglement climatique et aux étés caniculaires, les installations de climatisation gainable et de systèmes VRV/DRV Inverter garantissent une température intérieure optimale tout en réduisant la facture d'électricité de 35% à 50%.`}
                             </p>
                         </div>
+
+                        {/* PHOTO EMBLEMÈATIQUE CASABLANCA (OU GRAND MAROC) */}
+                        {city.slug === 'casablanca' && (
+                            <div className="mb-16 rounded-3xl overflow-hidden border border-white/10 shadow-2xl relative h-72 md:h-96 group">
+                                <Image 
+                                    src="/images/casablanca-business-hassan2.jpg" 
+                                    alt="Casablanca - Mosquée Hassan II et Quartier d'Affaires" 
+                                    fill 
+                                    className="object-cover group-hover:scale-105 transition-transform duration-700" 
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
+                                <div className="absolute bottom-6 left-6 right-6 flex items-center justify-between text-white">
+                                    <div>
+                                        <div className="text-sm uppercase tracking-wider text-[#D59B2B] font-bold">Casablanca • Hub Financier & Rayonnement Mondial</div>
+                                        <div className="text-lg md:text-xl font-bold !text-white">Mosquée Hassan II & Pôle d'Affaires : Le Génie Climatique au Cœur de la Métropole</div>
+                                    </div>
+                                    <span className="hidden md:inline-block py-1 px-3 rounded-full bg-white/20 backdrop-blur-md text-xs border border-white/30">
+                                        Vision 2030
+                                    </span>
+                                </div>
+                            </div>
+                        )}
 
                         {/* 3 STATS CLÉS */}
                         <div className="grid md:grid-cols-3 gap-6 mb-16">
@@ -604,7 +605,7 @@ export default async function CityPage({ params }: PageProps) {
                                     <TrendingUp className="w-6 h-6" />
                                 </div>
                                 <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Dynamisme Économique</div>
-                                <div className="text-xl font-bold text-white mb-2">{moroccoProfile?.stats.visitorsOrBiz || "Hub Économique & Mondial 2030"}</div>
+                                <div className="text-xl font-bold !text-white text-white mb-2">{moroccoProfile?.stats.visitorsOrBiz || "Hub Économique & Mondial 2030"}</div>
                                 <p className="text-sm text-slate-400">Croissance soutenue des investissements dans l'hôtellerie, les parcs d'affaires et les infrastructures d'accueil.</p>
                             </div>
 
@@ -613,7 +614,7 @@ export default async function CityPage({ params }: PageProps) {
                                     <Zap className="w-6 h-6" />
                                 </div>
                                 <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Efficacité Énergétique</div>
-                                <div className="text-xl font-bold text-white mb-2">{moroccoProfile?.stats.energySavingTarget || "Jusqu'à -45% Électricité (Inverter T3)"}</div>
+                                <div className="text-xl font-bold !text-white text-white mb-2">{moroccoProfile?.stats.energySavingTarget || "Jusqu'à -45% Électricité (Inverter T3)"}</div>
                                 <p className="text-sm text-slate-400">Compresseurs inverter modulants pour amortir les coûts énergétiques sur le réseau de distribution.</p>
                             </div>
 
@@ -622,7 +623,7 @@ export default async function CityPage({ params }: PageProps) {
                                     <Fan className="w-6 h-6" />
                                 </div>
                                 <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Technologie Préconisée</div>
-                                <div className="text-xl font-bold text-white mb-2">{moroccoProfile?.stats.keyTech || "Gainable Silencieux & VRV Multizone"}</div>
+                                <div className="text-xl font-bold !text-white text-white mb-2">{moroccoProfile?.stats.keyTech || "Gainable Silencieux & VRV Multizone"}</div>
                                 <p className="text-sm text-slate-400">Régulation pièce par pièce Airzone et diffusion sans nuisance sonore (&lt; 21 dB).</p>
                             </div>
                         </div>
@@ -636,7 +637,7 @@ export default async function CityPage({ params }: PageProps) {
                                 </div>
                                 <div className="space-y-4 flex-1">
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <h3 className="text-2xl font-bold text-white font-montserrat">
+                                        <h3 className="text-2xl font-bold !text-white text-white font-montserrat">
                                             Réglementation CVC, Recommandations AMPF & Amendement de Kigali
                                         </h3>
                                         <span className="py-1 px-3 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30">
@@ -658,7 +659,7 @@ export default async function CityPage({ params }: PageProps) {
                         {/* GRANDS PROJETS STRUCTURANTS (SI DISPONIBLE) */}
                         {moroccoProfile?.keyProjects && moroccoProfile.keyProjects.length > 0 && (
                             <div className="mb-16">
-                                <h3 className="text-2xl font-bold text-white mb-8 text-center font-montserrat flex items-center justify-center gap-3">
+                                <h3 className="text-2xl font-bold !text-white text-white mb-8 text-center font-montserrat flex items-center justify-center gap-3">
                                     <Building2 className="w-7 h-7 text-[#D59B2B]" />
                                     Grands Chantiers & Infrastructures Régionales à {city.name}
                                 </h3>
@@ -666,7 +667,7 @@ export default async function CityPage({ params }: PageProps) {
                                     {moroccoProfile.keyProjects.map((project, pIdx) => (
                                         <div key={pIdx} className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-[#D59B2B]/40 transition-colors">
                                             <div className="w-2 h-2 rounded-full bg-[#D59B2B] mb-3"></div>
-                                            <div className="font-semibold text-white text-sm leading-snug">{project}</div>
+                                            <div className="font-semibold !text-white text-white text-sm leading-snug">{project}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -675,30 +676,30 @@ export default async function CityPage({ params }: PageProps) {
 
                         {/* 4 APPLICATIONS MÉTIERS CLIMATISATION AU MAROC */}
                         <div>
-                            <h3 className="text-2xl font-bold text-white mb-8 text-center font-montserrat">
+                            <h3 className="text-2xl font-bold !text-white text-white mb-8 text-center font-montserrat">
                                 Solutions de Climatisation Adaptées à Chaque Secteur à {city.name}
                             </h3>
                             <div className="grid md:grid-cols-4 gap-6">
                                 <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold text-white text-lg mb-2 text-[#D59B2B]">Bureaux & Tertiaire</h4>
+                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Bureaux & Tertiaire</h4>
                                     <p className="text-sm text-slate-300 leading-relaxed">
                                         Systèmes VRV / DRV 3 tubes à récupération d'énergie pour open spaces, call centers et sièges d'entreprises. Régulation zone par zone et filtration médicale.
                                     </p>
                                 </div>
                                 <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold text-white text-lg mb-2 text-[#D59B2B]">Hôtellerie & Riads</h4>
+                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Hôtellerie & Riads</h4>
                                     <p className="text-sm text-slate-300 leading-relaxed">
                                         Climatisation gainable ultra-silencieuse (&lt; 21 dB) conçue pour les suites hôtelières, maisons d'hôtes et résidences de standing sans altérer le cachet architectural.
                                     </p>
                                 </div>
                                 <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold text-white text-lg mb-2 text-[#D59B2B]">Villas & Résidentiel</h4>
+                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Villas & Résidentiel</h4>
                                     <p className="text-sm text-slate-300 leading-relaxed">
                                         Climatisation invisible gainable Airzone : diffusion discrète par grilles linéaires et contrôle thermique indépendant depuis smartphone ou domotique.
                                     </p>
                                 </div>
                                 <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold text-white text-lg mb-2 text-[#D59B2B]">Froid Commercial</h4>
+                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Froid Commercial</h4>
                                     <p className="text-sm text-slate-300 leading-relaxed">
                                         Chambres froides positives et négatives, vitrines réfrigérées et tunnels de surgélation conformes aux normes d'hygiène ONSSA pour l'agro-alimentaire.
                                     </p>
