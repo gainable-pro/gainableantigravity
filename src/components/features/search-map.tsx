@@ -19,49 +19,115 @@ const iconBrand = new L.Icon({
     className: "rounded-full border-2 border-white shadow-lg object-cover"
 });
 
+export const COUNTRY_MAP_VIEWS: Record<string, { center: [number, number]; zoom: number }> = {
+    "France": { center: [46.603354, 1.888334], zoom: 6 },
+    "fr": { center: [46.603354, 1.888334], zoom: 6 },
+    "Maroc": { center: [31.7917, -7.0926], zoom: 6 },
+    "Morocco": { center: [31.7917, -7.0926], zoom: 6 },
+    "ma": { center: [31.7917, -7.0926], zoom: 6 },
+    "Suisse": { center: [46.8182, 8.2275], zoom: 7 },
+    "Switzerland": { center: [46.8182, 8.2275], zoom: 7 },
+    "ch": { center: [46.8182, 8.2275], zoom: 7 },
+    "Belgique": { center: [50.5039, 4.4699], zoom: 7 },
+    "Belgium": { center: [50.5039, 4.4699], zoom: 7 },
+    "be": { center: [50.5039, 4.4699], zoom: 7 },
+    "United Kingdom": { center: [54.5, -3.5], zoom: 6 },
+    "gb": { center: [54.5, -3.5], zoom: 6 },
+    "United States": { center: [39.8283, -98.5795], zoom: 4 },
+    "us": { center: [39.8283, -98.5795], zoom: 4 },
+    "Germany": { center: [51.1657, 10.4515], zoom: 6 },
+    "de": { center: [51.1657, 10.4515], zoom: 6 },
+    "Spain": { center: [40.4637, -3.7492], zoom: 6 },
+    "es": { center: [40.4637, -3.7492], zoom: 6 },
+    "Italy": { center: [41.8719, 12.5674], zoom: 6 },
+    "it": { center: [41.8719, 12.5674], zoom: 6 },
+    "Finland": { center: [64.0, 26.0], zoom: 5 },
+    "fi": { center: [64.0, 26.0], zoom: 5 },
+    "Canada": { center: [56.1304, -106.3468], zoom: 4 },
+    "ca": { center: [56.1304, -106.3468], zoom: 4 },
+    "Australia": { center: [-25.2744, 133.7751], zoom: 4 },
+    "au": { center: [-25.2744, 133.7751], zoom: 4 },
+    "Saudi Arabia": { center: [23.8859, 45.0792], zoom: 5 },
+    "sa": { center: [23.8859, 45.0792], zoom: 5 },
+    "United Arab Emirates": { center: [23.4241, 53.8478], zoom: 7 },
+    "ae": { center: [23.4241, 53.8478], zoom: 7 },
+    "Qatar": { center: [25.3548, 51.1839], zoom: 8 },
+    "qa": { center: [25.3548, 51.1839], zoom: 8 },
+};
 
 // Helper to center map on results
-function MapUpdater({ experts, geocodedCoords, hasLocationFilter, initialView, searchCoords }: { experts: any[], geocodedCoords: Record<string, [number, number]>, hasLocationFilter: boolean, initialView: { center: number[], zoom: number }, searchCoords?: [number, number] }) {
+function MapUpdater({
+    experts,
+    geocodedCoords,
+    hasLocationFilter,
+    initialView,
+    searchCoords,
+    countryFilter
+}: {
+    experts: any[];
+    geocodedCoords: Record<string, [number, number]>;
+    hasLocationFilter: boolean;
+    initialView: { center: number[]; zoom: number };
+    searchCoords?: [number, number];
+    countryFilter?: string;
+}) {
     const map = useMap();
     useEffect(() => {
-        // STRICT RULE: Only auto-zoom if the user has explicitly requested a location (city/country)
-        if (!hasLocationFilter) {
-            // Force reset to dynamic global view (based on IP)
-            map.setView(initialView.center as [number, number], initialView.zoom);
-            return;
-        }
-
-        // PRIORITY 1: Explicit Search Coords (e.g. from City Search "Bourges")
+        // PRIORITY 1: Explicit Search Coords (e.g. from City Search)
         if (searchCoords) {
-            map.setView(searchCoords, 10); // Standard city zoom
+            map.setView(searchCoords, 10);
             return;
         }
 
-        // PRIORITY 2: First expert with coordinates
-        const firstValid = experts.find(e => {
-            const hasDbCoords = e.lat && e.lat !== 46.2276; // Ignore default mock
-            const hasGeoCoords = !!geocodedCoords[e.id];
-            return hasDbCoords || hasGeoCoords;
-        });
+        // PRIORITY 2: Country Filter selected by user (e.g. "Morocco", "Switzerland", etc.)
+        if (countryFilter && COUNTRY_MAP_VIEWS[countryFilter]) {
+            const cv = COUNTRY_MAP_VIEWS[countryFilter];
+            map.setView(cv.center as [number, number], cv.zoom);
+            return;
+        }
 
-        if (firstValid) {
-            const hasDbCoords = firstValid.lat && firstValid.lat !== 46.2276;
-            const coords = hasDbCoords ? [firstValid.lat, firstValid.lng] : geocodedCoords[firstValid.id];
-            if (coords) {
-                map.setView(coords as [number, number], 10);
+        // PRIORITY 3: City location filter with valid expert
+        if (hasLocationFilter) {
+            const firstValid = experts.find(e => {
+                const hasDbCoords = e.lat && e.lat !== 46.2276;
+                const hasGeoCoords = !!geocodedCoords[e.id];
+                return hasDbCoords || hasGeoCoords;
+            });
+
+            if (firstValid) {
+                const hasDbCoords = firstValid.lat && firstValid.lat !== 46.2276;
+                const coords = hasDbCoords ? [firstValid.lat, firstValid.lng] : geocodedCoords[firstValid.id];
+                if (coords) {
+                    map.setView(coords as [number, number], 10);
+                    return;
+                }
             }
         }
-    }, [experts, geocodedCoords, map, hasLocationFilter, initialView, searchCoords]);
+
+        // PRIORITY 4: Dynamic default view
+        map.setView(initialView.center as [number, number], initialView.zoom);
+    }, [experts, geocodedCoords, map, hasLocationFilter, initialView, searchCoords, countryFilter]);
     return null;
 }
 
-// ... (omitted constants)
-
-export default function SearchMap({ experts, hasLocationFilter = false, initialView, searchCoords }: { experts: any[], hasLocationFilter?: boolean, initialView?: { center: number[], zoom: number }, searchCoords?: [number, number] }) {
+export default function SearchMap({
+    experts,
+    hasLocationFilter = false,
+    initialView,
+    searchCoords,
+    countryFilter
+}: {
+    experts: any[];
+    hasLocationFilter?: boolean;
+    initialView?: { center: number[]; zoom: number };
+    searchCoords?: [number, number];
+    countryFilter?: string;
+}) {
     const [geocodedCoords, setGeocodedCoords] = useState<Record<string, [number, number]>>({});
 
-    // Default fallback: cadrage France
-    const defaultView = initialView || { center: [46.603354, 1.888334], zoom: 6 };
+    // Dynamic country cadrage fallback
+    const countryView = countryFilter && COUNTRY_MAP_VIEWS[countryFilter];
+    const defaultView = countryView || initialView || { center: [46.603354, 1.888334], zoom: 6 };
 
     useEffect(() => {
         // ... (existing logic)
@@ -74,7 +140,14 @@ export default function SearchMap({ experts, hasLocationFilter = false, initialV
                 attribution='&copy; Google Maps'
                 url="https://mt0.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}"
             />
-            <MapUpdater experts={experts} geocodedCoords={geocodedCoords} hasLocationFilter={hasLocationFilter} initialView={defaultView} searchCoords={searchCoords} />
+            <MapUpdater
+                experts={experts}
+                geocodedCoords={geocodedCoords}
+                hasLocationFilter={hasLocationFilter}
+                initialView={defaultView}
+                searchCoords={searchCoords}
+                countryFilter={countryFilter}
+            />
 
             {experts.map((expert) => {
                 let position: [number, number] | null = null;
