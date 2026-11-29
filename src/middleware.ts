@@ -57,11 +57,14 @@ export function middleware(request: NextRequest) {
 
     const response = NextResponse.next();
 
-    // Propagate non-FR geo country via lightweight cookie only when needed (keeps FR & bots 100% ISR edge-cacheable)
+    // Propagate country via cookie based on Host or IP
+    const host = request.headers.get('host') || '';
     const ipCountry = request.headers.get('x-vercel-ip-country');
-    if (ipCountry && (ipCountry === 'CH' || ipCountry === 'MA' || ipCountry === 'BE')) {
-        if (request.cookies.get('gainable_country')?.value !== ipCountry) {
-            response.cookies.set('gainable_country', ipCountry, {
+    const targetCountry = host.includes('gainable.ma') ? 'MA' : (host.includes('gainable.ch') ? 'CH' : (host.includes('gainable.be') ? 'BE' : ipCountry));
+
+    if (targetCountry && (targetCountry === 'CH' || targetCountry === 'MA' || targetCountry === 'BE')) {
+        if (request.cookies.get('gainable_country')?.value !== targetCountry) {
+            response.cookies.set('gainable_country', targetCountry, {
                 path: '/',
                 maxAge: 60 * 60 * 24,
                 sameSite: 'lax',
