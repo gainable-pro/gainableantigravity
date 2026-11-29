@@ -469,7 +469,7 @@ export default async function CityPage({ params }: PageProps) {
                             `${city.department} • ${city.region}`
                         )}
                     </span>
-                    <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 font-montserrat tracking-tight leading-tight !text-white text-white drop-shadow-md" dangerouslySetInnerHTML={{ __html: heroH1 }}></h1>
+                    <h1 style={{ color: '#ffffff' }} className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 font-montserrat tracking-tight leading-tight !text-white text-white drop-shadow-md" dangerouslySetInnerHTML={{ __html: heroH1 }}></h1>
                     <p className="text-xl md:text-2xl text-slate-100 max-w-2xl mx-auto mb-10 leading-relaxed font-light drop-shadow-sm">
                         {pick(seed, [
                             "Dites adieu aux unités apparentes.",
@@ -568,7 +568,7 @@ export default async function CityPage({ params }: PageProps) {
                                 <Sparkles className="w-4 h-4" />
                                 Vision Maroc 2030 & Essor Économique
                             </span>
-                            <h2 className="text-3xl md:text-5xl font-extrabold font-montserrat tracking-tight leading-tight mb-6 !text-white text-white drop-shadow-md">
+                            <h2 style={{ color: '#ffffff' }} className="text-3xl md:text-5xl font-extrabold font-montserrat tracking-tight leading-tight mb-6 !text-white text-white drop-shadow-md">
                                 {moroccoProfile?.editorialH2 || `Génie Climatique & Vision 2030 à ${city.name} : Confort Thermique Haute Précision`}
                             </h2>
                             <p className="text-slate-300 text-lg md:text-xl leading-relaxed font-light">

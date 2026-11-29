@@ -50,7 +50,11 @@ export const metadata: Metadata = {
     ],
   },
   verification: {
-    google: "7CpozW1B0HyKKwPSynXwVeV6-y7CK65t7Lb6MpMINgE",
+    google: [
+      "N7eNofZ3dnrFYXk25IifYUbpEfWQ3WacFoGmmNFABSo",
+      "N7eNofZ3dnrFYXk25IIYUbpEIWQ3WacFoGn",
+      "7CpozW1B0HyKKwPSynXwVeV6-y7CK65t7Lb6MpMINgE",
+    ],
   },
   robots: {
     index: true,
