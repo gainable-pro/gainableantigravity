@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX, ShieldCheck } from "lucide-react";
+import { useCountry } from "@/components/layout/country-provider";
 
 interface ExpertShortVideoPlayerProps {
   className?: string;
@@ -10,22 +11,43 @@ interface ExpertShortVideoPlayerProps {
 export function ExpertShortVideoPlayer({ className = "" }: ExpertShortVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isMuted, setIsMuted] = useState(false);
-  const videoSrc = "/videos/gainable-expert-short-fr.mp4";
+  const { isMaroc, language } = useCountry();
 
-  // Schema.org VideoObject for Google Search & Video SEO on Gainable.fr
+  // Vidéo spécifique :
+  // - Sur Gainable.ma (Maroc) -> Vidéo Darija officielle
+  // - Sur Gainable.fr -> Vidéo Française
+  const isDarija = isMaroc;
+  const videoSrc = isDarija
+    ? "/videos/gainable-expert-short-ma-darija.mp4"
+    : "/videos/gainable-expert-short-fr.mp4";
+  const posterSrc = isDarija
+    ? "/videos/gainable-expert-short-ma-darija-poster.jpg"
+    : "/gainable-fr-label-qualite-climatisation-rge.png";
+
+  // Schema.org VideoObject for Google Search & Video SEO
   const videoSchema = {
     "@context": "https://schema.org",
     "@type": "VideoObject",
-    "name": "Label Expert Vérifié Gainable.fr - Présentation en 30 secondes",
-    "description": "Découvrez en 30 secondes comment le Label Expert Vérifié Gainable.fr audite, vérifie et sélectionne les meilleurs installateurs de climatisation réversible.",
+    "name": isDarija
+      ? "شارة الخبير المعتمد Gainable.ma - تقديم في 30 ثانية بالدارجة"
+      : "Label Expert Vérifié Gainable.fr - Présentation en 30 secondes",
+    "description": isDarija
+      ? "اكتشف في 30 ثانية كيف تقوم Gainable.ma بالتحقق من أفضل حرفيي وشركات التكييف والمضخات الحرارية في المغرب."
+      : "Découvrez en 30 secondes comment le Label Expert Vérifié Gainable.fr audite, vérifie et sélectionne les meilleurs installateurs de climatisation réversible.",
     "thumbnailUrl": [
-      "https://www.gainable.fr/gainable-fr-label-qualite-climatisation-rge.png"
+      isDarija
+        ? "https://www.gainable.ma/videos/gainable-expert-short-ma-darija-poster.jpg"
+        : "https://www.gainable.fr/gainable-fr-label-qualite-climatisation-rge.png"
     ],
-    "uploadDate": "2026-11-25T12:00:00+01:00",
-    "duration": "PT30S",
-    "contentUrl": "https://www.gainable.fr/videos/gainable-expert-short-fr.mp4",
-    "embedUrl": "https://www.gainable.fr/videos/gainable-expert-short-fr.mp4",
-    "inLanguage": "fr-FR",
+    "uploadDate": "2026-11-30T12:00:00+01:00",
+    "duration": isDarija ? "PT43S" : "PT30S",
+    "contentUrl": isDarija
+      ? "https://www.gainable.ma/videos/gainable-expert-short-ma-darija.mp4"
+      : "https://www.gainable.fr/videos/gainable-expert-short-fr.mp4",
+    "embedUrl": isDarija
+      ? "https://www.gainable.ma/videos/gainable-expert-short-ma-darija.mp4"
+      : "https://www.gainable.fr/videos/gainable-expert-short-fr.mp4",
+    "inLanguage": isDarija ? "ar-MA" : "fr-FR",
   };
 
   useEffect(() => {
@@ -128,10 +150,12 @@ export function ExpertShortVideoPlayer({ className = "" }: ExpertShortVideoPlaye
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D59B2B]/20 border border-[#D59B2B]/40 text-[#D59B2B] text-xs font-bold uppercase tracking-wider mb-3">
             <ShieldCheck className="w-4 h-4 text-[#D59B2B]" />
-            Le Label en 30 secondes
+            {isMaroc && language === "ar" ? "شارة الخبير المعتمد في 30 ثانية" : "Le Label en 30 secondes"}
           </div>
           <h2 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight font-montserrat">
-            Comprendre le label Expert Vérifié en 30 secondes
+            {isMaroc && language === "ar"
+              ? "تعرف على شارة الخبير المعتمد في 30 ثانية"
+              : "Comprendre le label Expert Vérifié en 30 secondes"}
           </h2>
         </div>
 
@@ -140,15 +164,16 @@ export function ExpertShortVideoPlayer({ className = "" }: ExpertShortVideoPlaye
           className={`relative aspect-video rounded-2xl overflow-hidden shadow-2xl bg-black border border-white/10 group cursor-pointer ${className}`}
         >
           <video
+            key={videoSrc}
             ref={videoRef}
-            title="Label Expert Vérifié Gainable.fr"
+            title={isMaroc && language === "ar" ? "شارة الخبير المعتمد Gainable.ma" : "Label Expert Vérifié Gainable.fr"}
             className="w-full h-full object-contain mx-auto block"
             autoPlay
             loop
             playsInline
             controls
             preload="auto"
-            poster="/gainable-fr-label-qualite-climatisation-rge.png"
+            poster={posterSrc}
           >
             <source src={videoSrc} type="video/mp4" />
             Votre navigateur ne supporte pas la balise vidéo.
@@ -158,18 +183,18 @@ export function ExpertShortVideoPlayer({ className = "" }: ExpertShortVideoPlaye
           <button
             onClick={toggleSound}
             type="button"
-            aria-label={isMuted ? "Activer le son 🔊" : "Son activé"}
+            aria-label={isMuted ? (isMaroc && language === "ar" ? "تشغيل الصوت 🔊" : "Activer le son 🔊") : (isMaroc && language === "ar" ? "الصوت يعمل" : "Son activé")}
             className="absolute top-4 right-4 z-20 flex items-center gap-2 bg-[#1F2D3D]/90 hover:bg-[#1F2D3D] text-white text-xs sm:text-sm font-semibold px-3 py-2 sm:px-4 sm:py-2 rounded-full shadow-xl backdrop-blur-md transition-all duration-300 transform hover:scale-105 border border-white/20 cursor-pointer"
           >
             {isMuted ? (
               <>
                 <VolumeX className="w-4 h-4 text-[#D59B2B] animate-pulse" />
-                <span>Activer le son 🔊</span>
+                <span>{isMaroc && language === "ar" ? "تشغيل الصوت 🔊" : "Activer le son 🔊"}</span>
               </>
             ) : (
               <>
                 <Volume2 className="w-4 h-4 text-emerald-400" />
-                <span>Son activé</span>
+                <span>{isMaroc && language === "ar" ? "الصوت يعمل" : "Son activé"}</span>
               </>
             )}
           </button>
@@ -179,7 +204,7 @@ export function ExpertShortVideoPlayer({ className = "" }: ExpertShortVideoPlaye
             <div className="absolute inset-x-0 bottom-12 sm:bottom-16 z-20 flex justify-center pointer-events-none px-4">
               <div className="bg-[#1F2D3D]/95 text-white px-5 py-2.5 rounded-full shadow-2xl backdrop-blur-md border border-[#D59B2B]/40 flex items-center gap-3 animate-bounce">
                 <Volume2 className="w-5 h-5 text-[#D59B2B]" />
-                <span className="text-sm font-semibold">Activer le son 🔊</span>
+                <span className="text-sm font-semibold">{isMaroc && language === "ar" ? "تشغيل الصوت 🔊" : "Activer le son 🔊"}</span>
               </div>
             </div>
           )}
