@@ -25,6 +25,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import Link from "next/link";
 import Image from "next/image";
 import EarningCalculator from "./EarningCalculator";
+import { CareerPresentationVideo } from "@/components/features/video/CareerPresentationVideo";
 
 export const metadata = {
   title: "Consultant / Commercial B2B Indépendant — SaaS & Digital BTP (H/F) | Gainable.fr",
@@ -158,30 +159,8 @@ export default function CommercialJobPage() {
               </div>
             </div>
 
-            {/* Vidéo de Présentation Motion Gainable.fr */}
-            <div className="bg-[#1F2D3D] rounded-3xl p-6 md:p-8 border border-slate-700 shadow-xl space-y-4 text-white">
-              <div className="flex items-center gap-3 border-b border-slate-700 pb-4">
-                <div className="w-10 h-10 rounded-2xl bg-[#D59B2B] text-white flex items-center justify-center font-bold shadow-md">
-                  <Play className="w-5 h-5 fill-current ml-0.5" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-black text-white">Vidéo de Présentation Gainable.fr</h3>
-                  <p className="text-xs text-slate-300">Découvrez en vidéo la proposition de valeur et le concept de la plateforme</p>
-                </div>
-              </div>
-
-              <div className="relative aspect-video rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 shadow-2xl">
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="w-full h-full object-cover"
-                >
-                  <source src="/videos/gainable-lancement-motion.mp4?v=2" type="video/mp4" />
-                  Votre navigateur ne supporte pas la lecture de la vidéo.
-                </video>
-              </div>
-            </div>
+            {/* Vidéo de Présentation (dynamique FR / MA) */}
+            <CareerPresentationVideo />
 
             {/* Le Poste & Les Missions */}
             <div className="bg-white rounded-3xl p-8 border border-slate-200/70 shadow-sm space-y-6">
