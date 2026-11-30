@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Catherine Louis",
+    "email": "louiscatherine82@icloud.com",
+    "phone": "06 70 10 26 15",
+    "status": "success",
+    "id": "01a22bbd-3999-76f9-9e47-d81071375ac3",
+    "sentAt": "2026-11-30T09:15:53.792Z"
+  },
+  {
+    "name": "Jérémy Sautereau",
+    "email": "jeremy.eka05@gmail.com",
+    "phone": "06 03 90 02 30",
+    "status": "success",
+    "id": "01a22bbd-3c91-7491-a301-c1445002d987",
+    "sentAt": "2026-11-30T09:15:54.546Z"
+  }
+]
