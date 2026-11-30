@@ -12,16 +12,11 @@ import { InternationalLeadForm } from "@/components/features/contact/forms/inter
 import { getLocalSEOContext } from "@/lib/local-seo-engine";
 import { ThermalCalculator } from "@/components/features/articles/thermal-calculator";
 import { InternalLinking } from "@/components/features/seo/internal-linking";
+import { cache } from "react";
 
 const SYSTEM_EXPERT_SLUGS = new Set(["gainable-fr", "redaction-gainable", "bureau-etude-gainable"]);
 
-export const revalidate = 3600; // Cache la page pendant 1 heure (ISR) pour soulager la base de données face à Googlebot
-export const dynamicParams = true;
-
-export async function generateStaticParams() {
-    // Active le cache ISR Edge à la demande (on-demand ISR) pour les 56 277 articles sans surcharger le build
-    return [];
-}
+export const dynamic = 'force-dynamic';
 
 interface PageProps {
     params: Promise<{
@@ -30,7 +25,7 @@ interface PageProps {
     }>;
 }
 
-async function getArticleData(slug: string, articleSlug: string) {
+const getArticleData = cache(async (slug: string, articleSlug: string) => {
     if (!slug || !articleSlug) return null;
 
     return await withDbRetry(async () => {
@@ -89,7 +84,7 @@ async function getArticleData(slug: string, articleSlug: string) {
 
         return { expert, article, otherArticles };
     });
-}
+});
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
     const { slug, articleSlug } = await params;
@@ -337,8 +332,8 @@ export default async function PublicArticlePage({ params }: PageProps) {
             "url": "https://www.gainable.fr/assets/logo-share.png",
             "caption": "Gainable.fr - Réseau National Climatisation & Pompes à Chaleur"
         },
-        "datePublished": article.publishedAt?.toISOString(),
-        "dateModified": article.updatedAt.toISOString(),
+        "datePublished": article.publishedAt?.toISOString() || article.createdAt?.toISOString(),
+        "dateModified": article.updatedAt?.toISOString() || article.createdAt?.toISOString() || new Date().toISOString(),
         "author": [{
             "@type": "Organization",
             "name": expert.nom_entreprise,
