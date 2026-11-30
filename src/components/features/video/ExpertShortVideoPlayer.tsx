@@ -14,9 +14,9 @@ export function ExpertShortVideoPlayer({ className = "" }: ExpertShortVideoPlaye
   const { isMaroc, language } = useCountry();
 
   // Vidéo spécifique :
-  // - Sur Gainable.ma (Maroc) -> Vidéo Darija officielle
-  // - Sur Gainable.fr -> Vidéo Française
-  const isDarija = isMaroc;
+  // - Sur Gainable.ma version Arabe (AR) -> Vidéo Darija marocaine
+  // - Sur Gainable.ma version Française (FR) + Gainable.fr -> Vidéo Française
+  const isDarija = isMaroc && language === "ar";
   const videoSrc = isDarija
     ? "/videos/gainable-expert-short-ma-darija.mp4"
     : "/videos/gainable-expert-short-fr.mp4";
@@ -109,7 +109,7 @@ export function ExpertShortVideoPlayer({ className = "" }: ExpertShortVideoPlaye
       video.removeEventListener("canplay", startPlaybackWithSound);
       video.removeEventListener("loadeddata", startPlaybackWithSound);
     };
-  }, []);
+  }, [videoSrc]);
 
   const toggleSound = (e: React.MouseEvent) => {
     e.stopPropagation();
