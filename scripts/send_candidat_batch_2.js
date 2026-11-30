@@ -53,7 +53,7 @@ async function main() {
 
         try {
             const response = await resend.emails.send({
-                from: 'Gainable.fr Recrutement <conseil@gainable.ch>',
+                from: 'Gainable Recrutement <contact@gainable.fr>',
                 replyTo: 'contact@gainable.fr',
                 to: email,
                 subject: subject,

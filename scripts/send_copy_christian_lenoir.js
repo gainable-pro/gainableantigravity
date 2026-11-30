@@ -144,7 +144,7 @@ async function main() {
     console.log("Envoi d'une copie de l'email de Christian Lenoir à gmaroann@gmail.com...");
     try {
         const emailResponse = await resend.emails.send({
-            from: 'Gainable.fr Recrutement <conseil@gainable.ch>',
+            from: 'Gainable Recrutement <contact@gainable.fr>',
             replyTo: 'contact@gainable.fr',
             to: ['gmaroann@gmail.com'],
             subject: "[COPIE] 🚀 Bienvenue chez Gainable.fr — Vos accès & intégration commerciale (Christian Lenoir)",

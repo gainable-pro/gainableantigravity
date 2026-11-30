@@ -25,6 +25,7 @@ const resend = new Resend(apiKey);
 async function main() {
     const testRecipient = 'gmaroann@gmail.com';
     const htmlPath = path.join(process.cwd(), 'emails_marketing', 'email_candidats_commercial.html');
+    const txtPath = path.join(process.cwd(), 'emails_marketing', 'email_candidats_commercial.txt');
 
     if (!fs.existsSync(htmlPath)) {
         console.error(`HTML file not found at ${htmlPath}`);
@@ -32,17 +33,24 @@ async function main() {
     }
 
     const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
+    const textContent = fs.existsSync(txtPath) ? fs.readFileSync(txtPath, 'utf-8') : undefined;
     const subject = 'Confirmation de candidature — Consultant Commercial B2B Indépendant | Gainable.fr';
 
     console.log(`Sending test email to ${testRecipient}...`);
 
     try {
         const response = await resend.emails.send({
-            from: 'Gainable.fr Recrutement <conseil@gainable.ch>',
+            from: 'Gainable Recrutement <contact@gainable.fr>',
             replyTo: 'contact@gainable.fr',
             to: testRecipient,
             subject: subject,
-            html: htmlContent
+            html: htmlContent,
+            text: textContent,
+            headers: {
+                'List-Unsubscribe': '<https://www.gainable.fr/api/desinscription>',
+                'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                'X-Entity-Ref-ID': `candidat-test-${Date.now()}`
+            }
         });
 
         console.log('✅ TEST EMAIL SENT SUCCESSFULLY!');

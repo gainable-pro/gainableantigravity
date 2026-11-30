@@ -37,8 +37,8 @@ async function sendCandidateEmail(candidateEmail) {
 
     try {
         const response = await resend.emails.send({
-            from: 'Gainable Recrutement <conseil@gainable.ch>',
-            replyTo: 'conseil@gainable.ch',
+            from: 'Gainable Recrutement <contact@gainable.fr>',
+            replyTo: 'contact@gainable.fr',
             to: candidateEmail.trim(),
             cc: 'gmaroann@gmail.com',
             subject: subject,
