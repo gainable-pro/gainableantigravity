@@ -30,7 +30,7 @@ export async function GET(req: Request) {
         if (type === 'welcome') {
             // Logic from register route
             await resend.emails.send({
-                from: "Gainable.fr <conseil@gainable.ch>",
+                from: "Gainable.fr <contact@gainable.fr>",
                 to: email,
                 subject: "Bienvenue sur Gainable.fr – démarche de labellisation",
                 html: `
@@ -96,7 +96,7 @@ export async function GET(req: Request) {
             }
 
             await resend.emails.send({
-                from: 'Gainable.fr <conseil@gainable.ch>',
+                from: 'Gainable.fr <contact@gainable.fr>',
                 to: email,
                 subject: 'Félicitations ! Votre entreprise a reçu le label "Compte Certifié" Gainable.fr',
                 html: `

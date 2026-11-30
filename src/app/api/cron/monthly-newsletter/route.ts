@@ -55,7 +55,7 @@ export async function GET(req: Request) {
 
             try {
                 const { data, error } = await resend.emails.send({
-                    from: "Gainable.fr <conseil@gainable.ch>", // Using .ch domain
+                    from: "Gainable.fr <contact@gainable.fr>", // Using .ch domain
                     to: email,
                     subject: `📍 Votre visibilité SEO à ${ville} : Bilan & Conseils`,
                     html: `

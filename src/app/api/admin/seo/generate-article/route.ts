@@ -261,7 +261,7 @@ export async function POST(req: Request) {
     const articleLink = `https://www.gainable.fr/entreprise/${expert.slug}/articles/${slug}`;
     try {
       await resend.emails.send({
-        from: process.env.RESEND_FROM_EMAIL || "Gainable IA <noreply@gainable.ch>",
+        from: process.env.RESEND_FROM_EMAIL || "Gainable IA <contact@gainable.fr>",
         to: "contact@gainable.fr",
         subject: isB2B 
           ? `💼 [MANUEL B2B] Nouvel Article SEO Publié : ${result.title}`

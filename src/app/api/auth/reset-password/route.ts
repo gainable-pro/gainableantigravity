@@ -44,7 +44,7 @@ export async function POST(req: Request) {
         console.log("----------------------------------------");
 
         await resend.emails.send({
-            from: "Gainable <no-reply@gainable.ch>",
+            from: "Gainable <contact@gainable.fr>",
             to: email,
             subject: "Réinitialisation de votre mot de passe",
             html: `

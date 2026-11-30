@@ -229,7 +229,7 @@ export async function POST(req: Request) {
             ` : "";
 
             await resend.emails.send({
-                from: "Gainable.fr <conseil@gainable.ch>",
+                from: "Gainable.fr <contact@gainable.fr>",
                 to: email,
                 subject: subject,
                 html: `
