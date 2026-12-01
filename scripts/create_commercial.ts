@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 
 async function main() {
     const email = 'jean.dupont@gainable.fr';
-    const password = 'Maroc2027';
+    const password = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const existingUser = await prisma.user.findUnique({ where: { email } });

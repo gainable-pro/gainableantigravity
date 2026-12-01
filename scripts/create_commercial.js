@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 
 async function main() {
     const email = "anthony.gonalons@yahoo.com";
-    const password = "Gainable2026*";
+    const password = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
 
     const hash = await bcrypt.hash(password, 10);
 

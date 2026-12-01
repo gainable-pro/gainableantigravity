@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { findCommercialByCode } from "@/lib/commercial-codes";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,14 @@ export async function OPTIONS() {
 }
 
 export async function POST(req: NextRequest) {
+    const limit = checkRateLimit(req, "stripe-checkout", 20, 10 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { error: "Trop de requêtes. Veuillez patienter quelques instants." },
+            { status: 429, headers: CORS_HEADERS }
+        );
+    }
+
     try {
         const body = await req.json();
         const { planId, expertId, email, interval, promoCode, ref, returnUrl, cancelUrl } = body; // interval: 'yearly' | 'monthly'
@@ -93,11 +102,21 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        const successPath = returnUrl || "/inscription/paiement/succes";
-        const cancelPath = cancelUrl || "/inscription?canceled=true";
+        const sanitizeRelativePath = (p: any, fallback: string) => {
+            if (typeof p !== "string" || !p.trim()) return fallback;
+            const trimmed = p.trim();
+            // Prevent protocol-relative (//evil.com) or absolute URL open redirects
+            if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+                return fallback;
+            }
+            return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+        };
 
-        const successUrl = `${baseUrl}${successPath.startsWith('/') ? successPath : '/' + successPath}?success=true&session_id={CHECKOUT_SESSION_ID}`;
-        const cancelUrlFull = `${baseUrl}${cancelPath.startsWith('/') ? cancelPath : '/' + cancelPath}`;
+        const successPath = sanitizeRelativePath(returnUrl, "/inscription/paiement/succes");
+        const cancelPath = sanitizeRelativePath(cancelUrl, "/inscription?canceled=true");
+
+        const successUrl = `${baseUrl}${successPath}?success=true&session_id={CHECKOUT_SESSION_ID}`;
+        const cancelUrlFull = `${baseUrl}${cancelPath}`;
 
         const sessionParams: any = {
             mode: 'subscription',
@@ -132,7 +151,10 @@ export async function POST(req: NextRequest) {
     } catch (error: any) {
         console.error("Stripe Checkout Error:", error);
         return NextResponse.json(
-            { error: "Internal Server Error", details: error.message },
+            {
+                error: "Internal Server Error",
+                ...(process.env.NODE_ENV !== "production" ? { details: error.message } : {}),
+            },
             { status: 500, headers: CORS_HEADERS }
         );
     }

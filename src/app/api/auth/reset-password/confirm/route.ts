@@ -10,6 +10,10 @@ export async function POST(req: Request) {
             return NextResponse.json({ message: "Données manquantes" }, { status: 400 });
         }
 
+        if (typeof newPassword !== "string" || newPassword.length < 8) {
+            return NextResponse.json({ message: "Le mot de passe doit contenir au moins 8 caractères." }, { status: 400 });
+        }
+
         // Find user with valid token
         const user = await prisma.user.findFirst({
             where: {

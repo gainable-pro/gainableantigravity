@@ -1,5 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 
+if (typeof window !== "undefined") {
+    throw new Error("SECURITY: src/lib/prisma.ts cannot be imported in client-side code.");
+}
+
 const prismaClientSingleton = () => {
     let url = process.env.DATABASE_URL;
     

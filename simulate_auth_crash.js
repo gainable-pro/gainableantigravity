@@ -2,7 +2,7 @@ const { verify } = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 
 // MOCK verify
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+const JWT_SECRET = process.env.JWT_SECRET || (() => { throw new Error("Missing JWT_SECRET"); })();
 
 // MOCK Cookie with OLD User ID
 // I need to generate a token for a NON-EXISTENT user

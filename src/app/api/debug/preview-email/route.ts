@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+    const admin = await verifyAdmin();
+    if (!admin) return unauthorized();
+
     const { searchParams } = new URL(req.url);
     const type = searchParams.get("type") || "1"; // "1" = Prospect Payment, "2" = Activation
 

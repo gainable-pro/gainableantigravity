@@ -4,11 +4,11 @@ import { compare } from "bcryptjs";
 import { sign } from "jsonwebtoken";
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+const JWT_SECRET = process.env.JWT_SECRET || (() => { throw new Error("Missing JWT_SECRET"); })();
 
 async function main() {
     const email = "contact@airgenergie.fr";
-    const password = "Gainable2025!";
+    const password = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
 
     console.log("🔍 1. Testing Database Connection...");
     const user = await prisma.user.findUnique({

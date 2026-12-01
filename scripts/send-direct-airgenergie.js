@@ -76,7 +76,7 @@ const htmlContent = `
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">Mot de passe :</td>
-                    <td style="padding: 6px 0; color: #D59B2B; font-size: 14px; font-weight: 700; font-family: monospace;">Gainable2026**</td>
+                    <td style="padding: 6px 0; color: #D59B2B; font-size: 14px; font-weight: 700; font-family: monospace;">${process.env.INITIAL_USER_PASSWORD || '[MOT_DE_PASSE_ENV]'}</td>
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">Rôle :</td>

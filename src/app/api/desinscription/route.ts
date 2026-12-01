@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import fs from "fs";
 import path from "path";
 
@@ -30,8 +31,11 @@ function recordUnsubscribe(email: string) {
 export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
 
-    // Endpoint admin pour récupérer la liste des désinscrits
+    // Endpoint admin pour récupérer la liste des désinscrits (protégé par session Admin)
     if (searchParams.get("list") === "1") {
+        const admin = await verifyAdmin();
+        if (!admin) return unauthorized();
+
         try {
             const dataDir = path.join(process.cwd(), "data");
             const filePath = path.join(dataDir, "unsubscribed_emails.json");

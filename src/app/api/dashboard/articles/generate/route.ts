@@ -8,7 +8,8 @@ import slugify from "slugify";
 
 
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 async function getUserIdFromToken() {
     const cookieStore = await cookies();
@@ -17,7 +18,7 @@ async function getUserIdFromToken() {
     if (!token) return null;
 
     try {
-        const decoded = jwt.verify(token.value, JWT_SECRET) as { userId: string };
+        const decoded = jwt.verify(token.value, getJwtSecret()) as { userId: string };
         return decoded.userId;
     } catch (error) {
         return null;
@@ -25,26 +26,30 @@ async function getUserIdFromToken() {
 }
 
 export async function POST(req: Request) {
-    console.log("AI Generation: Received request");
+    const limit = checkRateLimit(req, "openai-article-gen", 15, 60 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { error: "Limite horaire de génération IA atteinte. Veuillez patienter avant de relancer." },
+            { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+        );
+    }
 
     // Check key presence
     if (!process.env.OPENAI_API_KEY) {
         console.error("AI Generation: OPENAI_API_KEY is missing");
-        return NextResponse.json({ error: 'Configuration serveur manquante (API Key)' }, { status: 500 });
+        return NextResponse.json({ error: 'Configuration serveur manquante' }, { status: 500 });
     }
-
-    const openai = new OpenAI({
-        apiKey: process.env.OPENAI_API_KEY,
-    });
 
     try {
         const userId = await getUserIdFromToken();
-        console.log("AI Generation: User ID:", userId);
 
         if (!userId) {
-            console.log("AI Generation: Unauthorized (no user)");
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
+
+        const openai = new OpenAI({
+            apiKey: process.env.OPENAI_API_KEY,
+        });
 
         // Fetch Expert Context for Personalization
         const expert = await prisma.expert.findUnique({

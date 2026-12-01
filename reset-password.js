@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 
 async function reset() {
     try {
-        const hashedPassword = await bcrypt.hash("password123", 10);
+        const hashedPassword = await bcrypt.hash((process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })()), 10);
         
         // Find the user linked to Air G Energie (or by email directly)
         // First find expert
@@ -26,7 +26,7 @@ async function reset() {
             data: { password_hash: hashedPassword }
         });
 
-        console.log("Password reset to 'password123' for user linked to", expert.nom_entreprise);
+        console.log("Password reset to '[ENV_PASSWORD]' for user linked to", expert.nom_entreprise);
 
     } catch (e) {
         console.error(e);

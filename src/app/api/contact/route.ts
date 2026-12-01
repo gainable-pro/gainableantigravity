@@ -1,95 +1,123 @@
-
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { checkRateLimit } from '@/lib/rate-limit';
 
-// Helper to sanitize
-const sanitize = (str: string) => str.replace(/[<>]/g, "");
+const escapeHtml = (str: string | null | undefined) =>
+    String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+const ALLOWED_ATTACHMENT_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export async function POST(req: Request) {
+    const limit = checkRateLimit(req, 'public-contact', 8, 10 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { error: 'Trop de messages envoyés. Veuillez patienter quelques minutes.' },
+            { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+        );
+    }
+
     try {
         const formData = await req.formData();
 
+        // Optional honeypot check
+        if (formData.get('honeypot') || formData.get('_robot')) {
+            return NextResponse.json({ success: true });
+        }
+
         // Extract fields
-        const type = formData.get('type') as string; // 'particulier' | 'professionnel' | 'partenaire'
-        const specificType = formData.get('specificType') as string; // 'bureau_etude' | 'installateur' etc.
-        const civility = formData.get('civility') as string;
-        const firstName = formData.get('firstName') as string;
-        const lastName = formData.get('lastName') as string;
-        const email = formData.get('email') as string;
-        const phone = formData.get('phone') as string;
-        const city = formData.get('city') as string;
-        const zip = formData.get('zip') as string;
-        const message = formData.get('message') as string;
+        const type = (formData.get('type') as string) || 'contact';
+        const specificType = (formData.get('specificType') as string) || '';
+        const civility = (formData.get('civility') as string) || '';
+        const firstName = (formData.get('firstName') as string) || '';
+        const lastName = (formData.get('lastName') as string) || '';
+        const email = ((formData.get('email') as string) || '').trim();
+        const phone = (formData.get('phone') as string) || '';
+        const city = (formData.get('city') as string) || '';
+        const zip = (formData.get('zip') as string) || '';
+        const message = (formData.get('message') as string) || '';
 
         // File handling
         const file = formData.get('file') as File | null;
 
         // Validation simple
-        if (!email || !lastName || !message) {
-            return NextResponse.json({ error: "Champs obligatoires manquants" }, { status: 400 });
+        if (!email || !email.includes('@') || !lastName || !message) {
+            return NextResponse.json({ error: 'Champs obligatoires manquants' }, { status: 400 });
         }
 
         const resendApiKey = process.env.RESEND_API_KEY;
         if (!resendApiKey) {
-            console.warn("⚠️ RESEND_API_KEY missing");
+            console.warn('⚠️ RESEND_API_KEY missing');
             return NextResponse.json({ success: true, simulated: true });
         }
 
         const resend = new Resend(resendApiKey);
 
-        // Prepare Attachments
+        // Prepare Safe Attachments
         const attachments = [];
         if (file && file.size > 0) {
+            if (file.size > MAX_ATTACHMENT_BYTES) {
+                return NextResponse.json({ error: 'Pièce jointe trop volumineuse (max 10 Mo).' }, { status: 413 });
+            }
+            const ext = file.name.split('.').pop()?.toLowerCase()?.replace(/[^a-z0-9]/g, '') || '';
+            if (!ALLOWED_ATTACHMENT_EXT.has(ext)) {
+                return NextResponse.json({ error: 'Format de pièce jointe non autorisé (JPG, PNG, WEBP ou PDF).' }, { status: 400 });
+            }
             const buffer = Buffer.from(await file.arrayBuffer());
             attachments.push({
-                filename: file.name,
+                filename: file.name.replace(/[^\w.\-]/g, '_').slice(0, 100),
                 content: buffer,
             });
         }
 
-        // Email Content Construction
-        let subject = `[Nouveau Contact] ${type.toUpperCase()}`;
-        if (specificType) subject += ` - ${specificType}`;
-        subject += ` - ${lastName} ${firstName}`;
+        // Email Content Construction (sanitized against header & HTML injection)
+        const cleanHeaderPart = (s: string) => s.replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+        let subject = `[Nouveau Contact] ${cleanHeaderPart(type).toUpperCase()}`;
+        if (specificType) subject += ` - ${cleanHeaderPart(specificType)}`;
+        subject += ` - ${cleanHeaderPart(lastName)} ${cleanHeaderPart(firstName)}`;
 
         const htmlContent = `
             <h2>Nouvelle demande de contact via Gainable.fr</h2>
-            <p><strong>Type de profil :</strong> ${type} ${specificType ? `(${specificType})` : ''}</p>
+            <p><strong>Type de profil :</strong> ${escapeHtml(type)} ${specificType ? `(${escapeHtml(specificType)})` : ''}</p>
             
             <h3>Coordonnées</h3>
             <ul>
-                <li><strong>Nom :</strong> ${civility} ${lastName} ${firstName}</li>
-                <li><strong>Email :</strong> ${email}</li>
-                <li><strong>Téléphone :</strong> ${phone || 'Non renseigné'}</li>
-                <li><strong>Localisation :</strong> ${zip} ${city}</li>
+                <li><strong>Nom :</strong> ${escapeHtml(civility)} ${escapeHtml(lastName)} ${escapeHtml(firstName)}</li>
+                <li><strong>Email :</strong> ${escapeHtml(email)}</li>
+                <li><strong>Téléphone :</strong> ${escapeHtml(phone || 'Non renseigné')}</li>
+                <li><strong>Localisation :</strong> ${escapeHtml(zip)} ${escapeHtml(city)}</li>
             </ul>
 
             <h3>Message</h3>
             <div style="background-color: #f5f5f5; padding: 15px; border-left: 4px solid #D59B2B; white-space: pre-wrap;">
-                ${sanitize(message)}
+                ${escapeHtml(message)}
             </div>
 
             <p style="font-size: 12px; color: #888;">Cet email a été envoyé depuis le formulaire de contact de gainable.fr</p>
         `;
 
-        const { data, error } = await resend.emails.send({
+        const { error } = await resend.emails.send({
             from: process.env.RESEND_FROM_EMAIL || 'Gainable Contact <contact@gainable.fr>',
             to: ['contact@gainable.fr', 'airgenergie@gmail.com'],
-            replyTo: email, // Allow direct reply to user
+            replyTo: cleanHeaderPart(email),
             subject: subject,
             html: htmlContent,
-            attachments: attachments
+            attachments: attachments,
         });
 
         if (error) {
-            console.error("Resend API Error:", error);
+            console.error('Resend API Error:', error);
             return NextResponse.json({ error: "Erreur lors de l'envoi de l'email" }, { status: 500 });
         }
 
-        return NextResponse.json({ success: true, data });
-
+        return NextResponse.json({ success: true });
     } catch (error) {
-        console.error("Contact API Critical Error:", error);
-        return NextResponse.json({ error: "Erreur serveur interne" }, { status: 500 });
+        console.error('Contact API Critical Error:', error);
+        return NextResponse.json({ error: 'Erreur serveur interne' }, { status: 500 });
     }
 }

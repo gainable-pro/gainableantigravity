@@ -4,7 +4,7 @@ import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth"
 import { sign } from "jsonwebtoken";
 import { serialize } from "cookie";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function POST(req: Request) {
     const user = await verifyCommercial();
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
                 role: expert.user.role,
                 impersonatorId: user.id 
             },
-            JWT_SECRET,
+            getJwtSecret(),
             { expiresIn: "1h" } // Session courte pour la démo
         );
 

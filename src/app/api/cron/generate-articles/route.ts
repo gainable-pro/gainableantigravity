@@ -54,24 +54,12 @@ const B2B_TOPICS = [
 
 export async function GET(req: Request) {
   try {
-    // 1. Authorization checks (Vercel Cron Secret, custom x-api-key, or development mode)
-    const { searchParams } = new URL(req.url);
-    const secretParam = searchParams.get("secret") || searchParams.get("key");
-    const headerKey = req.headers.get("x-api-key");
-    const authHeader = req.headers.get("authorization");
-
-    const cronSecret = process.env.CRON_SECRET || "gainable_marketing_secret_2024";
-
-    const isAuthorized =
-      (process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`) ||
-      (secretParam === cronSecret) ||
-      (headerKey === cronSecret) ||
-      (process.env.NODE_ENV === "development");
-
-    if (!isAuthorized) {
+    const { verifyCronOrAdmin } = await import("@/lib/cron-auth");
+    if (!(await verifyCronOrAdmin(req))) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
+    const { searchParams } = new URL(req.url);
     const typeParam = searchParams.get("type"); // null, "b2c", or "b2b"
     const shouldRunB2C = !typeParam || typeParam === "b2c";
     const shouldRunB2B = !typeParam || typeParam === "b2b";

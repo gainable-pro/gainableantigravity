@@ -9,7 +9,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 async function main() {
   const email = "paulinefernandes.26@gmail.com";
   const ccEmails = ["airgenergie@gmail.com", "contact@gainable.fr", "gmaroann@gmail.com"];
-  const password = "Gainable2027*";
+  const password = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
   const firstName = "Pauline";
   const lastName = "Fernandes";
 
@@ -140,7 +140,7 @@ async function main() {
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">Mot de passe :</td>
-                    <td style="padding: 6px 0; color: #D59B2B; font-size: 14px; font-weight: 700; font-family: monospace;">Gainable2027*</td>
+                    <td style="padding: 6px 0; color: #D59B2B; font-size: 14px; font-weight: 700; font-family: monospace;">${process.env.INITIAL_USER_PASSWORD || '[MOT_DE_PASSE_ENV]'}</td>
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">Rôle :</td>

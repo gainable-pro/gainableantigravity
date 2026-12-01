@@ -10,6 +10,7 @@ import { MapPin, ArrowRight, User, HelpCircle, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InternationalLeadForm } from "@/components/features/contact/forms/international-form";
 import { getLocalSEOContext } from "@/lib/local-seo-engine";
+import { sanitizeArticleHtml } from "@/lib/sanitize-html";
 import { ThermalCalculator } from "@/components/features/articles/thermal-calculator";
 import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { cache } from "react";
@@ -507,7 +508,7 @@ export default async function PublicArticlePage({ params }: PageProps) {
                                                             line.trim() ? <p key={i} className="mb-4">{line}</p> : null
                                                         ))}
                                                         {b.type === 'html' && (
-                                                            <div dangerouslySetInnerHTML={{ __html: b.value }} />
+                                                            <div dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(b.value) }} />
                                                         )}
                                                     </div>
                                                 ))}
@@ -534,7 +535,7 @@ export default async function PublicArticlePage({ params }: PageProps) {
                     ) : (
                         <div
                             className="prose prose-slate prose-lg max-w-none prose-headings:font-bold prose-headings:text-[#1F2D3D] prose-a:text-[#D59B2B] prose-img:rounded-xl prose-p:leading-relaxed prose-p:mb-6"
-                            dangerouslySetInnerHTML={{ __html: articleContent }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(articleContent) }}
                         />
                     )}
 

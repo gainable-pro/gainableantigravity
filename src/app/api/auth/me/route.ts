@@ -3,7 +3,7 @@ import { verify } from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function GET() {
     const cookieStore = await cookies();
@@ -14,7 +14,7 @@ export async function GET() {
     }
 
     try {
-        const decoded = verify(token.value, JWT_SECRET) as any;
+        const decoded = verify(token.value, getJwtSecret()) as any;
 
         // Optionally fetch fresh user data from DB if needed, 
         // but for now checking the token is valid is enough for "isLoggedIn"

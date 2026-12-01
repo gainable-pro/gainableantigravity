@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import { revalidatePath } from "next/cache";
 import { notifyGoogleIndexing } from "@/lib/google-indexing";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function POST(req: Request) {
     const cookieStore = await cookies();
@@ -13,9 +13,9 @@ export async function POST(req: Request) {
     if (!token) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+        const decoded = jwt.verify(token, getJwtSecret()) as { userId: string };
         const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
-        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role === 'ADMIN';
+        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role?.toLowerCase() === 'admin';
 
         if (!isAdmin) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 

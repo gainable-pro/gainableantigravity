@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 async function main() {
     const email = "contact@airgenergie.fr";
-    const newPassword = "password123";
+    const newPassword = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
 
     console.log(`Searching for user with email: ${email}...`);
 

@@ -12,14 +12,19 @@ export async function POST(req: NextRequest) {
 
     let event: Stripe.Event;
 
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!webhookSecret || !signature) {
+        return NextResponse.json({ error: "Webhook signature or secret missing" }, { status: 400 });
+    }
+
     try {
         event = stripe.webhooks.constructEvent(
             body,
             signature,
-            process.env.STRIPE_WEBHOOK_SECRET || ""
+            webhookSecret
         );
     } catch (error: any) {
-        return NextResponse.json({ error: `Webhook Error: ${error.message}` }, { status: 400 });
+        return NextResponse.json({ error: "Invalid Stripe signature" }, { status: 400 });
     }
 
     const session = event.data.object as Stripe.Checkout.Session;

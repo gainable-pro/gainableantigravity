@@ -1,6 +1,10 @@
 // Resend email utility - Gainable.fr
 import { Resend } from 'resend';
 
+if (typeof window !== 'undefined') {
+    throw new Error('SECURITY: src/lib/email.ts cannot be imported in client-side code.');
+}
+
 // Use env var or allowed test key if not set (for dev without env)
 // Note: In prod, strict env check is needed.
 // Generic Email Sender

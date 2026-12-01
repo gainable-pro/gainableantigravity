@@ -6,14 +6,14 @@ import { stripe } from "@/lib/stripe";
 import { BillingView } from "./billing-view";
 import { SubscribeView } from "./subscribe-view";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 async function getUserId() {
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
     if (!token) return null;
     try {
-        const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+        const decoded = jwt.verify(token, getJwtSecret()) as { userId: string };
         return decoded.userId;
     } catch {
         return null;

@@ -1,16 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Resend } from "resend";
-
-// const resend = new Resend(process.env.RESEND_API_KEY);
-
-// Vercel Cron Secret (Optional but recommended for security)
-// const CRON_SECRET = process.env.CRON_SECRET;
+import { verifyCronOrAdmin } from "@/lib/cron-auth";
 
 export async function GET(req: Request) {
-    // Basic security check if env is set
-    // const authHeader = req.headers.get("authorization");
-    // if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) { ... }
+    if (!(await verifyCronOrAdmin(req))) {
+        return new NextResponse("Unauthorized", { status: 401 });
+    }
 
     // Parse URL params for testing
     const { searchParams } = new URL(req.url);

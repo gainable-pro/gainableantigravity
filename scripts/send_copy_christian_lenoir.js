@@ -12,7 +12,7 @@ const path = require('path');
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 const email = "ace01800@gmail.com";
-const rawPassword = "Lenoir2026*";
+const rawPassword = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
 
 const htmlContent = `
 <!DOCTYPE html>

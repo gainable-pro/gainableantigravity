@@ -27,7 +27,7 @@
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "gainable_marketing_secret_2024"
+              "value": "={{ $env.MARKETING_API_KEY }}"
             }
           ]
         },

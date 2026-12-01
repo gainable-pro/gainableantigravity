@@ -1,11 +1,15 @@
 
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { prisma } from "@/lib/prisma"; // Adjust import path if needed
+import { prisma } from "@/lib/prisma";
+import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import fs from 'fs';
 import path from 'path';
 
 export async function GET(req: Request) {
+    const admin = await verifyAdmin();
+    if (!admin) return unauthorized();
+
     const { searchParams } = new URL(req.url);
     const type = searchParams.get('type'); // 'welcome' or 'label'
     const email = searchParams.get('email'); // 'contact@airgenergie.fr'
@@ -15,8 +19,6 @@ export async function GET(req: Request) {
     }
 
     console.log('[DEBUG_EMAIL] Route called for:', email, 'Type:', type);
-    console.log('[DEBUG_EMAIL] Env keys:', Object.keys(process.env));
-    console.log('[DEBUG_EMAIL] RESEND_API_KEY present:', !!process.env.RESEND_API_KEY);
 
     let resend;
     try {

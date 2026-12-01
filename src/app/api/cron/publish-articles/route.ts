@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { verifyCronOrAdmin } from "@/lib/cron-auth";
 
 export async function GET(req: Request) {
-    // Optional Vercel Cron Security check
-    // const authHeader = req.headers.get("authorization");
-    // if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    //     return new NextResponse("Unauthorized", { status: 401 });
-    // }
+    if (!(await verifyCronOrAdmin(req))) {
+        return new NextResponse("Unauthorized", { status: 401 });
+    }
 
     try {
         console.log(`[Cron] Checking for articles to publish...`);

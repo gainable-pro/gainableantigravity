@@ -2,8 +2,7 @@ import { cookies } from "next/headers";
 import { verify } from "jsonwebtoken";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function verifyAdmin() {
     try {
@@ -12,15 +11,15 @@ export async function verifyAdmin() {
 
         if (!token) return null;
 
-        const decoded = verify(token.value, JWT_SECRET) as any;
+        const decoded = verify(token.value, getJwtSecret()) as any;
 
         // Verify in DB specifically for ROLE
         const user = await prisma.user.findUnique({
             where: { id: decoded.userId },
-            select: { role: true }
+            select: { id: true, email: true, role: true }
         });
 
-        if (user && user.role === 'admin') {
+        if (user && user.role?.toLowerCase() === 'admin') {
             return user;
         }
 

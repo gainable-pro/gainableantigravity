@@ -5,7 +5,7 @@ const { PrismaClient } = require('@prisma/client');
 const jwt = require('jsonwebtoken');
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+const JWT_SECRET = process.env.JWT_SECRET || (() => { throw new Error("Missing JWT_SECRET"); })();
 
 async function test() {
   console.log("Looking for admin user...");

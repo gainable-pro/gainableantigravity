@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
 import { notifyGoogleIndexing } from "@/lib/google-indexing";
 
-const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key-change-this";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 // Helper to get expert
 async function getExpertFromToken() {
@@ -15,7 +15,7 @@ async function getExpertFromToken() {
     const token = cookieStore.get("auth_token")?.value;
     if (!token) return null;
     try {
-        const { payload } = await jose.jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
+        const { payload } = await jose.jwtVerify(token, new TextEncoder().encode(getJwtSecret()));
         return await prisma.expert.findUnique({ where: { user_id: payload.userId as string } });
     } catch { return null; }
 }

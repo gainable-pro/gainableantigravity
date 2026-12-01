@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import * as jose from 'jose';
 
-const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key-change-this";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 async function getAdminUser(req: Request) {
     const cookieStore = await cookies();
@@ -13,10 +13,10 @@ async function getAdminUser(req: Request) {
     try {
         const { payload } = await jose.jwtVerify(
             token,
-            new TextEncoder().encode(JWT_SECRET)
+            new TextEncoder().encode(getJwtSecret())
         );
         const user = await prisma.user.findUnique({ where: { id: payload.userId as string } });
-        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role === 'ADMIN';
+        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role?.toLowerCase() === 'admin';
         return isAdmin ? user : null;
     } catch {
         return null;

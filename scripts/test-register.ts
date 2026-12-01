@@ -6,7 +6,7 @@ export { };
 async function main() {
     const payload = {
         email: "test.diagnostiqueur@example.com",
-        password: "Password123!",
+        password: (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })()),
         representativeName: "Jean Test",
         nomEntreprise: "Diag Test SARL",
         expertType: "diagnostiqueur",

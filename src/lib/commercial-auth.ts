@@ -2,8 +2,7 @@ import { cookies } from "next/headers";
 import { verify } from "jsonwebtoken";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function verifyCommercial() {
     try {
@@ -12,7 +11,7 @@ export async function verifyCommercial() {
 
         if (!token) return null;
 
-        const decoded = verify(token.value, JWT_SECRET) as any;
+        const decoded = verify(token.value, getJwtSecret()) as any;
 
         // Verify in DB specifically for ROLE
         const user = await prisma.user.findUnique({

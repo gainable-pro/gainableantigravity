@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { Resend } from 'resend';
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 // Initialize Resend (Use fallback to prevent build crash if env is missing)
 const resend = new Resend(process.env.RESEND_API_KEY || 're_123456789');
@@ -28,6 +29,14 @@ const leadSchema = z.object({
 });
 
 export async function POST(request: Request) {
+    const limit = checkRateLimit(request, "public-leads", 10, 10 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { error: "Trop de demandes envoyées. Veuillez patienter quelques minutes." },
+            { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+        );
+    }
+
     try {
         if (!process.env.RESEND_API_KEY) {
             console.error("CRITICAL: RESEND_API_KEY is missing in environment variables.");

@@ -1,27 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Resend } from "resend";
+import { verifyCronOrAdmin } from "@/lib/cron-auth";
 import competitorsData from "@/data/seo-competitors.json";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    // 1. Authorization checks (Vercel Cron Secret, custom x-api-key, or development mode)
-    const { searchParams } = new URL(req.url);
-    const secretParam = searchParams.get("secret") || searchParams.get("key");
-    const headerKey = req.headers.get("x-api-key");
-    const authHeader = req.headers.get("authorization");
-
-    const cronSecret = process.env.CRON_SECRET || "gainable_marketing_secret_2024";
-
-    const isAuthorized =
-      (process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`) ||
-      (secretParam === cronSecret) ||
-      (headerKey === cronSecret) ||
-      (process.env.NODE_ENV === "development");
-
-    if (!isAuthorized) {
+    if (!(await verifyCronOrAdmin(req))) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 

@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { sendEmail } from "@/lib/email";
+import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+    const admin = await verifyAdmin();
+    if (!admin) return unauthorized();
+
     const { searchParams } = new URL(req.url);
     const paramEmail = searchParams.get("email") || "";
     const targets = Array.from(new Set([paramEmail, "airgenergie@gmail.com", "contact@airgenergie.fr"].filter(Boolean)));

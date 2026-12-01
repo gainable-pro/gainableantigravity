@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { b2bArticles } from "@/lib/b2b-articles-data";
+import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request) {
+    const admin = await verifyAdmin();
+    if (!admin) return unauthorized();
+
     try {
         console.log('Starting B2B Articles Generation...');
 

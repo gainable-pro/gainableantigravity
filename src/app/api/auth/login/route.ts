@@ -4,9 +4,18 @@ import { sign } from "jsonwebtoken";
 import { serialize } from "cookie";
 import { prisma } from "@/lib/prisma";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+    const limit = checkRateLimit(req, "auth-login", 15, 10 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { message: "Trop de tentatives de connexion. Veuillez patienter quelques minutes." },
+            { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+        );
+    }
+
     try {
         const body = await req.json();
         const { email, password, rememberMe } = body;
@@ -55,7 +64,7 @@ export async function POST(req: Request) {
 
         const token = sign(
             { userId: user.id, email: user.email, role: user.role },
-            JWT_SECRET,
+            getJwtSecret(),
             { expiresIn: tokenDurationStr }
         );
 
@@ -79,12 +88,13 @@ export async function POST(req: Request) {
     } catch (error: any) {
         console.error("Login Error:", error);
 
-        // DEBUG: Return real error to user
-        const errorMsg = error?.message || "Erreur inconnue";
-        const errorCode = error?.code || "NO_CODE";
-
         return NextResponse.json(
-            { message: `Erreur technique: ${errorMsg} (Code: ${errorCode})` },
+            {
+                message:
+                    process.env.NODE_ENV === "production"
+                        ? "Une erreur technique est survenue lors de la connexion."
+                        : `Erreur technique: ${error?.message || "Erreur inconnue"}`,
+            },
             { status: 500 }
         );
     }

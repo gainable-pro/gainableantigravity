@@ -29,7 +29,7 @@
           "parameters": [
             {
               "name": "secret",
-              "value": "gainable_marketing_secret_2024"
+              "value": "={{ $env.CRON_SECRET }}"
             }
           ]
         },

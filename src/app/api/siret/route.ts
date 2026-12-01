@@ -1,9 +1,16 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 // GET: Verify SIRET via Government Open API
 export async function GET(request: Request) {
+    const limit = checkRateLimit(request, 'public-siret', 30, 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json({ error: 'Trop de recherches. Veuillez patienter.' }, { status: 429 });
+    }
+
     const { searchParams } = new URL(request.url);
-    const siret = searchParams.get('siret');
+    const rawSiret = searchParams.get('siret') || '';
+    const siret = rawSiret.replace(/[^0-9A-Za-z\s-]/g, '').trim().slice(0, 30);
 
     if (!siret || siret.length < 9) {
         return NextResponse.json({ error: 'SIRET/SIREN invalide' }, { status: 400 });
@@ -16,7 +23,7 @@ export async function GET(request: Request) {
         
         while (retries > 0) {
             try {
-                response = await fetch(`https://recherche-entreprises.api.gouv.fr/search?q=${siret}&limit=1`, { cache: 'no-store' });
+                response = await fetch(`https://recherche-entreprises.api.gouv.fr/search?q=${encodeURIComponent(siret)}&limit=1`, { cache: 'no-store' });
                 if (response.ok) break; // Success!
             } catch (e) {
                 console.error("Fetch failed (network error):", e);

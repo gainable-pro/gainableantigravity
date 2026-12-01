@@ -3,11 +3,17 @@ import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { Resend } from "resend";
 import { generateExpertMetaTitle, generateExpertMetaDescription } from "@/lib/seo-templates";
-
-// Initialize Prisma Client
-// In a real app, use a singleton pattern for the client
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+    const limit = checkRateLimit(req, "public-register", 8, 15 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { message: "Trop de tentatives d'inscription. Veuillez patienter quelques minutes." },
+            { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+        );
+    }
+
     try {
         const body = await req.json();
         const {

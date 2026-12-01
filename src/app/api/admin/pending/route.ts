@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function GET() {
     // 1. Auth & Admin Check (Simple email check for now)
@@ -12,12 +12,12 @@ export async function GET() {
     if (!token) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET) as { userId: string, email: string };
+        const decoded = jwt.verify(token, getJwtSecret()) as { userId: string, email: string };
 
         // Hardcoded Admin Check for robustness/simplicity as requested
         // Using strict email or role check from DB
         const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
-        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role === 'ADMIN';
+        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role?.toLowerCase() === 'admin';
 
         if (!isAdmin) {
             return NextResponse.json({ message: "Forbidden" }, { status: 403 });

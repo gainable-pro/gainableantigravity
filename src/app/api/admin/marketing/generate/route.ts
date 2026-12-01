@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import * as jose from 'jose';
 import OpenAI from "openai";
 
-const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key-change-this";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function POST(req: Request) {
     const cookieStore = await cookies();
@@ -16,11 +16,11 @@ export async function POST(req: Request) {
 
         const { payload } = await jose.jwtVerify(
             token,
-            new TextEncoder().encode(JWT_SECRET)
+            new TextEncoder().encode(getJwtSecret())
         );
         
         const user = await prisma.user.findUnique({ where: { id: payload.userId as string } });
-        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role === 'ADMIN' || user?.role === 'admin';
+        const isAdmin = user?.email === 'gmaroann@gmail.com' || user?.role?.toLowerCase() === 'admin' || user?.role === 'admin';
         if (!isAdmin) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
         let article;

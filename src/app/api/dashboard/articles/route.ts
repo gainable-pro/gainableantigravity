@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
 import { notifyGoogleIndexing } from "@/lib/google-indexing";
 
-const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key-change-this";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 // Schema validation for creating an article
 const articleSchema = z.object({
@@ -35,7 +35,7 @@ async function getExpertFromToken() {
     try {
         const { payload } = await jose.jwtVerify(
             token,
-            new TextEncoder().encode(JWT_SECRET)
+            new TextEncoder().encode(getJwtSecret())
         );
 
         // Get Expert ID from User ID

@@ -2,10 +2,19 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const resend = new Resend(process.env.RESEND_API_KEY || 're_123');
 
 export async function POST(req: Request) {
+    const limit = checkRateLimit(req, "auth-reset", 6, 10 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { message: "Trop de demandes. Veuillez réessayer dans quelques minutes." },
+            { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+        );
+    }
+
     try {
         const { email } = await req.json();
 
@@ -37,11 +46,13 @@ export async function POST(req: Request) {
         // Send Email
         const resetLink = `${process.env.NEXT_PUBLIC_APP_URL}/nouveau-mot-de-passe?token=${token}`;
 
-        // Console Log for Dev/Debug (crucial if email fails)
-        console.log("----------------------------------------");
-        console.log("🔑 PASSWORD RESET LINK (DEV ONLY):");
-        console.log(resetLink);
-        console.log("----------------------------------------");
+        // Console Log for Dev Only (never leak reset tokens in production logs)
+        if (process.env.NODE_ENV !== "production") {
+            console.log("----------------------------------------");
+            console.log("🔑 PASSWORD RESET LINK (DEV ONLY):");
+            console.log(resetLink);
+            console.log("----------------------------------------");
+        }
 
         await resend.emails.send({
             from: "Gainable <contact@gainable.fr>",

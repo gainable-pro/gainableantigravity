@@ -5,7 +5,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 async function main() {
   const email = "lfontaine.pro@outlook.fr";
   const ccEmails = ["contact@gainable.fr"];
-  const password = "Gainable2027**";
+  const password = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
   const firstName = "Louis";
   const lastName = "FONTAINE";
 
@@ -197,3 +197,4 @@ https://www.gainable.fr
 }
 
 main();
+

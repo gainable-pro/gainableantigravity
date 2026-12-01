@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 async function main() {
   const email = "mehdi.bouffessil@gmail.com";
-  const password = "Gainable2027**";
+  const password = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
   const firstName = "Mehdi";
   const lastName = "Bouffessil";
 

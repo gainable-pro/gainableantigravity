@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+    const admin = await verifyAdmin();
+    if (!admin) return unauthorized();
+
     const { searchParams } = new URL(req.url);
     const to = searchParams.get("to") || "airgenergie@gmail.com";
 
@@ -49,7 +53,6 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
         apiKeyConfigured: true,
-        keyPrefix: apiKey.slice(0, 5) + "...",
         fromEnv: fromEnv || "non définie",
         results
     });

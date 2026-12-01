@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import fs from "fs";
 import path from "path";
 
 export async function GET(request: NextRequest) {
+    const admin = await verifyAdmin();
+    if (!admin) return unauthorized();
+
     try {
         const filePath = path.join(process.cwd(), "data", "video_clicks.json");
         let clicks: any[] = [];

@@ -5,7 +5,8 @@ import jwt from "jsonwebtoken";
 import { prisma } from "@/lib/prisma";
 import OpenAI from "openai";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 // HELPER: Verify User
 async function getUserIdFromToken() {
@@ -13,7 +14,7 @@ async function getUserIdFromToken() {
     const token = cookieStore.get("auth_token")?.value;
     if (!token) return null;
     try {
-        const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+        const decoded = jwt.verify(token, getJwtSecret()) as { userId: string };
         return decoded.userId;
     } catch (error) {
         return null;
@@ -21,9 +22,22 @@ async function getUserIdFromToken() {
 }
 
 export async function POST(req: Request) {
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     const userId = await getUserIdFromToken();
     if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+
+    const limit = checkRateLimit(req, "openai-seo-gen", 20, 60 * 60 * 1000);
+    if (!limit.allowed) {
+        return NextResponse.json(
+            { message: "Limite horaire de génération SEO atteinte. Réessayez plus tard." },
+            { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+        );
+    }
+
+    if (!process.env.OPENAI_API_KEY) {
+        return NextResponse.json({ message: "Configuration serveur manquante" }, { status: 500 });
+    }
+
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
     try {
         // Fetch full expert profile for context

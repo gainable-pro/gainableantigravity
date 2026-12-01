@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 
 async function main() {
     const email = 'gmaroann@gmail.com';
-    const password = 'Password123!';
+    const password = (process.env.INITIAL_USER_PASSWORD || (() => { throw new Error("Set INITIAL_USER_PASSWORD in env"); })());
     const hashedPassword = await hash(password, 10);
 
     console.log(`Recreating admin user: ${email}...`);

@@ -39,3 +39,7 @@ higgsfield.tar.gz
 audit-seo-limova.pdf
 MainGameSaveData
 gsc-credentials.json
+scratch/
+emails_marketing/*_log*.json
+data/unsubscribed_emails.json
+data/video_clicks.json

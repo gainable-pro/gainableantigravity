@@ -4,7 +4,7 @@ import { sign } from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_for_dev_only";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export async function POST(req: Request) {
     const isAdmin = await verifyAdmin();
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     // Generate token for the TARGET user
     const token = sign(
         { userId: user.id, email: user.email, role: user.role },
-        JWT_SECRET,
+        getJwtSecret(),
         { expiresIn: "1d" } // Short session for impersonation
     );
 

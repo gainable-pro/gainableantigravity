@@ -1,6 +1,10 @@
 import { google } from 'googleapis';
 import path from 'path';
 
+if (typeof window !== 'undefined') {
+    throw new Error('SECURITY: src/lib/google-indexing.ts cannot be imported in client-side code.');
+}
+
 const KEY_FILE = path.join(process.cwd(), 'gsc-credentials.json');
 
 export async function notifyGoogleIndexing(url: string, type: 'URL_UPDATED' | 'URL_DELETED' = 'URL_UPDATED') {

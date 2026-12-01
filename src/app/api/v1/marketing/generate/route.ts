@@ -4,16 +4,12 @@ import OpenAI from "openai";
 import themes from "@/lib/marketing-themes.json";
 import { Resend } from "resend";
 import { supabase } from "@/lib/supabase";
+import { verifyCronOrAdmin } from "@/lib/cron-auth";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-const API_KEY = process.env.MARKETING_API_KEY || "gainable_marketing_secret_2024";
-
 export async function GET(req: Request) {
-    const { searchParams } = new URL(req.url);
-    const key = req.headers.get("x-api-key") || searchParams.get("key");
-
-    if (key !== API_KEY) {
+    if (!(await verifyCronOrAdmin(req))) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
