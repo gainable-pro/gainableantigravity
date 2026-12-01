@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Search, MapPin, ShieldCheck, Zap, Users, Check } from "lucide-react";
 import Link from "next/link";
 import { HeroSlider } from "@/components/climatisation/HeroSlider";
+import { PourquoiGainableVideoPlayer } from "@/components/features/video/PourquoiGainableVideoPlayer";
 
 export const metadata: Metadata = {
   title: "Installateur Climatisation Réversible & PAC | Devis & Artisans RGE",
@@ -69,6 +70,13 @@ export default function ClimatisationPage() {
           <p className="mt-6 text-sm text-slate-400 font-medium">
             Devis gratuits et sans engagement
           </p>
+        </div>
+      </section>
+
+      {/* VIDEO PRESENTATION OFFICIELLE */}
+      <section className="bg-slate-50 py-14 px-4 border-b border-slate-100">
+        <div className="max-w-4xl mx-auto">
+          <PourquoiGainableVideoPlayer />
         </div>
       </section>
 
