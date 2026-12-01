@@ -822,12 +822,14 @@ export default async function PublicArticlePage({ params }: PageProps) {
                     </div>
                 </aside>
             </div>
-            <InternalLinking
-                zipCode={expert.code_postal}
-                city={targetCity}
-                currentExpertSlug={expert.slug}
-                currentArticleSlug={article.slug}
-            />
+            {(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable') && (
+                <InternalLinking
+                    zipCode={expert.code_postal}
+                    city={targetCity}
+                    currentExpertSlug={expert.slug}
+                    currentArticleSlug={article.slug}
+                />
+            )}
         </div>
     );
 }

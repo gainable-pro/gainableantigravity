@@ -13,7 +13,6 @@ import { ExpertArticles } from "@/components/features/expert/expert-articles";
 import { PhoneCallButton } from "@/components/features/expert/phone-call-button";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { VerifiedExpertBadge } from "@/components/ui/verified-expert-badge";
-import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { generateExpertMetaTitle, generateExpertMetaDescription } from "@/lib/seo-templates";
 import { unstable_cache } from "next/cache";
 
@@ -699,11 +698,6 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                         </div>
                     </div>
                 </div >
-                <InternalLinking
-                    zipCode={expert.code_postal}
-                    city={expert.ville}
-                    currentExpertSlug={expert.slug}
-                />
             </main >
         </div >
     );
