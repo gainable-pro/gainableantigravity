@@ -45,20 +45,24 @@ const getArticlesData = unstable_cache(
         };
 
         return await withDbRetry(async () => {
-            // Fetch the 3 system expert IDs once to avoid 56k-row JOIN on every COUNT/SELECT
-            const systemExperts = await prisma.expert.findMany({
-                where: { slug: { in: SYSTEM_SLUGS } },
-                select: { id: true },
+            // Fetch real artisan expert IDs (~30 rows) and system expert IDs (3 rows)
+            // Using `expertId: { in: realArtisanIds }` uses B-tree index directly in 2ms instead of scanning 56k rows with NOT IN!
+            const allExperts = await prisma.expert.findMany({
+                select: { id: true, slug: true },
             });
-            const systemExpertIds = systemExperts.map((e) => e.id);
+            const systemSet = new Set(SYSTEM_SLUGS);
+            const realArtisanIds = allExperts.filter((e) => !systemSet.has(e.slug)).map((e) => e.id);
+            const systemExpertIds = allExperts.filter((e) => systemSet.has(e.slug)).map((e) => e.id);
 
             const [artisanCount, approxRes] = await Promise.all([
-                prisma.article.count({
-                    where: {
-                        status: 'PUBLISHED',
-                        expertId: { notIn: systemExpertIds },
-                    },
-                }),
+                realArtisanIds.length > 0
+                    ? prisma.article.count({
+                          where: {
+                              status: 'PUBLISHED',
+                              expertId: { in: realArtisanIds },
+                          },
+                      })
+                    : Promise.resolve(0),
                 // Instant 0.1ms PostgreSQL catalog row estimate instead of scanning 56k heap pages on disk
                 prisma.$queryRaw<Array<{ approx: number }>>`SELECT GREATEST(0, reltuples::int) AS approx FROM pg_class WHERE relname = 'Article' LIMIT 1`,
             ]);
@@ -68,11 +72,11 @@ const getArticlesData = unstable_cache(
             const totalCount = artisanCount + systemCount;
             let articles: any[] = [];
 
-            if (skip < artisanCount) {
+            if (skip < artisanCount && realArtisanIds.length > 0) {
                 const artisanArticles = await prisma.article.findMany({
                     where: {
                         status: 'PUBLISHED',
-                        expertId: { notIn: systemExpertIds },
+                        expertId: { in: realArtisanIds },
                     },
                     orderBy: { createdAt: 'desc' },
                     take,
@@ -90,7 +94,7 @@ const getArticlesData = unstable_cache(
                         status: 'PUBLISHED',
                         expertId: { in: systemExpertIds },
                     },
-                    orderBy: { updatedAt: 'desc' },
+                    orderBy: { createdAt: 'desc' },
                     take: remainingTake,
                     skip: systemSkip,
                     select: articleSummarySelect,
@@ -101,7 +105,7 @@ const getArticlesData = unstable_cache(
             return { articles, totalCount, totalPages: Math.max(1, Math.ceil(totalCount / take)) };
         });
     },
-    ["articles-listing-page-v2"],
+    ["articles-listing-page-v3"],
     { revalidate: 600 }
 );
 

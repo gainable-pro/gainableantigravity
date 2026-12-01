@@ -52,50 +52,52 @@ const SYSTEM_EXPERT_SLUGS = ["gainable-fr", "redaction-gainable", "bureau-etude-
 // Cached across all requests for 1 hour to eliminate 445k+ repetitive SQL scans on Article & Expert
 const getCachedInternalLinkingPool = unstable_cache(
     async () => {
-        const [allActiveExperts, recentArtisanArticles] = await Promise.all([
-            prisma.expert.findMany({
-                where: {
-                    status: "active",
-                    slug: { notIn: SYSTEM_EXPERT_SLUGS },
-                },
-                orderBy: [
-                    { is_labeled: "desc" },
-                    { created_at: "desc" },
-                ],
-                select: {
-                    nom_entreprise: true,
-                    slug: true,
-                    ville: true,
-                    code_postal: true,
-                    expert_type: true,
-                    is_labeled: true,
-                },
-            }),
-            prisma.article.findMany({
-                where: {
-                    status: "PUBLISHED",
-                    expert: {
-                        slug: { notIn: SYSTEM_EXPERT_SLUGS },
-                    },
-                },
-                orderBy: { createdAt: "desc" },
-                take: 10,
-                select: {
-                    title: true,
-                    slug: true,
-                    targetCity: true,
-                    expert: {
-                        select: {
-                            slug: true,
-                            nom_entreprise: true,
-                        },
-                    },
-                },
-            }),
-        ]);
+        const allActiveExperts = await prisma.expert.findMany({
+            where: {
+                status: "active",
+                slug: { notIn: SYSTEM_EXPERT_SLUGS },
+            },
+            orderBy: [
+                { is_labeled: "desc" },
+                { created_at: "desc" },
+            ],
+            select: {
+                id: true,
+                nom_entreprise: true,
+                slug: true,
+                ville: true,
+                code_postal: true,
+                expert_type: true,
+                is_labeled: true,
+            },
+        });
+
+        const artisanIds = allActiveExperts.map((e) => e.id);
+        const recentArtisanArticles =
+            artisanIds.length > 0
+                ? await prisma.article.findMany({
+                      where: {
+                          status: "PUBLISHED",
+                          expertId: { in: artisanIds },
+                      },
+                      orderBy: { createdAt: "desc" },
+                      take: 10,
+                      select: {
+                          title: true,
+                          slug: true,
+                          targetCity: true,
+                          expert: {
+                              select: {
+                                  slug: true,
+                                  nom_entreprise: true,
+                              },
+                          },
+                      },
+                  })
+                : [];
         return { allActiveExperts, recentArtisanArticles };
     },
-    ["internal-linking-pool-v2"],
+    ["internal-linking-pool-v3"],
     { revalidate: 3600 }
 );
 
