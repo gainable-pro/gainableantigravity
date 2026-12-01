@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import * as jose from 'jose';
@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
 import { notifyGoogleIndexing } from "@/lib/google-indexing";
+import { syncArticleAcrossAllLocales, deleteArticleAcrossAllLocales } from "@/lib/article-multilang-sync";
 
 import { getJwtSecret } from "@/lib/jwt-secret";
 
@@ -54,6 +55,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
         if (!article || article.expertId !== expert.id) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
         await prisma.article.delete({ where: { id } });
+        after(async () => {
+            await deleteArticleAcrossAllLocales(expert.slug, article.slug);
+        });
         return NextResponse.json({ success: true });
     } catch (error) {
         return NextResponse.json({ error: "Erreur suppression" }, { status: 500 });
@@ -263,9 +267,24 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                 // Automatic Google Indexing API ping
                 notifyGoogleIndexing(`https://www.gainable.fr/entreprise/${expert.slug}/articles/${updated.slug}`).catch(() => {});
                 notifyGoogleIndexing(`https://www.gainable.fr/pro/${expert.slug}`).catch(() => {});
+
+                after(async () => {
+                    try {
+                        if (article.slug !== updated.slug) {
+                            await deleteArticleAcrossAllLocales(expert.slug, article.slug);
+                        }
+                        await syncArticleAcrossAllLocales(expert, updated);
+                    } catch (syncErr) {
+                        console.warn("Multilang sync warning on update:", syncErr);
+                    }
+                });
             } catch (revalErr) {
                 console.warn("Revalidate warning after article update:", revalErr);
             }
+        } else if (article.status === 'PUBLISHED') {
+            after(async () => {
+                await deleteArticleAcrossAllLocales(expert.slug, article.slug);
+            });
         }
 
         return NextResponse.json({ success: true, article: updated });

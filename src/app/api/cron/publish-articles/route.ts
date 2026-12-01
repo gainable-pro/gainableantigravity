@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCronOrAdmin } from "@/lib/cron-auth";
+import { syncArticleAcrossAllLocales } from "@/lib/article-multilang-sync";
 
 export async function GET(req: Request) {
     if (!(await verifyCronOrAdmin(req))) {
@@ -36,10 +37,11 @@ export async function GET(req: Request) {
         // 2. Update status and trigger automations
         for (const article of articlesToPublish) {
             // Update to PUBLISHED
-            await prisma.article.update({
+            const publishedArticle = await prisma.article.update({
                 where: { id: article.id },
                 data: { status: 'PUBLISHED' }
             });
+            await syncArticleAcrossAllLocales(article.expert, publishedArticle).catch(() => {});
 
             // Try to trigger Make.com webhook if configured
             let makeWebhookStatus = "skipped";

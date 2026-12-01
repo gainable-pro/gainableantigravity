@@ -301,12 +301,12 @@ export async function getExperts(filters: ExpertFilters) {
             // Collect all tags
             expertTypes: [expert.expert_type],
             interventions: [
-                ...expert.interventions_clim.map(i => i.value),
-                ...expert.interventions_etude.map(i => i.value),
-                ...expert.interventions_diag.map(i => i.value)
+                ...expert.interventions_clim.map((i: any) => i.value),
+                ...expert.interventions_etude.map((i: any) => i.value),
+                ...expert.interventions_diag.map((i: any) => i.value)
             ],
-            technologies: expert.technologies.map(t => t.value),
-            marques: expert.marques.map(m => m.value),
+            technologies: expert.technologies.map((t: any) => t.value),
+            marques: expert.marques.map((m: any) => m.value),
             logoUrl: expert.logo_url || undefined,
             coverPhoto: expert.photos[0]?.photo_url || undefined,
             telephone: expert.telephone, // Added telephone

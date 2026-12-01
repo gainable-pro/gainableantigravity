@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import * as jose from 'jose';
@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
 import { notifyGoogleIndexing } from "@/lib/google-indexing";
+import { syncArticleAcrossAllLocales } from "@/lib/article-multilang-sync";
 
 import { getJwtSecret } from "@/lib/jwt-secret";
 
@@ -41,7 +42,7 @@ async function getExpertFromToken() {
         // Get Expert ID from User ID
         const expert = await prisma.expert.findUnique({
             where: { user_id: payload.userId as string },
-            select: { id: true, expert_type: true, slug: true }
+            select: { id: true, expert_type: true, slug: true, nom_entreprise: true, ville: true }
         });
 
         return expert;
@@ -330,6 +331,15 @@ export async function POST(req: Request) {
                 // Automatic Google Indexing API ping
                 notifyGoogleIndexing(`https://www.gainable.fr/entreprise/${expert.slug}/articles/${newArticle.slug}`).catch(() => {});
                 notifyGoogleIndexing(`https://www.gainable.fr/pro/${expert.slug}`).catch(() => {});
+
+                // Automatically create & store independent translated copies across all 6 languages
+                after(async () => {
+                    try {
+                        await syncArticleAcrossAllLocales(expert, newArticle);
+                    } catch (syncErr) {
+                        console.warn("Multilang sync warning on create:", syncErr);
+                    }
+                });
             } catch (revalErr) {
                 console.warn("Revalidate warning after article creation:", revalErr);
             }
