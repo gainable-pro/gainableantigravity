@@ -135,7 +135,7 @@ export default async function ArticlesPage({ searchParams }: { searchParams: Pro
                     <>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             {articles.map((article) => {
-                                const displayDate = article.publishedAt || article.createdAt;
+                                const displayDate = new Date(article.publishedAt || article.createdAt || Date.now());
                                 return (
                                     <Link
                                         key={article.id}
