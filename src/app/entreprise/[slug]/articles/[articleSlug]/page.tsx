@@ -14,6 +14,7 @@ import { sanitizeArticleHtml } from "@/lib/sanitize-html";
 import { ThermalCalculator } from "@/components/features/articles/thermal-calculator";
 import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 
 const SYSTEM_EXPERT_SLUGS = new Set(["gainable-fr", "redaction-gainable", "bureau-etude-gainable"]);
 
@@ -26,65 +27,88 @@ interface PageProps {
     }>;
 }
 
+const fetchArticleFromDbCached = unstable_cache(
+    async (slug: string, articleSlug: string) => {
+        return await withDbRetry(async () => {
+            const expert = await prisma.expert.findUnique({
+                where: { slug },
+                select: {
+                    id: true,
+                    nom_entreprise: true,
+                    slug: true,
+                    ville: true,
+                    pays: true,
+                    code_postal: true,
+                    lat: true,
+                    lng: true,
+                    logo_url: true,
+                    site_web: true,
+                    telephone: true,
+                    user: { select: { email: true } },
+                    expert_type: true
+                }
+            });
+
+            if (!expert) return null;
+
+            const article = await prisma.article.findUnique({
+                where: {
+                    expertId_slug: {
+                        expertId: expert.id,
+                        slug: articleSlug
+                    }
+                },
+            });
+
+            if (!article || article.status !== 'PUBLISHED') return null;
+
+            const isSystemAccount = SYSTEM_EXPERT_SLUGS.has(expert.slug) || expert.slug.includes('redaction');
+            const otherArticles = !isSystemAccount
+                ? await prisma.article.findMany({
+                      where: {
+                          expertId: expert.id,
+                          status: 'PUBLISHED',
+                          slug: { not: articleSlug }
+                      },
+                      orderBy: { createdAt: 'desc' },
+                      take: 6,
+                      select: {
+                          slug: true,
+                          title: true,
+                          targetCity: true,
+                          mainImage: true,
+                          publishedAt: true,
+                          createdAt: true
+                      }
+                  })
+                : [];
+
+            return { expert, article, otherArticles };
+        });
+    },
+    ["public-article-detail-v2"],
+    { revalidate: 3600 }
+);
+
 const getArticleData = cache(async (slug: string, articleSlug: string) => {
     if (!slug || !articleSlug) return null;
-
-    return await withDbRetry(async () => {
-        const expert = await prisma.expert.findUnique({
-            where: { slug },
-            select: {
-                id: true,
-                nom_entreprise: true,
-                slug: true,
-                ville: true,
-                pays: true,
-                code_postal: true,
-                lat: true,
-                lng: true,
-                logo_url: true,
-                site_web: true,
-                telephone: true,
-                user: { select: { email: true } },
-                expert_type: true
-            }
-        });
-
-        if (!expert) return null;
-
-        const article = await prisma.article.findUnique({
-            where: {
-                expertId_slug: {
-                    expertId: expert.id,
-                    slug: articleSlug
-                }
-            },
-        });
-
-        if (!article || article.status !== 'PUBLISHED') return null;
-
-        const isSystemAccount = SYSTEM_EXPERT_SLUGS.has(expert.slug) || expert.slug.includes('redaction');
-        const otherArticles = !isSystemAccount
-            ? await prisma.article.findMany({
-                  where: {
-                      expertId: expert.id,
-                      status: 'PUBLISHED',
-                      slug: { not: articleSlug }
-                  },
-                  orderBy: { createdAt: 'desc' },
-                  take: 6,
-                  select: {
-                      slug: true,
-                      title: true,
-                      targetCity: true,
-                      mainImage: true,
-                      publishedAt: true,
-                      createdAt: true
-                  }
-              })
-            : [];
-
-        return { expert, article, otherArticles };
-    });
+    const data = await fetchArticleFromDbCached(slug, articleSlug);
+    if (!data) return null;
+    // Restore Date instances after unstable_cache JSON serialization
+    return {
+        ...data,
+        article: {
+            ...data.article,
+            publishedAt: data.article.publishedAt ? new Date(data.article.publishedAt) : null,
+            createdAt: data.article.createdAt ? new Date(data.article.createdAt) : new Date(),
+            updatedAt: data.article.updatedAt ? new Date(data.article.updatedAt) : new Date(),
+        },
+        otherArticles: (data.otherArticles || []).map((a: any) => ({
+            ...a,
+            publishedAt: a.publishedAt ? new Date(a.publishedAt) : null,
+            createdAt: a.createdAt ? new Date(a.createdAt) : new Date(),
+        })),
+    };
 });
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

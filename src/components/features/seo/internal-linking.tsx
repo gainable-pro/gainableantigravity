@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { MapPin, ArrowRight, FileText, Wrench, ShieldCheck, Zap, Sparkles } from "lucide-react";
 
@@ -48,6 +49,56 @@ const FALLBACK_EXPERTS = [
 
 const SYSTEM_EXPERT_SLUGS = ["gainable-fr", "redaction-gainable", "bureau-etude-gainable"];
 
+// Cached across all requests for 1 hour to eliminate 445k+ repetitive SQL scans on Article & Expert
+const getCachedInternalLinkingPool = unstable_cache(
+    async () => {
+        const [allActiveExperts, recentArtisanArticles] = await Promise.all([
+            prisma.expert.findMany({
+                where: {
+                    status: "active",
+                    slug: { notIn: SYSTEM_EXPERT_SLUGS },
+                },
+                orderBy: [
+                    { is_labeled: "desc" },
+                    { created_at: "desc" },
+                ],
+                select: {
+                    nom_entreprise: true,
+                    slug: true,
+                    ville: true,
+                    code_postal: true,
+                    expert_type: true,
+                    is_labeled: true,
+                },
+            }),
+            prisma.article.findMany({
+                where: {
+                    status: "PUBLISHED",
+                    expert: {
+                        slug: { notIn: SYSTEM_EXPERT_SLUGS },
+                    },
+                },
+                orderBy: { createdAt: "desc" },
+                take: 10,
+                select: {
+                    title: true,
+                    slug: true,
+                    targetCity: true,
+                    expert: {
+                        select: {
+                            slug: true,
+                            nom_entreprise: true,
+                        },
+                    },
+                },
+            }),
+        ]);
+        return { allActiveExperts, recentArtisanArticles };
+    },
+    ["internal-linking-pool-v2"],
+    { revalidate: 3600 }
+);
+
 export async function InternalLinking({
     zipCode,
     city,
@@ -61,84 +112,25 @@ export async function InternalLinking({
     let relatedArticles: any[] = [];
 
     const currentYear = new Date().getFullYear();
-    const excludedExpertSlugs = currentExpertSlug
-        ? [...SYSTEM_EXPERT_SLUGS, currentExpertSlug]
-        : SYSTEM_EXPERT_SLUGS;
 
     try {
-        // 1. Fetch related experts in the same department first, ordered by article activity
+        const { allActiveExperts, recentArtisanArticles } = await getCachedInternalLinkingPool();
+        const filteredPool = allActiveExperts.filter((e) => e.slug !== currentExpertSlug);
+
         if (zipCode && zipCode.length >= 2) {
             const departmentPrefix = zipCode.substring(0, 2);
-            relatedExperts = await prisma.expert.findMany({
-                where: {
-                    code_postal: { startsWith: departmentPrefix },
-                    slug: { notIn: excludedExpertSlugs },
-                    status: "active",
-                },
-                orderBy: [
-                    { articles: { _count: "desc" } },
-                    { photos: { _count: "desc" } },
-                ],
-                take: 4,
-                select: {
-                    nom_entreprise: true,
-                    slug: true,
-                    ville: true,
-                    expert_type: true,
-                    is_labeled: true,
-                },
-            });
+            const deptMatches = filteredPool.filter((e) => (e.code_postal || "").startsWith(departmentPrefix));
+            const others = filteredPool.filter((e) => !(e.code_postal || "").startsWith(departmentPrefix));
+            relatedExperts = [...deptMatches, ...others].slice(0, 4);
+        } else {
+            relatedExperts = filteredPool.slice(0, 4);
         }
 
-        // Fallback: if fewer than 4 department experts found, fetch top active artisans who publish content
-        if (relatedExperts.length < 4) {
-            const alreadySelectedSlugs = relatedExperts.map((e) => e.slug);
-            const topExperts = await prisma.expert.findMany({
-                where: {
-                    status: "active",
-                    slug: { notIn: [...excludedExpertSlugs, ...alreadySelectedSlugs] },
-                },
-                orderBy: [
-                    { articles: { _count: "desc" } },
-                    { photos: { _count: "desc" } },
-                ],
-                take: 4 - relatedExperts.length,
-                select: {
-                    nom_entreprise: true,
-                    slug: true,
-                    ville: true,
-                    expert_type: true,
-                    is_labeled: true,
-                },
-            });
-            relatedExperts = [...relatedExperts, ...topExperts];
-        }
-
-        // 2. Fetch recent articles written by REAL artisans (excluding automated system accounts)
-        relatedArticles = await prisma.article.findMany({
-            where: {
-                status: "PUBLISHED",
-                slug: { not: currentArticleSlug || undefined },
-                expert: {
-                    slug: { notIn: SYSTEM_EXPERT_SLUGS },
-                },
-            },
-            orderBy: { createdAt: "desc" },
-            take: 6,
-            select: {
-                title: true,
-                slug: true,
-                targetCity: true,
-                expert: {
-                    select: {
-                        slug: true,
-                        nom_entreprise: true,
-                    },
-                },
-            },
-        });
+        relatedArticles = recentArtisanArticles
+            .filter((a) => a.slug !== currentArticleSlug)
+            .slice(0, 6);
     } catch (err) {
-        console.warn("Internal linking DB fetch warning (using static fallbacks during build):", err);
+        console.warn("Internal linking DB fetch warning (using static fallbacks):", err);
     }
 
     if (relatedExperts.length === 0) {

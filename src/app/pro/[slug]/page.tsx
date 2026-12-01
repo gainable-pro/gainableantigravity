@@ -15,54 +15,63 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { VerifiedExpertBadge } from "@/components/ui/verified-expert-badge";
 import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { generateExpertMetaTitle, generateExpertMetaDescription } from "@/lib/seo-templates";
+import { unstable_cache } from "next/cache";
 
 export const revalidate = 3600; // Cache static pages for 1 hour, auto-revalidated
 
 export async function generateStaticParams() {
-    try {
-        const experts = await prisma.expert.findMany({
-            where: { status: 'active' },
-            select: { slug: true }
-        });
-        return experts.map((expert) => ({ slug: expert.slug }));
-    } catch {
-        return [];
-    }
+    return [];
 }
 
+const getExpertBySlugCached = unstable_cache(
+    async (slug: string) => {
+        return await withDbRetry(() =>
+            prisma.expert.findUnique({
+                where: { slug },
+                include: {
+                    technologies: true,
+                    interventions_clim: true,
+                    interventions_etude: true,
+                    interventions_diag: true,
+                    batiments: true,
+                    marques: true,
+                    certifications: true,
+                    photos: true,
+                    articles: {
+                        where: { status: 'PUBLISHED' },
+                        orderBy: { createdAt: 'desc' },
+                        take: 50,
+                        select: {
+                            slug: true,
+                            title: true,
+                            introduction: true,
+                            mainImage: true,
+                            publishedAt: true,
+                            createdAt: true
+                        }
+                    },
+                    user: {
+                        select: { email: true }
+                    }
+                }
+            })
+        );
+    },
+    ["expert-profile-by-slug-v2"],
+    { revalidate: 1800 }
+);
 
 async function getExpertBySlug(slug: string) {
-    return await withDbRetry(() =>
-        prisma.expert.findUnique({
-            where: { slug },
-            include: {
-                technologies: true,
-                interventions_clim: true,
-                interventions_etude: true,
-                interventions_diag: true,
-                batiments: true,
-                marques: true,
-                certifications: true,
-                photos: true,
-                articles: {
-                    where: { status: 'PUBLISHED' },
-                    orderBy: { createdAt: 'desc' },
-                    take: 50,
-                    select: {
-                        slug: true,
-                        title: true,
-                        introduction: true,
-                        mainImage: true,
-                        publishedAt: true,
-                        createdAt: true
-                    }
-                },
-                user: {
-                    select: { email: true }
-                }
-            }
-        })
-    );
+    const exp = await getExpertBySlugCached(slug);
+    if (!exp) return null;
+    return {
+        ...exp,
+        articles: (exp.articles || []).map((a: any) => ({
+            ...a,
+            publishedAt: a.publishedAt ? new Date(a.publishedAt) : null,
+            createdAt: a.createdAt ? new Date(a.createdAt) : new Date(),
+        })),
+    };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

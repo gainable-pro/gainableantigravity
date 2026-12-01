@@ -96,6 +96,8 @@ model Expert {
   stripeCustomerId String?     @unique @map("stripe_customer_id")
   subscription     Subscription?
   invoices         Invoice[]
+
+  @@index([status, code_postal])
 }
 
 // 5.0 Stripe / Paiement
@@ -137,6 +139,8 @@ model ExpertTechnology {
   expert_id String
   expert    Expert   @relation(fields: [expert_id], references: [id], onDelete: Cascade)
   value     String   // gainable, pac_air_air, etc.
+
+  @@index([expert_id])
 }
 
 model ExpertInterventionClim {
@@ -144,6 +148,8 @@ model ExpertInterventionClim {
   expert_id String
   expert    Expert   @relation(fields: [expert_id], references: [id], onDelete: Cascade)
   value     String   // installation, maintenance, etc.
+
+  @@index([expert_id])
 }
 
 model ExpertInterventionEtude {
@@ -151,6 +157,8 @@ model ExpertInterventionEtude {
   expert_id String
   expert    Expert   @relation(fields: [expert_id], references: [id], onDelete: Cascade)
   value     String   // etudes_thermiques, re2020, etc.
+
+  @@index([expert_id])
 }
 
 model ExpertInterventionDiag {
@@ -158,6 +166,8 @@ model ExpertInterventionDiag {
   expert_id String
   expert    Expert   @relation(fields: [expert_id], references: [id], onDelete: Cascade)
   value     String   // dpe, amiante, etc.
+
+  @@index([expert_id])
 }
 
 model ExpertBatiment {
@@ -165,6 +175,8 @@ model ExpertBatiment {
   expert_id String
   expert    Expert   @relation(fields: [expert_id], references: [id], onDelete: Cascade)
   value     String   // maison, immeuble, etc.
+
+  @@index([expert_id])
 }
 
 model ExpertMarque {
@@ -172,6 +184,8 @@ model ExpertMarque {
   expert_id String
   expert    Expert   @relation(fields: [expert_id], references: [id], onDelete: Cascade)
   value     String   // daikin, mitsubishi, etc.
+
+  @@index([expert_id])
 }
 
 model ExpertPhoto {
@@ -179,6 +193,8 @@ model ExpertPhoto {
   expert_id String
   expert    Expert   @relation(fields: [expert_id], references: [id], onDelete: Cascade)
   photo_url String
+
+  @@index([expert_id])
 }
 
 // 3.0 Module Articles SEO
@@ -219,6 +235,9 @@ model Article {
 
   @@index([expertId])
   @@index([slug])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([status, updatedAt(sort: Desc)])
+  @@index([expertId, status, createdAt(sort: Desc)])
   @@unique([expertId, slug]) // Ensure slug is unique per expert, or make it globally unique. Let's start with unique per expert.
 }
 

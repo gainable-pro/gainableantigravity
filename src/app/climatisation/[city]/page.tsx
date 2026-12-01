@@ -14,10 +14,60 @@ import fs from 'fs';
 import path from 'path';
 import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { getMoroccoCityProfile } from "@/data/morocco-cities-profiles";
+import { unstable_cache } from "next/cache";
 
-// Force SSG for these pages
+// Force SSG for these pages (24h ISR to prevent crawler storms from exhausting Supabase Disk IO)
 export const dynamic = 'force-static';
-export const revalidate = 3600;
+export const revalidate = 86400;
+
+const SYSTEM_SLUGS_CONST = ['gainable-fr', 'redaction-gainable', 'bureau-etude-gainable'];
+
+const getCachedCitySeoPool = unstable_cache(
+    async () => {
+        const [experts, artisanArticles] = await Promise.all([
+            prisma.expert.findMany({
+                where: {
+                    status: 'active',
+                    slug: { notIn: SYSTEM_SLUGS_CONST },
+                },
+                orderBy: [
+                    { is_labeled: 'desc' },
+                    { created_at: 'desc' },
+                ],
+                select: {
+                    id: true,
+                    nom_entreprise: true,
+                    ville: true,
+                    code_postal: true,
+                    logo_url: true,
+                    slug: true,
+                    expert_type: true,
+                    certifications: { select: { value: true } },
+                },
+            }),
+            prisma.article.findMany({
+                where: {
+                    status: 'PUBLISHED',
+                    expert: { slug: { notIn: SYSTEM_SLUGS_CONST } },
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 300,
+                select: {
+                    id: true,
+                    title: true,
+                    slug: true,
+                    mainImage: true,
+                    introduction: true,
+                    targetCity: true,
+                    expert: { select: { slug: true, code_postal: true } },
+                },
+            }),
+        ]);
+        return { experts, artisanArticles };
+    },
+    ['city-seo-pool-v2'],
+    { revalidate: 3600 }
+);
 
 const ALL_CITIES = [...CITIES_100, ...CITIES_EXTENDED, ...CITIES_MEDIUM];
 
@@ -30,9 +80,8 @@ interface PageProps {
 // 1. Generate Static Params for SSG - We only pre-build the top 100 cities to avoid Prisma pool timeouts during Vercel build.
 // The other 2,000+ cities will be generated lazily on-demand (ISR) upon first visit.
 export async function generateStaticParams() {
-    return CITIES_100.map((city) => ({
-        city: city.slug,
-    }));
+    // On-demand ISR avoids hitting Supabase 100+ times during Vercel build while caching every visited city for 24h
+    return [];
 }
 
 // Deterministic Pseudo-Random Generator based on Slug
@@ -383,83 +432,54 @@ export default async function CityPage({ params }: PageProps) {
     const SYSTEM_SLUGS = ['gainable-fr', 'redaction-gainable', 'bureau-etude-gainable'];
 
     try {
-        const [experts, deptCount, globalCount] = await withDbRetry(() => Promise.all([
-            prisma.expert.findMany({
-                where: {
-                    status: 'active',
-                    slug: { notIn: SYSTEM_SLUGS },
-                    OR: [
-                        { ville: { contains: city.name, mode: 'insensitive' } },
-                        { code_postal: { startsWith: city.department } }
-                    ]
-                },
-                orderBy: [
-                    { articles: { _count: 'desc' } },
-                    { photos: { _count: 'desc' } }
-                ],
-                take: 3,
-                select: { id: true, nom_entreprise: true, ville: true, logo_url: true, slug: true, expert_type: true, certifications: { select: { value: true } } }
-            }),
-            prisma.expert.count({
-                where: { status: 'active', slug: { notIn: SYSTEM_SLUGS }, code_postal: { startsWith: city.department } }
-            }),
-            prisma.expert.count({
-                where: { status: 'active', slug: { notIn: SYSTEM_SLUGS } }
-            })
-        ]));
-        localExperts = experts;
-        totalDeptExperts = deptCount;
-        globalExpertsCount = globalCount;
+        const { experts: allActiveExperts, artisanArticles: allArtisanArticles } = await getCachedCitySeoPool();
+        const cityLower = city.name.toLowerCase();
 
-        // 1. Prioritize real artisan articles targeting this city or department
-        const artisanArticles = await prisma.article.findMany({
-            where: {
-                status: 'PUBLISHED',
-                expert: { slug: { notIn: SYSTEM_SLUGS } },
-                OR: [
-                    { targetCity: { contains: city.name, mode: 'insensitive' } },
-                    { title: { contains: city.name, mode: 'insensitive' } },
-                    { expert: { code_postal: { startsWith: city.department } } }
-                ]
-            },
-            orderBy: { createdAt: 'desc' },
-            take: 3,
-            select: { id: true, title: true, slug: true, mainImage: true, introduction: true, expert: { select: { slug: true } } }
-        });
+        const deptMatches = allActiveExperts.filter(
+            (e) =>
+                (e.ville || '').toLowerCase().includes(cityLower) ||
+                (city.department && (e.code_postal || '').startsWith(city.department))
+        );
 
-        relatedArticles = [...artisanArticles];
+        localExperts = deptMatches.slice(0, 3);
+        totalDeptExperts = city.department
+            ? allActiveExperts.filter((e) => (e.code_postal || '').startsWith(city.department)).length
+            : deptMatches.length;
+        globalExpertsCount = allActiveExperts.length;
 
-        // 2. If fewer than 3 real artisan articles for this city/dept, supplement with city-specific articles
+        // 1. Prioritize real artisan articles targeting this city or department (in-memory from cached pool, 0 Disk IO)
+        const matchedArtisan = allArtisanArticles
+            .filter(
+                (a) =>
+                    (a.targetCity || '').toLowerCase().includes(cityLower) ||
+                    (a.title || '').toLowerCase().includes(cityLower) ||
+                    (city.department && (a.expert?.code_postal || '').startsWith(city.department))
+            )
+            .slice(0, 3);
+
+        relatedArticles = [...matchedArtisan];
+
+        // 2. Supplement with indexed exact targetCity lookup (uses B-tree index on targetCity + status, 0 seq scan)
         if (relatedArticles.length < 3) {
-            const existingIds = relatedArticles.map(a => a.id);
+            const existingIds = relatedArticles.map((a) => a.id);
             const cityArticles = await prisma.article.findMany({
                 where: {
                     status: 'PUBLISHED',
-                    id: { notIn: existingIds },
-                    OR: [
-                        { targetCity: city.name },
-                        { title: { contains: city.name, mode: 'insensitive' } }
-                    ]
+                    targetCity: city.name,
+                    ...(existingIds.length > 0 ? { id: { notIn: existingIds } } : {}),
                 },
                 take: 3 - relatedArticles.length,
-                select: { id: true, title: true, slug: true, mainImage: true, introduction: true, expert: { select: { slug: true } } }
+                select: { id: true, title: true, slug: true, mainImage: true, introduction: true, expert: { select: { slug: true } } },
             });
             relatedArticles = [...relatedArticles, ...cityArticles];
         }
 
-        // 3. Final fallback to latest real artisan articles nationwide
+        // 3. Final fallback to latest real artisan articles nationwide (from cached pool, 0 Disk IO)
         if (relatedArticles.length < 3) {
-            const existingIds = relatedArticles.map(a => a.id);
-            const fallback = await prisma.article.findMany({
-                where: {
-                    status: 'PUBLISHED',
-                    id: { notIn: existingIds },
-                    expert: { slug: { notIn: SYSTEM_SLUGS } }
-                },
-                take: 3 - relatedArticles.length,
-                orderBy: { createdAt: 'desc' },
-                select: { id: true, title: true, slug: true, mainImage: true, introduction: true, expert: { select: { slug: true } } }
-            });
+            const existingIds = new Set(relatedArticles.map((a) => a.id));
+            const fallback = allArtisanArticles
+                .filter((a) => !existingIds.has(a.id))
+                .slice(0, 3 - relatedArticles.length);
             relatedArticles = [...relatedArticles, ...fallback];
         }
     } catch (e) {

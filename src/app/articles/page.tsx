@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { ArrowRight, Calendar, User, MapPin } from "lucide-react";
 import { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 const SYSTEM_SLUGS = ["gainable-fr", "redaction-gainable", "bureau-etude-gainable"];
@@ -15,70 +16,96 @@ export const metadata: Metadata = {
     description: "Retrouvez tous nos guides, conseils d'experts et articles sur la climatisation gainable. Isolation, prix, installation, fonctionnement.",
 };
 
-async function getArticlesData(page: number) {
-    const take = 15;
-    const skip = (page - 1) * take;
+const getArticlesData = unstable_cache(
+    async (page: number) => {
+        const safePage = Math.max(1, Number.isFinite(page) ? page : 1);
+        const take = 15;
+        const skip = (safePage - 1) * take;
 
-    const expertSelect = {
-        slug: true,
-        nom_entreprise: true,
-        ville: true,
-        logo_url: true,
-        expert_type: true
-    };
-
-    return await withDbRetry(async () => {
-        const [artisanCount, systemCount] = await Promise.all([
-            prisma.article.count({
-                where: {
-                    status: 'PUBLISHED',
-                    expert: { slug: { notIn: SYSTEM_SLUGS } }
-                }
-            }),
-            prisma.article.count({
-                where: {
-                    status: 'PUBLISHED',
-                    expert: { slug: { in: SYSTEM_SLUGS } }
-                }
-            })
-        ]);
-
-        const totalCount = artisanCount + systemCount;
-        let articles: any[] = [];
-
-        if (skip < artisanCount) {
-            const artisanArticles = await prisma.article.findMany({
-                where: {
-                    status: 'PUBLISHED',
-                    expert: { slug: { notIn: SYSTEM_SLUGS } }
+        const articleSummarySelect = {
+            id: true,
+            title: true,
+            slug: true,
+            introduction: true,
+            mainImage: true,
+            altText: true,
+            targetCity: true,
+            publishedAt: true,
+            createdAt: true,
+            updatedAt: true,
+            expert: {
+                select: {
+                    slug: true,
+                    nom_entreprise: true,
+                    ville: true,
+                    logo_url: true,
+                    expert_type: true,
                 },
-                orderBy: { createdAt: 'desc' },
-                take,
-                skip,
-                include: { expert: { select: expertSelect } }
-            });
-            articles = [...artisanArticles];
-        }
+            },
+        };
 
-        if (articles.length < take) {
-            const remainingTake = take - articles.length;
-            const systemSkip = Math.max(0, skip - artisanCount);
-            const systemArticles = await prisma.article.findMany({
-                where: {
-                    status: 'PUBLISHED',
-                    expert: { slug: { in: SYSTEM_SLUGS } }
-                },
-                orderBy: { updatedAt: 'desc' },
-                take: remainingTake,
-                skip: systemSkip,
-                include: { expert: { select: expertSelect } }
+        return await withDbRetry(async () => {
+            // Fetch the 3 system expert IDs once to avoid 56k-row JOIN on every COUNT/SELECT
+            const systemExperts = await prisma.expert.findMany({
+                where: { slug: { in: SYSTEM_SLUGS } },
+                select: { id: true },
             });
-            articles = [...articles, ...systemArticles];
-        }
+            const systemExpertIds = systemExperts.map((e) => e.id);
 
-        return { articles, totalCount, totalPages: Math.max(1, Math.ceil(totalCount / take)) };
-    });
-}
+            const [artisanCount, systemCount] = await Promise.all([
+                prisma.article.count({
+                    where: {
+                        status: 'PUBLISHED',
+                        expertId: { notIn: systemExpertIds },
+                    },
+                }),
+                prisma.article.count({
+                    where: {
+                        status: 'PUBLISHED',
+                        expertId: { in: systemExpertIds },
+                    },
+                }),
+            ]);
+
+            const totalCount = artisanCount + systemCount;
+            let articles: any[] = [];
+
+            if (skip < artisanCount) {
+                const artisanArticles = await prisma.article.findMany({
+                    where: {
+                        status: 'PUBLISHED',
+                        expertId: { notIn: systemExpertIds },
+                    },
+                    orderBy: { createdAt: 'desc' },
+                    take,
+                    skip,
+                    select: articleSummarySelect,
+                });
+                articles = [...artisanArticles];
+            }
+
+            if (articles.length < take) {
+                const remainingTake = take - articles.length;
+                const systemSkip = Math.max(0, skip - artisanCount);
+                const systemArticles = await prisma.article.findMany({
+                    where: {
+                        status: 'PUBLISHED',
+                        expertId: { in: systemExpertIds },
+                    },
+                    orderBy: { updatedAt: 'desc' },
+                    take: remainingTake,
+                    skip: systemSkip,
+                    select: articleSummarySelect,
+                });
+                articles = [...articles, ...systemArticles];
+            }
+
+            return { articles, totalCount, totalPages: Math.max(1, Math.ceil(totalCount / take)) };
+        });
+    },
+    ["articles-listing-page-v2"],
+    { revalidate: 600 }
+);
 
 export default async function ArticlesPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
     const params = await searchParams;

@@ -1,5 +1,30 @@
 import { PrismaClient, Prisma, ExpertType } from "@prisma/client";
+import { unstable_cache } from "next/cache";
 import { prisma } from "./prisma";
+
+const getAllActiveExpertsCached = unstable_cache(
+    async () => {
+        return await prisma.expert.findMany({
+            where: {
+                status: { equals: 'active', mode: 'insensitive' },
+                slug: { not: 'gainable-fr' },
+            },
+            include: {
+                technologies: true,
+                interventions_clim: true,
+                interventions_etude: true,
+                interventions_diag: true,
+                batiments: true,
+                marques: true,
+                photos: {
+                    take: 1,
+                },
+            },
+        });
+    },
+    ["active-experts-directory-v2"],
+    { revalidate: 120 }
+);
 
 // Ensure global prisma client usage if not already centralized
 
@@ -131,21 +156,51 @@ export async function getExperts(filters: ExpertFilters) {
             ];
         }
 
-        // Query DB
-        let experts = await prisma.expert.findMany({
-            where,
-            include: {
-                technologies: true,
-                interventions_clim: true,
-                interventions_etude: true,
-                interventions_diag: true,
-                batiments: true,
-                marques: true,
-                photos: {
-                    take: 1
-                }
-            }
-        });
+        const hasSelectiveDbFilters = Boolean(
+            filters.q ||
+            (filters.city && (!filters.lat || !filters.lng)) ||
+            (filters.technologies && filters.technologies.filter(Boolean).length > 0) ||
+            (filters.batiments && filters.batiments.filter(Boolean).length > 0) ||
+            (filters.interventions && filters.interventions.filter(Boolean).length > 0)
+        );
+
+        // Fast-path: use 2-minute Vercel Data Cache for default homepage / country / category loads (0 DB IO!)
+        let experts = hasSelectiveDbFilters
+            ? await prisma.expert.findMany({
+                  where,
+                  include: {
+                      technologies: true,
+                      interventions_clim: true,
+                      interventions_etude: true,
+                      interventions_diag: true,
+                      batiments: true,
+                      marques: true,
+                      photos: {
+                          take: 1
+                      }
+                  }
+              })
+            : [...(await getAllActiveExpertsCached())].filter((e) => {
+                  if (filters.country) {
+                      const cLower = filters.country.toLowerCase().trim();
+                      const pLower = (e.pays || "").toLowerCase().trim();
+                      if (cLower === "maroc" || cLower === "ma" || cLower === "morocco") {
+                          if (!pLower.includes("maroc") && !pLower.includes("morocco") && pLower !== "ma") return false;
+                      } else if (cLower === "france" || cLower === "fr") {
+                          if (!pLower.includes("france") && pLower !== "fr") return false;
+                      } else if (!pLower.includes(cLower)) {
+                          return false;
+                      }
+                  }
+                  if (filters.types && filters.types.length > 0) {
+                      const mappedTypes: ExpertType[] = [];
+                      if (filters.types.includes("societe")) mappedTypes.push(ExpertType.cvc_climatisation);
+                      if (filters.types.includes("bureau")) mappedTypes.push(ExpertType.bureau_detude);
+                      if (filters.types.includes("diag")) mappedTypes.push(ExpertType.diagnostics_dpe);
+                      if (mappedTypes.length > 0 && !mappedTypes.includes(e.expert_type)) return false;
+                  }
+                  return true;
+              });
 
         // 8. RADIAL SEARCH & DISTANCE SORTING (In Memory)
         const hasSearchCoords = filters.lat !== undefined && filters.lng !== undefined;
