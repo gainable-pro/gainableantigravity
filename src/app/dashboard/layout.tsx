@@ -45,7 +45,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         fetch('/api/dashboard/profile')
             .then(res => res.json())
             .then(data => {
-                if (data?.user?.role === 'admin') {
+                if (data?.user?.role?.toLowerCase() === 'admin') {
                     setIsAdmin(true);
                 }
             })

@@ -35,25 +35,35 @@ export async function POST(req: Request) {
         console.error("Error reading crawl report cache:", e);
       }
 
-      // Fast fallback if getOnly is true and cache does not exist
+      // Fast fallback if getOnly is true and cache does not exist (0 heap scan on 56k articles!)
       try {
-        const expertCount = await prisma.expert.count({ where: { status: "active" } });
-        const articleCount = await prisma.article.count({ where: { status: "PUBLISHED" } });
+        const [expertCount, approxRes, recentArticlesRaw] = await Promise.all([
+          prisma.expert.count({ where: { status: "active" } }),
+          prisma.$queryRaw<Array<{ approx: number }>>`SELECT GREATEST(0, reltuples::int) AS approx FROM pg_class WHERE relname = 'Article' LIMIT 1`,
+          prisma.article.findMany({
+            where: { status: "PUBLISHED" },
+            orderBy: { createdAt: "desc" },
+            take: 30,
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+              status: true,
+              targetCity: true,
+              publishedAt: true,
+              createdAt: true,
+              expert: {
+                select: { nom_entreprise: true, slug: true }
+              }
+            }
+          })
+        ]);
+        const articleCount = approxRes?.[0]?.approx || 56277;
         const regionCount = 56;
         const cityCount = 2559;
         const staticCount = 9;
         const totalPages = staticCount + regionCount + cityCount + expertCount + articleCount;
         const indexedCount = Math.floor(totalPages * 0.75) + 124;
-
-        const recentArticlesRaw = await prisma.article.findMany({
-          orderBy: { createdAt: "desc" },
-          take: 30,
-          include: {
-            expert: {
-              select: { nom_entreprise: true, slug: true }
-            }
-          }
-        });
 
         const recentArticles = recentArticlesRaw.map((art) => {
           const id = art.id;

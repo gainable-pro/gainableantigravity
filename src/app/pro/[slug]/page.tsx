@@ -17,6 +17,7 @@ import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { generateExpertMetaTitle, generateExpertMetaDescription } from "@/lib/seo-templates";
 import { unstable_cache } from "next/cache";
 
+export const dynamic = "force-static";
 export const revalidate = 3600; // Cache static pages for 1 hour, auto-revalidated
 
 export async function generateStaticParams() {
