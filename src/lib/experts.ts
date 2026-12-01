@@ -1,6 +1,7 @@
 import { PrismaClient, Prisma, ExpertType } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 import { prisma } from "./prisma";
+import activeExpertsFallback from "@/data/active-experts-fallback.json";
 
 const getAllActiveExpertsCached = unstable_cache(
     async () => {
@@ -22,8 +23,8 @@ const getAllActiveExpertsCached = unstable_cache(
             },
         });
     },
-    ["active-experts-directory-v2"],
-    { revalidate: 120 }
+    ["active-experts-directory-v3"],
+    { revalidate: 300, tags: ["active-experts"] }
 );
 
 // Ensure global prisma client usage if not already centralized
@@ -164,43 +165,63 @@ export async function getExperts(filters: ExpertFilters) {
             (filters.interventions && filters.interventions.filter(Boolean).length > 0)
         );
 
-        // Fast-path: use 2-minute Vercel Data Cache for default homepage / country / category loads (0 DB IO!)
-        let experts = hasSelectiveDbFilters
-            ? await prisma.expert.findMany({
-                  where,
-                  include: {
-                      technologies: true,
-                      interventions_clim: true,
-                      interventions_etude: true,
-                      interventions_diag: true,
-                      batiments: true,
-                      marques: true,
-                      photos: {
-                          take: 1
+        const filterPoolInMemory = (pool: any[]) =>
+            pool.filter((e) => {
+                if (filters.q) {
+                    const qLow = filters.q.toLowerCase();
+                    const matchName = (e.nom_entreprise || "").toLowerCase().includes(qLow);
+                    const matchVille = (e.ville || "").toLowerCase().includes(qLow);
+                    const matchCp = (e.code_postal || "").includes(filters.q);
+                    if (!matchName && !matchVille && !matchCp) return false;
+                }
+                if (filters.city && (!filters.lat || !filters.lng)) {
+                    const cLow = filters.city.toLowerCase();
+                    if (!(e.ville || "").toLowerCase().includes(cLow) && !e.national_coverage) return false;
+                }
+                if (filters.country) {
+                    const cLower = filters.country.toLowerCase().trim();
+                    const pLower = (e.pays || "").toLowerCase().trim();
+                    if (cLower === "maroc" || cLower === "ma" || cLower === "morocco") {
+                        if (!pLower.includes("maroc") && !pLower.includes("morocco") && pLower !== "ma") return false;
+                    } else if (cLower === "france" || cLower === "fr") {
+                        if (!pLower.includes("france") && pLower !== "fr") return false;
+                    } else if (!pLower.includes(cLower)) {
+                        return false;
+                    }
+                }
+                if (filters.types && filters.types.length > 0) {
+                    const mappedTypes: string[] = [];
+                    if (filters.types.includes("societe")) mappedTypes.push(ExpertType.cvc_climatisation);
+                    if (filters.types.includes("bureau")) mappedTypes.push(ExpertType.bureau_detude);
+                    if (filters.types.includes("diag")) mappedTypes.push(ExpertType.diagnostics_dpe);
+                    if (mappedTypes.length > 0 && !mappedTypes.includes(e.expert_type)) return false;
+                }
+                return true;
+            });
+
+        // Fast-path: use 5-minute Vercel Data Cache with automatic static snapshot fallback on DB timeout
+        let experts: any[];
+        try {
+            experts = hasSelectiveDbFilters
+                ? await prisma.expert.findMany({
+                      where,
+                      include: {
+                          technologies: true,
+                          interventions_clim: true,
+                          interventions_etude: true,
+                          interventions_diag: true,
+                          batiments: true,
+                          marques: true,
+                          photos: {
+                              take: 1
+                          }
                       }
-                  }
-              })
-            : [...(await getAllActiveExpertsCached())].filter((e) => {
-                  if (filters.country) {
-                      const cLower = filters.country.toLowerCase().trim();
-                      const pLower = (e.pays || "").toLowerCase().trim();
-                      if (cLower === "maroc" || cLower === "ma" || cLower === "morocco") {
-                          if (!pLower.includes("maroc") && !pLower.includes("morocco") && pLower !== "ma") return false;
-                      } else if (cLower === "france" || cLower === "fr") {
-                          if (!pLower.includes("france") && pLower !== "fr") return false;
-                      } else if (!pLower.includes(cLower)) {
-                          return false;
-                      }
-                  }
-                  if (filters.types && filters.types.length > 0) {
-                      const mappedTypes: ExpertType[] = [];
-                      if (filters.types.includes("societe")) mappedTypes.push(ExpertType.cvc_climatisation);
-                      if (filters.types.includes("bureau")) mappedTypes.push(ExpertType.bureau_detude);
-                      if (filters.types.includes("diag")) mappedTypes.push(ExpertType.diagnostics_dpe);
-                      if (mappedTypes.length > 0 && !mappedTypes.includes(e.expert_type)) return false;
-                  }
-                  return true;
-              });
+                  })
+                : filterPoolInMemory([...(await getAllActiveExpertsCached())]);
+        } catch (dbErr) {
+            console.warn("getExperts DB timeout/error — serving resilient active-experts-fallback snapshot:", dbErr);
+            experts = filterPoolInMemory([...(activeExpertsFallback as any[])]);
+        }
 
         // 8. RADIAL SEARCH & DISTANCE SORTING (In Memory)
         const hasSearchCoords = filters.lat !== undefined && filters.lng !== undefined;

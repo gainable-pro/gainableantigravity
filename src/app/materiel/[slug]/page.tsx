@@ -146,12 +146,13 @@ function getBrandColor(brand: string) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Static params – pre-render all 340 products
+// On-demand ISR (24h cache) – avoids opening 340 parallel DB connections during Vercel build
 // ─────────────────────────────────────────────────────────────
+export const dynamic = "force-static";
+export const revalidate = 86400;
+
 export async function generateStaticParams() {
-  return (rawCatalog as Product[]).map((p) => ({
-    slug: toSlug(p.manufacturerSku),
-  }));
+  return [];
 }
 
 // ─────────────────────────────────────────────────────────────

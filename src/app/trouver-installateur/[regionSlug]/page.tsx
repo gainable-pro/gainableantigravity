@@ -13,11 +13,12 @@ interface PageProps {
     params: Promise<{ regionSlug: string }>;
 }
 
+export const dynamic = "force-static";
+export const revalidate = 86400;
+
 export async function generateStaticParams() {
-    const allRegions = Array.from(new Set(ALL_CITIES.map(c => slugify(c.region))));
-    return allRegions.map(regionSlug => ({
-        regionSlug
-    }));
+    // On-demand ISR: rendered & cached for 24h on first visit without overloading Vercel build
+    return [];
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

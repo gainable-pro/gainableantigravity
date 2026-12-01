@@ -7,19 +7,8 @@ const BASE_URL = 'https://www.gainable.fr';
 const SYSTEM_EXPERT_SLUGS = ['gainable-fr', 'redaction-gainable', 'bureau-etude-gainable'];
 
 export async function generateStaticParams() {
-    try {
-        const articleCount = await withDbRetry(() =>
-            prisma.article.count({
-                where: { status: 'PUBLISHED' }
-            })
-        );
-        const articleSitemapsCount = Math.max(1, Math.ceil(articleCount / 5000));
-        const totalSitemaps = 1 + articleSitemapsCount;
-        return Array.from({ length: totalSitemaps }, (_, i) => ({ id: String(i) }));
-    } catch (e) {
-        console.error("Error in generateStaticParams for sitemap:", e);
-        return Array.from({ length: 13 }, (_, i) => ({ id: String(i) }));
-    }
+    // Avoid blocking Vercel builds on DB count queries; runtime GET dynamically handles any sitemap id >= 0 with 1h CDN cache
+    return [];
 }
 
 export async function GET(

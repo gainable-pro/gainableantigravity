@@ -7,9 +7,9 @@ if (typeof window !== "undefined") {
 const prismaClientSingleton = () => {
     let url = process.env.DATABASE_URL;
     
-    // Force connection limitation for Vercel Serverless & Build workflows (increased to 5 to prevent pool starvation)
+    // Force connection limitation & generous pool timeout for Vercel Serverless & Build workflows
     if (url && !url.includes("connection_limit")) {
-        url = url.includes("?") ? `${url}&connection_limit=5` : `${url}?connection_limit=5`;
+        url = url.includes("?") ? `${url}&connection_limit=5&pool_timeout=30` : `${url}?connection_limit=5&pool_timeout=30`;
     }
 
     return new PrismaClient(url ? { datasources: { db: { url } } } : undefined);
