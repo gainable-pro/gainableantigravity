@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -154,16 +154,18 @@ function AiSalesDashboardInner() {
     >([]);
     const [activeStreamingAgent, setActiveStreamingAgent] = useState<string | null>(null);
     const [lastWaveDraftsCount, setLastWaveDraftsCount] = useState<number>(0);
+    const [waveTargetSize, setWaveTargetSize] = useState<number>(10);
+    const stopWaveRef = useRef<boolean>(false);
 
     // Campaign creation modal state
     const [showNewCampaign, setShowNewCampaign] = useState(false);
     const [newCamp, setNewCamp] = useState({
         brandId: "",
-        name: "Chasse Climatisation & Pages Facebook — France",
+        name: "Chasse Climatisation Maps, Facebook & LinkedIn — France",
         countryCode: "FR",
         targetCities: "Marseille, Aix-en-Provence, Lyon, Bordeaux",
         autonomyMode: "MODE_2",
-        sources: ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "INSEE_4322B"],
+        sources: ["GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN", "INSEE_4322B"],
         includeNoWebsite: true,
         minQualificationScore: 60,
         dailyLeadCap: 20,
@@ -313,8 +315,10 @@ function AiSalesDashboardInner() {
         }
     };
 
-    // Campaign Actions — Live Streaming Execution
-    const handleRunBatch = async (campaignId: string) => {
+    // Campaign Actions — Multi-Wave Live Streaming Execution (5, 10, 20, 30, 50 prospects without timeout!)
+    const handleRunBatch = async (campaignId: string, customTarget?: number) => {
+        const targetTotal = customTarget || waveTargetSize || 10;
+        stopWaveRef.current = false;
         setBusyAction(`batch_${campaignId}`);
         setLastWaveDraftsCount(0);
         setLiveStreamLogs([
@@ -323,67 +327,102 @@ function AiSalesDashboardInner() {
                 agentCode: "dir_cso",
                 agentLabel: "⚡ Connexion Directe Multi-Agents",
                 step: "START",
-                message: "Ouverture du canal temps réel avec le Directeur Commercial IA et les Chasseurs...",
+                message: `Démarrage chasse en direct (Maps + Facebook + LinkedIn) — Objectif : ${targetTotal} prospects...`,
             },
         ]);
+
+        let totalDiscovered = 0;
+        let totalQualified = 0;
+        let totalDrafts = 0;
+        let totalCost = 0;
+        let remaining = targetTotal;
+        let subWaveNum = 0;
+
         try {
-            const res = await fetch("/api/admin/ai-sales/stream-wave", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ campaignId, batchSize: 3 }),
-            });
+            while (remaining > 0 && !stopWaveRef.current) {
+                subWaveNum++;
+                const chunk = Math.min(remaining, 5);
+                if (subWaveNum > 1) {
+                    setLiveStreamLogs((prev) => [
+                        ...prev,
+                        {
+                            ts: new Date().toLocaleTimeString("fr-FR"),
+                            agentCode: "dir_cso",
+                            agentLabel: `🔄 Vague enchaînée #${subWaveNum}`,
+                            step: "START",
+                            message: `Poursuite automatique de la chasse (${targetTotal - remaining}/${targetTotal} traités)...`,
+                        },
+                    ]);
+                }
 
-            if (!res.ok || !res.body) {
-                const errData = await safeJson(res);
-                notify("err", errData.message || "Erreur lors du démarrage du flux temps réel");
-                return;
+                const res = await fetch("/api/admin/ai-sales/stream-wave", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ campaignId, batchSize: chunk }),
+                });
+
+                if (!res.ok || !res.body) {
+                    const errData = await safeJson(res);
+                    notify("err", errData.message || "Erreur lors du démarrage du flux temps réel");
+                    break;
+                }
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = "";
+                let waveSummary: any = null;
+                let waveErrored = false;
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop() || "";
+
+                    for (const rawLine of lines) {
+                        const trimmed = rawLine.trim();
+                        if (!trimmed) continue;
+                        try {
+                            const ev = JSON.parse(trimmed);
+                            if (ev.step === "ERROR") waveErrored = true;
+                            if (ev.agentCode && ev.agentCode !== "system") {
+                                setActiveStreamingAgent(ev.agentCode);
+                            }
+                            if (ev.summary) {
+                                waveSummary = ev.summary;
+                            }
+                            if (ev.step !== "FINAL_SUMMARY") {
+                                setLiveStreamLogs((prev) => [...prev, ev]);
+                            }
+                        } catch {}
+                    }
+                }
+
+                await Promise.all([loadOverview(), loadDrafts(), loadCrm()]);
+
+                if (waveErrored || !waveSummary || (waveSummary.discovered || 0) === 0) {
+                    break;
+                }
+
+                totalDiscovered += waveSummary.discovered || 0;
+                totalQualified += waveSummary.qualified || 0;
+                totalDrafts += waveSummary.draftsCreated || 0;
+                totalCost += Number(waveSummary.totalCostEur || 0);
+                setLastWaveDraftsCount(totalDrafts);
+                remaining -= chunk;
             }
 
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = "";
-            let finalSummary: any = null;
-
-            while (true) {
-                const { value, done } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split("\n");
-                buffer = lines.pop() || "";
-
-                for (const rawLine of lines) {
-                    const trimmed = rawLine.trim();
-                    if (!trimmed) continue;
-                    try {
-                        const ev = JSON.parse(trimmed);
-                        if (ev.agentCode && ev.agentCode !== "system") {
-                            setActiveStreamingAgent(ev.agentCode);
-                        }
-                        if (ev.summary) {
-                            finalSummary = ev.summary;
-                        }
-                        if (ev.step !== "FINAL_SUMMARY") {
-                            setLiveStreamLogs((prev) => [...prev, ev]);
-                        }
-                    } catch {}
-                }
-            }
-
-            await Promise.all([loadOverview(), loadDrafts(), loadCrm()]);
-
-            if (finalSummary) {
-                setLastWaveDraftsCount(finalSummary.draftsCreated || 0);
-                if ((finalSummary.discovered || 0) === 0) {
-                    notify(
-                        "err",
-                        "Aucun nouveau prospect trouvé sur cette requête : élargissez les villes ciblées ou réessayez."
-                    );
-                } else {
-                    notify(
-                        "ok",
-                        `✅ Mission terminée en direct : ${finalSummary.discovered || 0} entreprises analysées • ${finalSummary.qualified || 0} qualifiées • ${finalSummary.draftsCreated || 0} brouillons prêts à valider (${Number(finalSummary.totalCostEur || 0).toFixed(4)} €).`
-                    );
-                }
+            if (totalDiscovered === 0) {
+                notify(
+                    "err",
+                    "Aucun nouveau prospect trouvé sur cette requête : ajoutez d'autres villes ou réessayez."
+                );
+            } else {
+                notify(
+                    "ok",
+                    `✅ Chasse terminée : ${totalDiscovered} entreprises analysées • ${totalQualified} qualifiées • ${totalDrafts} messages d'acquisition prêts à valider (${totalCost.toFixed(4)} €).`
+                );
             }
         } catch (err: any) {
             notify("err", err?.message || "Interruption réseau pendant la chasse en direct");
@@ -939,8 +978,8 @@ function AiSalesDashboardInner() {
                                                     targetCities: DEFAULT_CITIES_BY_COUNTRY[cc] || newCamp.targetCities,
                                                     sources:
                                                         cc === "FR"
-                                                            ? ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "INSEE_4322B"]
-                                                            : ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "GOOGLE_MAPS"],
+                                                            ? ["GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN", "INSEE_4322B"]
+                                                            : ["GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN"],
                                                 });
                                             }}
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100"
@@ -967,8 +1006,8 @@ function AiSalesDashboardInner() {
                                                     targetCities: DEFAULT_CITIES_BY_COUNTRY[cc] || newCamp.targetCities,
                                                     sources:
                                                         cc === "FR"
-                                                            ? ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "INSEE_4322B"]
-                                                            : ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "GOOGLE_MAPS"],
+                                                            ? ["GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN", "INSEE_4322B"]
+                                                            : ["GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN"],
                                                 });
                                             }}
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100"
@@ -1023,13 +1062,13 @@ function AiSalesDashboardInner() {
                                     </div>
                                 </div>
 
-                                {/* Sources Checkboxes — 100% Live Web Hunting by default */}
+                                {/* Sources Checkboxes — Google Maps + Facebook + LinkedIn by default */}
                                 <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-4 text-xs">
                                     <span className="font-semibold text-emerald-300">Sources Chasseurs en Direct :</span>
                                     {[
-                                        { id: "LIVE_WEB_SEARCH", label: "🌐 Chasse Web en ligne temps réel (Google / Sites pros)" },
-                                        { id: "FACEBOOK_PAGES", label: "📱 Pages Facebook Pro petits installateurs clim" },
-                                        { id: "GOOGLE_MAPS", label: "📍 Google Maps Local" },
+                                        { id: "GOOGLE_MAPS", label: "📍 Google Maps & Fiches Locales" },
+                                        { id: "FACEBOOK_PAGES", label: "📱 Facebook Pages Pro Climatisation" },
+                                        { id: "LINKEDIN", label: "💼 LinkedIn Dirigeants & Sociétés CVC" },
                                         ...(newCamp.countryCode === "FR"
                                             ? [
                                                   { id: "INSEE_4322B", label: "🏛️ API État en direct (43.22B + Dirigeants)" },
@@ -1313,25 +1352,43 @@ function AiSalesDashboardInner() {
                                                         </div>
                                                     </div>
 
-                                                    <div className="flex items-center gap-2">
-                                                        <Button
-                                                            size="sm"
-                                                            onClick={() => handleRunBatch(c.id)}
-                                                            disabled={isRunningBatch || gc?.emergencyKillSwitch}
-                                                            className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <select
+                                                            value={waveTargetSize}
+                                                            onChange={(e) => setWaveTargetSize(Number(e.target.value))}
+                                                            disabled={isRunningBatch}
+                                                            className="bg-slate-950 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 font-semibold"
+                                                            title="Nombre de prospects à chasser"
                                                         >
-                                                            {isRunningBatch ? (
-                                                                <>
-                                                                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                                                                    Chasse &amp; Audit en cours...
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                                                                    Lancer une vague (3 prospects)
-                                                                </>
-                                                            )}
-                                                        </Button>
+                                                            <option value={5}>5 prospects</option>
+                                                            <option value={10}>10 prospects</option>
+                                                            <option value={20}>20 prospects</option>
+                                                            <option value={30}>30 prospects</option>
+                                                            <option value={50}>50 prospects</option>
+                                                        </select>
+
+                                                        {isRunningBatch ? (
+                                                            <Button
+                                                                size="sm"
+                                                                onClick={() => {
+                                                                    stopWaveRef.current = true;
+                                                                }}
+                                                                className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold"
+                                                            >
+                                                                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                                                                Stopper après cette vague
+                                                            </Button>
+                                                        ) : (
+                                                            <Button
+                                                                size="sm"
+                                                                onClick={() => handleRunBatch(c.id, waveTargetSize)}
+                                                                disabled={gc?.emergencyKillSwitch}
+                                                                className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
+                                                            >
+                                                                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                                                                Lancer la chasse ({waveTargetSize} prospects)
+                                                            </Button>
+                                                        )}
 
                                                         <Button
                                                             size="sm"
@@ -1747,12 +1804,44 @@ function AiSalesDashboardInner() {
                                                             Score Superviseur : {d.supervisorScore}/100
                                                         </Badge>
                                                     </div>
-                                                    <div className="text-xs text-slate-400 mt-1">
-                                                        Destinataire :{" "}
-                                                        <strong className="text-slate-200">
-                                                            {comp.email || comp.phone || "Approche Facebook / Téléphone"}
-                                                        </strong>{" "}
-                                                        • Dirigeant : {comp.managerName || "Non renseigné"} • Vidéo incluse :{" "}
+                                                    <div className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                        <span>
+                                                            Destinataire :{" "}
+                                                            <strong className="text-slate-200">
+                                                                {comp.email || comp.phone || "Approche Réseaux / Téléphone"}
+                                                            </strong>
+                                                        </span>
+                                                        <span>• Dirigeant : {comp.managerName || "Non renseigné"}</span>
+                                                        {comp.websiteUrl && (
+                                                            <a
+                                                                href={comp.websiteUrl}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="text-sky-400 hover:underline"
+                                                            >
+                                                                🌐 Site Web ↗
+                                                            </a>
+                                                        )}
+                                                        {comp.facebookPageUrl && (
+                                                            <a
+                                                                href={comp.facebookPageUrl}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="text-blue-400 hover:underline"
+                                                            >
+                                                                📱 Facebook Pro ↗
+                                                            </a>
+                                                        )}
+                                                        {comp.linkedinUrl && (
+                                                            <a
+                                                                href={comp.linkedinUrl}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="text-indigo-400 hover:underline"
+                                                            >
+                                                                💼 LinkedIn ↗
+                                                            </a>
+                                                        )}
                                                         {d.videoUrlIncluded && (
                                                             <a
                                                                 href={d.videoUrlIncluded}
@@ -1911,7 +2000,8 @@ function AiSalesDashboardInner() {
                             <div className="flex flex-wrap items-center gap-2">
                                 {[
                                     { id: "ALL", label: "Tous les prospects IA" },
-                                    { id: "FACEBOOK_ONLY", label: "📱 Pages Facebook Clim (sans site)" },
+                                    { id: "FACEBOOK_ONLY", label: "📱 Pages Facebook Clim" },
+                                    { id: "LINKEDIN", label: "💼 Dirigeants & Pages LinkedIn" },
                                     { id: "VIDEO_WATCHED", label: "🔥 Vidéo cliquée / Chauds" },
                                 ].map((f) => (
                                     <button
@@ -1975,7 +2065,7 @@ function AiSalesDashboardInner() {
                                                     <td className="p-3 space-y-0.5">
                                                         {c.email && <div className="text-slate-200">{c.email}</div>}
                                                         {c.phone && <div className="text-slate-400">{c.phone}</div>}
-                                                        <div className="flex gap-2 mt-1">
+                                                        <div className="flex flex-wrap gap-2 mt-1">
                                                             {c.websiteUrl && (
                                                                 <a
                                                                     href={c.websiteUrl}
@@ -1983,7 +2073,7 @@ function AiSalesDashboardInner() {
                                                                     rel="noreferrer"
                                                                     className="text-sky-400 hover:underline"
                                                                 >
-                                                                    Site Web ↗
+                                                                    🌐 Site ↗
                                                                 </a>
                                                             )}
                                                             {c.facebookPageUrl && (
@@ -1993,9 +2083,29 @@ function AiSalesDashboardInner() {
                                                                     rel="noreferrer"
                                                                     className="text-blue-400 hover:underline"
                                                                 >
-                                                                    Facebook Pro ↗
+                                                                    📱 Facebook ↗
                                                                 </a>
                                                             )}
+                                                            {c.linkedinUrl && (
+                                                                <a
+                                                                    href={c.linkedinUrl}
+                                                                    target="_blank"
+                                                                    rel="noreferrer"
+                                                                    className="text-indigo-400 hover:underline"
+                                                                >
+                                                                    💼 LinkedIn ↗
+                                                                </a>
+                                                            )}
+                                                            <a
+                                                                href={`https://www.google.com/maps/search/${encodeURIComponent(
+                                                                    `${c.name || ""} ${c.city || ""}`
+                                                                )}`}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="text-emerald-400 hover:underline"
+                                                            >
+                                                                📍 Maps ↗
+                                                            </a>
                                                         </div>
                                                     </td>
                                                     <td className="p-3">

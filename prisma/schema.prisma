@@ -510,6 +510,7 @@ model AiSalesCompany {
   canonicalDomain      String?  @unique
   sirenOrRegNum        String?  @unique
   facebookPageUrl      String?
+  linkedinUrl          String?
   googlePlaceId        String?  @unique
   sourceCvcBaseId      String?
   existingExpertId     String?

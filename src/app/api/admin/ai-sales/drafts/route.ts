@@ -81,7 +81,10 @@ export async function POST(req: Request) {
         }
 
         if (action === "regenerate") {
-            const customInstruction = String(body.customInstruction || "Rends le message plus direct et court.").trim();
+            const customInstruction = String(
+                body.customInstruction ||
+                    "Ajoute un Hook d'acquisition choc dès la 1ère phrase centré sur les chantiers perdus et 0% de commission."
+            ).trim();
 
             const existing = await prisma.aiSalesOutreachDraft.findUnique({
                 where: { id: draftId },
@@ -113,19 +116,23 @@ export async function POST(req: Request) {
                 campaignId: existing.prospect.campaignId,
                 companyName: existing.prospect.company.name,
                 brandSlug: existing.brandSlug,
-                missionSummary: `Régénération selon consigne Direction ("${customInstruction.slice(0, 60)}") pour ${existing.prospect.company.name}`,
+                missionSummary: `Régénération Acquisition ("${customInstruction.slice(0, 60)}") pour ${existing.prospect.company.name}`,
                 jsonMode: true,
-                toolsUsed: ["human_feedback_loop", "mirror_translator"],
+                toolsUsed: ["acquisition_hook_engine", "human_feedback_loop", "mirror_translator"],
                 sourcesConsulted: [],
-                systemPrompt: `Tu réécris ce message commercial B2B en langue "${existing.targetLanguage}" pour le marché ${playbook.countryLabelFr} en respectant STRICTEMENT la consigne de la Direction : "${customInstruction}".
-Règles : 0 invention factuelle, 0 tiret cadratin (—), <= 120 mots, mentionne la courte vidéo jointe.
+                systemPrompt: `Tu es un Directeur Acquisition B2B d'élite. Réécris ce message commercial en langue "${existing.targetLanguage}" pour "${existing.prospect.campaign.brand.name}" (${playbook.countryLabelFr}) en appliquant STRICTEMENT la consigne : "${customInstruction}".
+Règles obligatoires :
+- Objet d'acquisition naturel (4-7 mots, ZÉRO mot faible comme "Boostez" ou "Visibilité").
+- 1ère phrase = HOOK CHOC sur l'acquisition de nouveaux chantiers climatisation en direct sur ${existing.prospect.company.city || playbook.countryLabelFr} (ne commence JAMAIS par "Chez Gainable...").
+- Mets en avant : demandes de chantiers en direct + 0 % de commission sur les devis/travaux + courte vidéo d'1 minute jointe ci-dessous + question fermée sur leur disponibilité pour prendre de nouveaux chantiers ce mois-ci.
+- ZÉRO lien de désinscription dans le corps du texte, ZÉRO Markdown, ZÉRO tiret cadratin (—), 125 à 160 mots.
 Réponds UNIQUEMENT en JSON valide :
 {
   "subjectOriginal": "...",
   "bodyOriginal": "...",
   "subjectFrenchMirror": "...",
   "bodyFrenchMirror": "...",
-  "supervisorScore": 95,
+  "supervisorScore": 96,
   "supervisorFeedbackFr": "..."
 }`,
                 userPrompt: JSON.stringify({

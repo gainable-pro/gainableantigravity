@@ -17,7 +17,9 @@ export async function GET(req: Request) {
         if (filter === "VIDEO_WATCHED") {
             where.stage = "VIDEO_WATCHED";
         } else if (filter === "FACEBOOK_ONLY") {
-            where.company = { hasFacebookOnly: true };
+            where.company = { OR: [{ hasFacebookOnly: true }, { facebookPageUrl: { not: null } }] };
+        } else if (filter === "LINKEDIN") {
+            where.company = { linkedinUrl: { not: null } };
         } else if (filter === "HOT") {
             where.stage = { in: ["VIDEO_WATCHED", "REPLIED_POSITIVE", "MEETING_BOOKED"] };
         }

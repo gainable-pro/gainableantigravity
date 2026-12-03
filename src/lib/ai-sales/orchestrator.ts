@@ -328,6 +328,7 @@ Réponds UNIQUEMENT en JSON valide:
             canonicalDomain: domain || undefined,
             sirenOrRegNum: cleanSiren || undefined,
             facebookPageUrl: audit.facebookPageUrl,
+            linkedinUrl: audit.linkedinUrl,
             googlePlaceId: cand.googlePlaceId || undefined,
             sourceCvcBaseId: cand.sourceCvcBaseId || undefined,
             name: cand.name,
@@ -410,12 +411,18 @@ Réponds UNIQUEMENT en JSON valide:
             continue;
         }
 
-        // Determine channel: EMAIL if verified email exists, else CALL_SCRIPT / FACEBOOK_APPROACH for your sales team!
-        const channel = audit.email && audit.emailVerified
-            ? "EMAIL"
-            : audit.hasFacebookOnly
-              ? "FACEBOOK_APPROACH"
-              : "CALL_SCRIPT";
+        // Determine channel: EMAIL if verified email exists, else LINKEDIN_DM / FACEBOOK_APPROACH / CALL_SCRIPT!
+        const channel =
+            audit.email && audit.emailVerified
+                ? "EMAIL"
+                : audit.linkedinUrl
+                  ? "LINKEDIN_DM"
+                  : audit.hasFacebookOnly || audit.facebookPageUrl
+                    ? "FACEBOOK_APPROACH"
+                    : "CALL_SCRIPT";
+
+        const writerAgentCode =
+            channel === "LINKEDIN_DM" ? "agent_13_linkedin_writer" : "agent_12_email_writer";
 
         const targetLang =
             campaign.countryCode === "CA_QC"
@@ -428,10 +435,10 @@ Réponds UNIQUEMENT en JSON valide:
             campaign.brand.slug === "gainable-ma"
                 ? "sup_gainable_ma"
                 : campaign.brand.slug === "ductedexpert"
-                  ? "sup_ducted_intl"
-                  : "sup_gainable_fr";
+                   ? "sup_ducted_intl"
+                   : "sup_gainable_fr";
 
-        // STEP 11..15: Native Country Playbook Copywriting + French Mirror + Supervisor QA!
+        // STEP 11..15: High-Converting Acquisition Copywriting (Sharp Hook + Direct Chantiers + 0% Commission + Video CTA) + Supervisor QA!
         const writerCall = await runAgentLlm<{
             subjectOriginal: string;
             bodyOriginal: string;
@@ -440,39 +447,53 @@ Réponds UNIQUEMENT en JSON valide:
             supervisorScore: number;
             supervisorFeedbackFr: string;
         }>({
-            agentCode: "agent_12_email_writer",
+            agentCode: writerAgentCode,
             campaignId: campaign.id,
             companyName: cand.name,
             brandSlug: campaign.brand.slug,
-            missionSummary: `Rédaction ${channel} adaptée (${playbook.countryLabelFr} / ${targetLang.toUpperCase()}) + Contrôle Superviseur pour ${cand.name}`,
+            missionSummary: `Rédaction Acquisition ${channel} (${playbook.countryLabelFr} / ${targetLang.toUpperCase()}) + Contrôle Superviseur pour ${cand.name}`,
             jsonMode: true,
-            toolsUsed: ["market_playbook", "brand_kb", "mirror_translator", supervisorCode],
+            toolsUsed: ["acquisition_hook_engine", "market_playbook", "mirror_translator", supervisorCode],
             sourcesConsulted: audit.evidences.map((e) => e.sourceUrl),
             executedOn,
-            systemPrompt: `Tu rédiges un message commercial B2B d'entrepreneur à entrepreneur pour la marque "${campaign.brand.name}" (${campaign.brand.websiteUrl}) sur le marché ${playbook.countryLabelFr} (${playbook.flag}) en langue "${targetLang}".
+            systemPrompt: `Tu es un Directeur Acquisition B2B d'élite spécialisé dans le génie climatique (CVC). Tu rédiges un message d'acquisition ultra-percutant (${channel}) pour la marque "${campaign.brand.name}" (${campaign.brand.websiteUrl}) sur le marché ${playbook.countryLabelFr} (${playbook.flag}) en langue "${targetLang}".
 
-RÈGLES MÉTIER OBLIGATOIRES DU PAYS (${playbook.countryLabelFr}) :
-- Vocabulaire technique natif du pays à utiliser : ${playbook.hvacVocabulary.join(", ")}.
-- Certifications locales connues : ${playbook.localCertifications.join(", ")}.
-- Argument commercial clé : ${playbook.localCompetitorPain}
-- Consignes de style : ${playbook.salesAngleInstructions}
-- Conformité : ${playbook.strictComplianceNote}
+OBJECTIF UNIQUE : Donner envie au gérant de récupérer de NOUVEAUX CHANTIERS RENTABLES EN DIRECT (acquisition client pure), PAS vendre de la "visibilité vague".
 
-INTERDICTIONS ABSOLUES :
-1. N'invente AUCUN fait sur l'entreprise : utilise uniquement les preuves fournies dans "verifiedEvidences".
-2. N'utilise JAMAIS de tiret cadratin (—), ni de formules robotiques IA ("J'espère que ce message vous trouve bien", "Dans un monde où...").
-3. Ne dépasse pas 120 mots. Sois humain, fluide, respectueux et concret.
-4. Mentionne naturellement qu'une courte vidéo de présentation est jointe juste en dessous.
-5. Si targetLanguage === "fr", "subjectFrenchMirror" et "bodyFrenchMirror" doivent être identiques à l'original. Sinon, fournis la traduction française exacte et fidèle pour le contrôle de la Direction.
+CONTEXTE MÉTIER DU PAYS (${playbook.countryLabelFr}) :
+- Vocabulaire technique natif à intégrer naturellement : ${playbook.hvacVocabulary.slice(0, 3).join(", ")}.
+- Douleur concurrentielle locale : ${playbook.localCompetitorPain}
+- Règles du marché : ${playbook.salesAngleInstructions}
+
+STRUCTURE D'ACQUISITION OBLIGATOIRE EN 4 PARAGRAPHES COURTS (125 à 165 mots au total, séparés par \\n\\n) :
+1. OBJET PERCUTANT (4 à 7 mots) : Naturel, orienté chantiers/demandes clients sur leur ville (ex: "Nouveaux chantiers clim gainable sur ${cand.city || playbook.countryLabelFr} ?" ou "Demandes clients climatisation - ${cand.name}"). INTERDICTION des mots publicitaires faibles ("Boostez", "Visibilité", "Opportunité", "Découvrez notre offre").
+2. PARAGRAPHE 1 — LE HOOK CHOC (Accroche d'acquisition immédiate) :
+   - INTERDICTION ABSOLUE de commencer par "Chez ${campaign.brand.name}..." ou "J'espère que vous allez bien".
+   - Commence par un constat terrain chirurgical basé sur les preuves vérifiées de "${cand.name}" à ${cand.city || playbook.countryLabelFr} :
+     • S'ils n'ont pas de site web ou seulement une page Facebook : attaque sur le fait qu'aujourd'hui, quand un propriétaire de villa, un commerce ou un architecte tape "installation climatisation gainable ${cand.city || ""}" sur Google, ${cand.name} n'apparaît pas et laisse ces chantiers chauds aux concurrents ou aux revendeurs de leads.
+     • S'ils ont déjà un site web (ou profil LinkedIn) : attaque sur le problème n°1 des installateurs CVC (les plateformes qui revendent le même devis à 5 entreprises en guerre de prix, ou la difficulté à capter les projets gainable / VRV à forte marge en direct sur toute leur zone).
+3. PARAGRAPHE 2 — L'OFFRE D'ACQUISITION IRRÉSISTIBLE :
+   - Explique concrètement comment ${campaign.brand.name} leur apporte des chantiers : nous positionnons leur vitrine dédiée d'Expert Vérifié + les articles SEO de leurs réalisations en tête sur Google et les moteurs IA sur ${cand.city || "leur secteur"} afin que les clients finaux les appellent et leur écrivent EN DIRECT.
+   - Martèle l'avantage financier décisif : 0 % de commission sur vos devis et vos chantiers (aucun intermédiaire, pas de lead partagé entre 5 concurrents, 100 % de la marge vous appartient).
+4. PARAGRAPHE 3 & 4 — PONT VIDÉO + QUESTION DE CLOSING (CTA FERMÉ) :
+   - Mentionne en 1 phrase fluide : "Je vous ai joint juste en dessous une courte vidéo d'1 minute qui montre concrètement comment les installateurs du réseau reçoivent leurs demandes de chantiers en direct."
+   - Termine par une question fermée orientée capacité de chantiers à laquelle un gérant répond facilement "Oui" : "Avez-vous encore de la disponibilité pour prendre de nouveaux chantiers d'installation sur ${cand.city || "votre secteur"} ce mois-ci si les clients vous contactent en direct ?"
+   - Signe sobrement : "L'équipe Partenaires ${campaign.brand.name}".
+
+INTERDICTIONS STRICTES :
+- N'écris JAMAIS de lien de désinscription ou d'opposition dans le texte ("Lien d'opposition...", "[ici](...)") car le pied de page HTML officiel le contient déjà !
+- Aucun Markdown (**gras**, [lien](url)) ni tiret cadratin (—).
+- Zéro fait inventé en dehors de "verifiedEvidences".
+- Si targetLanguage === "fr", "subjectFrenchMirror" et "bodyFrenchMirror" doivent être identiques à l'original. Sinon, fournis la traduction française fidèle.
 
 Réponds UNIQUEMENT en JSON valide :
 {
-  "subjectOriginal": "Objet court et naturel dans la langue cible",
-  "bodyOriginal": "Corps du message dans la langue cible (avec sauts de ligne \\n\\n)",
-  "subjectFrenchMirror": "Traduction française de l'objet",
-  "bodyFrenchMirror": "Traduction française exacte du message",
-  "supervisorScore": number (85..99),
-  "supervisorFeedbackFr": "Validation synthétique du Superviseur expliquant pourquoi le message est fidèle aux preuves et adapté au pays"
+  "subjectOriginal": "...",
+  "bodyOriginal": "...",
+  "subjectFrenchMirror": "...",
+  "bodyFrenchMirror": "...",
+  "supervisorScore": 96,
+  "supervisorFeedbackFr": "Analyse du Superviseur sur la force du Hook d'acquisition et la conformité pays"
 }`,
             userPrompt: JSON.stringify({
                 channel,
@@ -494,6 +515,15 @@ Réponds UNIQUEMENT en JSON valide :
 
         if (writerCall.parsedJson?.bodyOriginal) {
             const d = writerCall.parsedJson;
+            // Strip any accidental markdown link or raw unsubscribe line in plain text
+            const cleanBodyOriginal = d.bodyOriginal
+                .replace(/Lien d'opposition\s*:.*$/gim, "")
+                .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
+                .trim();
+            const cleanBodyMirror = (d.bodyFrenchMirror || cleanBodyOriginal)
+                .replace(/Lien d'opposition\s*:.*$/gim, "")
+                .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
+                .trim();
             const appBase = campaign.brand.websiteUrl || "https://www.gainable.fr";
             const videoTrackingUrl = `https://www.gainable.fr/api/ai-sales/video-click?p=${encodeURIComponent(prospect.id)}&dest=${encodeURIComponent(playbook.videoUrl)}`;
             const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(audit.email || "")}`;
@@ -501,7 +531,7 @@ Réponds UNIQUEMENT en JSON valide :
             const htmlOriginal = buildBrandedHtmlEmail({
                 brandName: campaign.brand.name,
                 brandWebsite: appBase,
-                bodyText: d.bodyOriginal,
+                bodyText: cleanBodyOriginal,
                 videoTrackingUrl,
                 videoPosterUrl: playbook.videoPosterUrl,
                 videoCtaLabel: playbook.videoCtaLabel,
@@ -524,11 +554,11 @@ Réponds UNIQUEMENT en JSON valide :
                     targetLanguage: targetLang,
                     countryCode: campaign.countryCode,
                     subjectOriginal: d.subjectOriginal,
-                    bodyOriginal: d.bodyOriginal,
+                    bodyOriginal: cleanBodyOriginal,
                     htmlOriginal,
                     videoUrlIncluded: playbook.videoUrl,
                     subjectFrenchMirror: d.subjectFrenchMirror || d.subjectOriginal,
-                    bodyFrenchMirror: d.bodyFrenchMirror || d.bodyOriginal,
+                    bodyFrenchMirror: cleanBodyMirror,
                     evidencesCited: audit.evidences as any,
                     supervisorStatus: "APPROVED",
                     supervisorScore: d.supervisorScore || 94,
