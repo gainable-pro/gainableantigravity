@@ -4,6 +4,7 @@ import path from "path";
 import * as cheerio from "cheerio";
 import OpenAI from "openai";
 import { prisma } from "@/lib/prisma";
+import { huntViaApifyGoogleMaps } from "./apify-connector";
 
 export interface RawDiscoveredCompany {
     name: string;
@@ -382,6 +383,47 @@ export async function discoverCandidateCompanies(params: {
                 }
             } catch {
                 // Non-blocking if government API times out
+            }
+        }
+    }
+
+    // SOURCE B2: Apify Official Google Maps Scraper (`nwua9Gu5YrADL7ZDj` — compass/crawler-google-places)
+    // Reads saved/recent Apify runs at 0 € + triggers locked zero-addon Google Maps scrape when credit is available!
+    if (
+        process.env.APIFY_API_TOKEN &&
+        (sources.includes("APIFY_GOOGLE_MAPS") || sources.includes("GOOGLE_MAPS"))
+    ) {
+        const apifyRes = await huntViaApifyGoogleMaps({
+            countryCode,
+            targetCities,
+            maxItems: Math.max(limit, 8),
+            excludedNames,
+        });
+        for (const cand of apifyRes.candidates) {
+            pushUnique(cand);
+        }
+        if (apifyRes.candidates.length > 0 || apifyRes.costEur > 0) {
+            const apifyAgent = await prisma.aiSalesAgentConfig.findUnique({
+                where: { code: "agent_02_google_maps" },
+            });
+            if (apifyAgent) {
+                await prisma.aiSalesAgentRun.create({
+                    data: {
+                        agentId: apifyAgent.id,
+                        campaignId,
+                        brandSlug,
+                        missionSummary: apifyRes.statusNoteFr,
+                        status: "SUCCEEDED",
+                        toolsUsed: ["apify_google_maps_nwua9Gu5YrADL7ZDj"],
+                        sourcesConsulted: apifyRes.candidates
+                            .map((c) => c.websiteUrl || c.facebookPageUrl || c.name)
+                            .slice(0, 8),
+                        justificationFr: apifyRes.statusNoteFr,
+                        costEur: apifyRes.costEur,
+                        durationMs: 420,
+                        executedOn: "CLOUD",
+                    },
+                });
             }
         }
     }

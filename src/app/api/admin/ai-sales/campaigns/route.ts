@@ -68,6 +68,25 @@ export async function POST(req: Request) {
             return NextResponse.json({ ok: true, campaign });
         }
 
+        if (action === "update_cities") {
+            const { campaignId, targetCities } = body;
+            if (!campaignId) {
+                return NextResponse.json({ message: "campaignId requis" }, { status: 400 });
+            }
+            const parsedCities = (Array.isArray(targetCities)
+                ? targetCities.flatMap((c: string) => String(c || "").split(/[,;\n]+|\s{2,}/))
+                : String(targetCities || "").split(/[,;\n]+|\s{2,}/)
+            )
+                .map((c: string) => c.trim())
+                .filter(Boolean);
+
+            const campaign = await prisma.aiSalesCampaign.update({
+                where: { id: campaignId },
+                data: { targetCities: parsedCities },
+            });
+            return NextResponse.json({ ok: true, campaign });
+        }
+
         if (action === "toggle_status") {
             const { campaignId, status } = body;
             if (!campaignId || !status) {

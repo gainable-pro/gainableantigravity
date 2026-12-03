@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { COUNTRY_PLAYBOOKS, ensureAiSalesSeeded } from "@/lib/ai-sales/market-playbooks";
+import { getApifyStatus } from "@/lib/ai-sales/apify-connector";
 
 export const dynamic = "force-dynamic";
 
@@ -104,11 +105,14 @@ export async function GET() {
             !!globalControl?.localWorkerHeartbeatAt &&
             now.getTime() - new Date(globalControl.localWorkerHeartbeatAt).getTime() < 120_000;
 
+        const apifyStatus = await getApifyStatus();
+
         return NextResponse.json({
             globalControl: {
                 ...globalControl,
                 localWorkerOnline,
             },
+            apifyStatus,
             brands,
             campaigns,
             playbooks: COUNTRY_PLAYBOOKS,

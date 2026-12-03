@@ -761,6 +761,24 @@ function AiSalesDashboardInner() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Apify Google Maps Live Status Badge */}
+                    {overview?.apifyStatus?.configured && (
+                        <div
+                            className="px-3 py-1.5 rounded-lg border bg-emerald-950/50 border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-1.5"
+                            title="Acteur Apify compass/crawler-google-places (nwua9Gu5YrADL7ZDj) connecté"
+                        >
+                            <span>📍 Apify Maps :</span>
+                            <strong>
+                                {overview.apifyStatus.cachedLeadsCount > 0
+                                    ? `${overview.apifyStatus.cachedLeadsCount} fiches en stock`
+                                    : "Connecté"}
+                            </strong>
+                            <span className="text-slate-400">
+                                ({overview.apifyStatus.remainingUsd.toFixed(2)}$ libre)
+                            </span>
+                        </div>
+                    )}
+
                     {/* Local PC Worker Status Badge */}
                     <div
                         className={`px-3 py-1.5 rounded-lg border text-xs flex items-center gap-2 ${
@@ -1345,8 +1363,38 @@ function AiSalesDashboardInner() {
                                                         </div>
                                                         <div className="text-xs text-slate-400">
                                                             Pays : <strong>{c.countryCode}</strong> ({String(c.language || "fr").toUpperCase()}) • Villes :{" "}
-                                                            {Array.isArray(c.targetCities) && c.targetCities.length ? c.targetCities.join(", ") : "National"} • Sources :{" "}
-                                                            {Array.isArray(c.sources) ? c.sources.join(", ") : ""} • Prospects :{" "}
+                                                            <strong className="text-amber-300">
+                                                                {Array.isArray(c.targetCities) && c.targetCities.length ? c.targetCities.join(", ") : "National"}
+                                                            </strong>{" "}
+                                                            <button
+                                                                type="button"
+                                                                onClick={async () => {
+                                                                    const nextCities = prompt(
+                                                                        "Cibler une ou plusieurs villes précises (séparées par une virgule) :",
+                                                                        Array.isArray(c.targetCities) ? c.targetCities.join(", ") : ""
+                                                                    );
+                                                                    if (nextCities !== null) {
+                                                                        const r = await fetch("/api/admin/ai-sales/campaigns", {
+                                                                            method: "POST",
+                                                                            headers: { "Content-Type": "application/json" },
+                                                                            body: JSON.stringify({
+                                                                                action: "update_cities",
+                                                                                campaignId: c.id,
+                                                                                targetCities: nextCities,
+                                                                            }),
+                                                                        });
+                                                                        if (r.ok) {
+                                                                            await loadOverview();
+                                                                            notify("ok", `📍 Villes ciblées mises à jour : ${nextCities}`);
+                                                                        }
+                                                                    }
+                                                                }}
+                                                                className="text-sky-400 hover:underline font-semibold mr-1"
+                                                                title="Modifier la ville ciblée en 1 clic"
+                                                            >
+                                                                ✎ Changer ville
+                                                            </button>
+                                                            • Sources : {Array.isArray(c.sources) ? c.sources.join(", ") : ""} • Prospects :{" "}
                                                             <strong className="text-white">{c._count?.prospects || 0}</strong> • Dépensé :{" "}
                                                             <strong className="text-emerald-400">{Number(c.spentEur || 0).toFixed(3)} €</strong>
                                                         </div>
