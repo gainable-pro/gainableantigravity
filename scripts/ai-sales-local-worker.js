@@ -274,10 +274,10 @@ async function processRunningCampaigns(ctrl) {
                     ],
                     evidencesJson: [
                         {
-                            label: "Source Base CVC Vérifiée",
-                            value: `${r.nomEntreprise} (${r.ville || "France"})`,
-                            sourceUrl: r.siteWeb || "https://www.gainable.fr",
-                            agentCode: "local_pc_worker",
+                            label: r.id ? "Base interne CVC" : "🌐 Chasse Web en ligne temps réel",
+                            value: `${r.nomEntreprise} (${r.ville || camp.countryCode})`,
+                            sourceUrl: r.siteWeb || camp.brand.websiteUrl,
+                            agentCode: r.id ? "cvc_base" : "agent_01_live_web_hunter",
                             verifiedAt: new Date().toISOString(),
                         },
                     ],
@@ -297,7 +297,7 @@ async function processRunningCampaigns(ctrl) {
             if (camp.autonomyMode !== "MODE_1" && writerAgent) {
                 const llm = await callLocalOrCloudLlm({
                     agent: writerAgent,
-                    systemPrompt: `Tu rédiges un court email B2B humain en français (<= 110 mots, sans tiret cadratin) pour proposer à un installateur de climatisation de rejoindre Gainable.fr (0 % de commission sur travaux, contact direct client, vidéo de présentation jointe). Réponds en JSON: {"subjectOriginal":"...","bodyOriginal":"...","supervisorFeedbackFr":"..."}`,
+                    systemPrompt: `Tu rédiges un court email B2B humain en français (<= 110 mots, sans tiret cadratin) pour proposer à un installateur de climatisation sur le marché ${camp.countryCode} de rejoindre ${camp.brand.name} (${camp.brand.websiteUrl} — 0 % de commission sur travaux, contact direct client, vidéo de présentation jointe). N'utilise aucun terme RGE français hors de France. Réponds en JSON: {"subjectOriginal":"...","bodyOriginal":"...","supervisorFeedbackFr":"..."}`,
                     userPrompt: JSON.stringify({
                         entreprise: company.name,
                         gerant: company.managerName,

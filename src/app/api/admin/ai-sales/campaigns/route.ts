@@ -52,7 +52,10 @@ export async function POST(req: Request) {
                         .map((c: string) => c.trim())
                         .filter(Boolean),
                     language: language || playbook.defaultLanguage,
-                    sources: Array.isArray(sources) && sources.length > 0 ? sources : ["CVC_BASE_37K"],
+                    sources:
+                        Array.isArray(sources) && sources.length > 0
+                            ? sources
+                            : ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES"],
                     includeNoWebsite: Boolean(includeNoWebsite),
                     minQualificationScore: Number(minQualificationScore) || 60,
                     dailyLeadCap: Number(dailyLeadCap) || 20,

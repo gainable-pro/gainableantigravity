@@ -299,8 +299,8 @@ export async function discoverCandidateCompanies(params: {
         defaultCityByCountry[countryCode] || ["Marseille"]
     );
 
-    // SOURCE A: Internal 34,165 French CVC Database (`CvcCompanyBase` — 0.00 €, 5,595+ direct emails!)
-    if (countryCode === "FR" && (sources.includes("CVC_BASE_37K") || sources.length === 0)) {
+    // SOURCE A (OPTIONAL ONLY): Internal 34,165 French CVC Database — ONLY used if explicitly checked by Admin!
+    if (countryCode === "FR" && sources.includes("CVC_BASE_37K")) {
         const locationFilters = targetCities.flatMap((raw) => {
             const term = raw.trim();
             if (!term) return [];
@@ -481,12 +481,15 @@ export async function discoverCandidateCompanies(params: {
     }
 
     // SOURCE E: Live Cloud Web & Facebook Pro Search via Official OpenAI `web_search_preview`
-    // Works across ALL 12 countries (Morocco MA, Spain ES, Italy IT, Germany DE, Finland FI, UK, USA, Quebec, UAE/Qatar, BE, CH, FR)
-    // using your existing OPENAI_API_KEY without needing Google Places or Serper keys!
+    // Hunts live on the open web across ALL 12 countries (including France & Morocco, 0% static base)!
     const openaiKey = process.env.OPENAI_API_KEY;
     if (
         openaiKey &&
-        (countryCode !== "FR" || sources.includes("FACEBOOK_PAGES") || discovered.length < limit)
+        (sources.includes("LIVE_WEB_SEARCH") ||
+            sources.includes("FACEBOOK_PAGES") ||
+            sources.includes("GOOGLE_MAPS") ||
+            countryCode !== "FR" ||
+            discovered.length < limit)
     ) {
         const countrySearchLabel: Record<string, string> = {
             MA: "Maroc (entreprises d'installation climatisation, gainable, VRV, génie climatique, froid et climatisation)",
@@ -716,6 +719,21 @@ export async function auditAndEnrichCompany(
 ): Promise<AuditedCompanyResult> {
     const nowIso = new Date().toISOString();
     const evidences: AuditedCompanyResult["evidences"] = [];
+
+    if (!cand.sourceCvcBaseId) {
+        evidences.push({
+            label: "🌐 Chasse Web en ligne temps réel (0% base statique)",
+            value: `${cand.name} (${cand.city || cand.countryCode}) — via ${cand.discoveredVia}`,
+            sourceUrl:
+                cand.websiteUrl ||
+                cand.facebookPageUrl ||
+                `https://www.google.com/search?q=${encodeURIComponent(cand.name + " " + (cand.city || ""))}`,
+            agentCode: cand.discoveredVia.includes("facebook")
+                ? "agent_03b_facebook_clim"
+                : "agent_01_google_serp",
+            verifiedAt: nowIso,
+        });
+    }
 
     if (cand.sirenOrRegNum) {
         evidences.push({

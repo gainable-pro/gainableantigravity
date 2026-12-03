@@ -163,7 +163,7 @@ function AiSalesDashboardInner() {
         countryCode: "FR",
         targetCities: "Marseille, Aix-en-Provence, Lyon, Bordeaux",
         autonomyMode: "MODE_2",
-        sources: ["CVC_BASE_37K", "INSEE_4322B", "FACEBOOK_PAGES"],
+        sources: ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "INSEE_4322B"],
         includeNoWebsite: true,
         minQualificationScore: 60,
         dailyLeadCap: 20,
@@ -939,8 +939,8 @@ function AiSalesDashboardInner() {
                                                     targetCities: DEFAULT_CITIES_BY_COUNTRY[cc] || newCamp.targetCities,
                                                     sources:
                                                         cc === "FR"
-                                                            ? ["CVC_BASE_37K", "INSEE_4322B", "FACEBOOK_PAGES"]
-                                                            : ["FACEBOOK_PAGES", "GOOGLE_MAPS"],
+                                                            ? ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "INSEE_4322B"]
+                                                            : ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "GOOGLE_MAPS"],
                                                 });
                                             }}
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100"
@@ -967,8 +967,8 @@ function AiSalesDashboardInner() {
                                                     targetCities: DEFAULT_CITIES_BY_COUNTRY[cc] || newCamp.targetCities,
                                                     sources:
                                                         cc === "FR"
-                                                            ? ["CVC_BASE_37K", "INSEE_4322B", "FACEBOOK_PAGES"]
-                                                            : ["FACEBOOK_PAGES", "GOOGLE_MAPS"],
+                                                            ? ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "INSEE_4322B"]
+                                                            : ["LIVE_WEB_SEARCH", "FACEBOOK_PAGES", "GOOGLE_MAPS"],
                                                 });
                                             }}
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100"
@@ -1023,14 +1023,19 @@ function AiSalesDashboardInner() {
                                     </div>
                                 </div>
 
-                                {/* Sources Checkboxes including Facebook Pro */}
+                                {/* Sources Checkboxes — 100% Live Web Hunting by default */}
                                 <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-4 text-xs">
-                                    <span className="font-semibold text-slate-300">Sources Pôle 1 Chasseurs :</span>
+                                    <span className="font-semibold text-emerald-300">Sources Chasseurs en Direct :</span>
                                     {[
-                                        { id: "CVC_BASE_37K", label: "Base interne 37 000 CVC France (0 €)" },
-                                        { id: "INSEE_4322B", label: "Registre Officiel 43.22B Climatisation + Dirigeants (0 €)" },
+                                        { id: "LIVE_WEB_SEARCH", label: "🌐 Chasse Web en ligne temps réel (Google / Sites pros)" },
                                         { id: "FACEBOOK_PAGES", label: "📱 Pages Facebook Pro petits installateurs clim" },
                                         { id: "GOOGLE_MAPS", label: "📍 Google Maps Local" },
+                                        ...(newCamp.countryCode === "FR"
+                                            ? [
+                                                  { id: "INSEE_4322B", label: "🏛️ API État en direct (43.22B + Dirigeants)" },
+                                                  { id: "CVC_BASE_37K", label: "📂 Optionnel : inclure aussi ma base interne 34k" },
+                                              ]
+                                            : []),
                                     ].map((src) => {
                                         const checked = newCamp.sources.includes(src.id);
                                         return (
