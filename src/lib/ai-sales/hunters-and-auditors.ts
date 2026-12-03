@@ -252,21 +252,51 @@ export async function discoverCandidateCompanies(params: {
         discovered.push(item);
     };
 
-    const targetCities = cities.length > 0 ? cities : countryCode === "FR" ? ["Marseille", "Lyon"] : [];
+    const defaultCityByCountry: Record<string, string[]> = {
+        FR: ["Marseille", "Lyon"],
+        MA: ["Casablanca", "Rabat"],
+        BE: ["Bruxelles", "Liège"],
+        CH: ["Genève", "Lausanne"],
+        ES: ["Madrid", "Barcelona"],
+        IT: ["Milano", "Roma"],
+        FI: ["Helsinki", "Tampere"],
+        DE: ["München", "Frankfurt"],
+        GB: ["London", "Manchester"],
+        US: ["Miami", "Dallas"],
+        CA_QC: ["Montréal", "Québec"],
+        AE_QA: ["Dubai", "Doha"],
+    };
+    const targetCities =
+        cities.length > 0 ? cities : defaultCityByCountry[countryCode] || ["Marseille"];
 
-    // SOURCE A: Internal 37,000 French CVC Database (`CvcCompanyBase` — 0.00 €!)
+    // SOURCE A: Internal 34,165 French CVC Database (`CvcCompanyBase` — 0.00 €, 5,595+ direct emails!)
     if (countryCode === "FR" && (sources.includes("CVC_BASE_37K") || sources.length === 0)) {
-        const cityFilters = targetCities.map((c) => ({
-            ville: { contains: c.trim(), mode: "insensitive" as const },
-        }));
-
-        const rows = await prisma.cvcCompanyBase.findMany({
-            where: cityFilters.length > 0 ? { OR: cityFilters } : {},
-            take: Math.min(limit * 2, 60),
-            orderBy: { nombreAvis: "desc" },
+        const locationFilters = targetCities.flatMap((raw) => {
+            const term = raw.trim();
+            if (!term) return [];
+            return [
+                { ville: { contains: term, mode: "insensitive" as const } },
+                { departement: { contains: term, mode: "insensitive" as const } },
+                ...( /^\d{2,5}$/.test(term) ? [{ codePostal: { startsWith: term } }] : []),
+            ];
         });
 
-        for (const r of rows) {
+        const baseWhere = locationFilters.length > 0 ? { OR: locationFilters } : {};
+
+        // Prioritize companies that ALREADY have a direct email so EMAIL drafts are ready to send!
+        const rowsWithEmail = await prisma.cvcCompanyBase.findMany({
+            where: { ...baseWhere, email: { not: null } },
+            take: Math.min(limit * 2, 40),
+        });
+        const rowsSupplement =
+            rowsWithEmail.length < limit * 2
+                ? await prisma.cvcCompanyBase.findMany({
+                      where: { ...baseWhere, email: null },
+                      take: Math.min(limit * 2 - rowsWithEmail.length, 25),
+                  })
+                : [];
+
+        for (const r of [...rowsWithEmail, ...rowsSupplement]) {
             const site = r.siteWeb?.trim() || null;
             const isFb = site ? site.toLowerCase().includes("facebook.com") : false;
             pushUnique({
@@ -417,6 +447,101 @@ export async function discoverCandidateCompanies(params: {
                     }
                 }
             } catch {}
+        }
+    }
+
+    // SOURCE E: Free 0 € Public Search Fallback (Facebook Pro AC pages & International HVAC websites when Serper/Places keys are not set)
+    if (
+        !serperKey &&
+        !placesKey &&
+        (sources.includes("FACEBOOK_PAGES") || countryCode !== "FR" || discovered.length < limit)
+    ) {
+        const localKeyword =
+            countryCode === "ES"
+                ? "climatizacion conductos instalador"
+                : countryCode === "IT"
+                  ? "installazione climatizzazione canalizzata"
+                  : countryCode === "DE"
+                    ? "Klimatechnik Wärmepumpen Fachbetrieb"
+                    : countryCode === "FI"
+                      ? "ilmalämpöpumppu asennus"
+                      : countryCode === "GB" || countryCode === "US" || countryCode === "AE_QA"
+                        ? "ducted air conditioning installer"
+                        : countryCode === "CA_QC"
+                          ? "installation thermopompe climatisation"
+                          : "installation climatisation";
+
+        for (const city of targetCities.slice(0, 2)) {
+            const queries = [
+                ...(sources.includes("FACEBOOK_PAGES")
+                    ? [{ q: `site:facebook.com ${localKeyword} ${city}`, fbMode: true }]
+                    : []),
+                ...(countryCode !== "FR" ? [{ q: `${localKeyword} ${city}`, fbMode: false }] : []),
+            ];
+
+            for (const qItem of queries) {
+                try {
+                    const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(qItem.q)}`;
+                    const resp = await fetch(ddgUrl, {
+                        headers: {
+                            "User-Agent":
+                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                        },
+                        signal: AbortSignal.timeout(4000),
+                    });
+                    if (resp.ok) {
+                        const $ = cheerio.load(await resp.text());
+                        $(".result").each((_, el) => {
+                            const title = $(el).find(".result__a").first().text().trim();
+                            let rawHref = $(el).find(".result__a").first().attr("href") || "";
+                            const uddgMatch = rawHref.match(/[?&]uddg=([^&]+)/);
+                            if (uddgMatch) {
+                                try {
+                                    rawHref = decodeURIComponent(uddgMatch[1]);
+                                } catch {}
+                            }
+                            const snippet = $(el).find(".result__snippet").text();
+                            const emMatch = snippet.match(
+                                /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
+                            );
+                            if (!title || !rawHref.startsWith("http")) return;
+
+                            const isFb = rawHref.toLowerCase().includes("facebook.com/");
+                            if (qItem.fbMode && !isFb) return;
+                            if (
+                                !isFb &&
+                                (rawHref.includes("pagesjaunes") ||
+                                    rawHref.includes("yelp.") ||
+                                    rawHref.includes("tripadvisor") ||
+                                    rawHref.includes("wikipedia") ||
+                                    rawHref.includes("linkedin.com") ||
+                                    rawHref.includes("gainable.") ||
+                                    rawHref.includes("ductedexpert."))
+                            ) {
+                                return;
+                            }
+
+                            const cleanName = title
+                                .replace(/\s*[-|•]\s*(Facebook|Accueil|Home).*$/i, "")
+                                .trim()
+                                .slice(0, 90);
+                            if (cleanName.length > 2) {
+                                pushUnique({
+                                    name: cleanName,
+                                    websiteUrl: isFb ? null : rawHref,
+                                    facebookPageUrl: isFb ? rawHref : null,
+                                    email: emMatch ? emMatch[0].toLowerCase() : null,
+                                    countryCode,
+                                    city,
+                                    discoveredVia: isFb
+                                        ? "agent_03b_facebook_clim (Web FB 0€)"
+                                        : "agent_01_google_serp (Web 0€)",
+                                });
+                            }
+                        });
+                    }
+                } catch {}
+            }
         }
     }
 
