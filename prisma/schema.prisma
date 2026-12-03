@@ -396,3 +396,272 @@ model CvcCompanyBase {
   @@index([codePostal])
   @@index([nomEntreprise])
 }
+
+// ============================================================================
+// 6.0 AI SALES AGENCY — Multi-Agent Autonomous & Supervised Sales Department
+// ============================================================================
+
+model AiSalesGlobalControl {
+  id                     String   @id @default("global")
+  emergencyKillSwitch    Boolean  @default(false)
+  killSwitchTriggeredBy  String?
+  killSwitchReason       String?
+  killSwitchTriggeredAt  DateTime?
+  defaultAutonomyMode    String   @default("MODE_2") // MODE_1, MODE_2, MODE_3, MODE_4
+  globalDailyBudgetEur   Float    @default(2.0)
+  globalMonthlyBudgetEur Float    @default(35.0)
+  dailyEmailCap          Int      @default(30)
+  crossBrandCooldownDays Int      @default(90)
+  localWorkerHeartbeatAt DateTime?
+  localWorkerHost        String?
+  updatedAt              DateTime @updatedAt
+}
+
+model AiSalesBrand {
+  id                    String   @id @default(cuid())
+  slug                  String   @unique
+  name                  String
+  websiteUrl            String
+  fromName              String
+  fromEmail             String
+  replyToEmail          String
+  defaultCountry        String
+  supportedCountries    String[]
+  supportedLanguages    String[]
+  activityDescription   String   @db.Text
+  idealCustomerProfile  Json
+  offersJson            Json     // Official offers & exact pricing
+  sellingArguments      Json
+  objectionPlaybook     Json
+  videoAssets           Json     // Per-language short & full presentation video URLs + thumbnails
+  toneRules             Json
+  dailySendLimit        Int      @default(30)
+  sentTodayCount        Int      @default(0)
+  monthlyBudgetEur      Float    @default(15.0)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  campaigns             AiSalesCampaign[]
+  agents                AiSalesAgentConfig[]
+}
+
+model AiSalesAgentConfig {
+  id               String        @id @default(cuid())
+  code             String        @unique
+  name             String
+  pole             String        // DIRECTION, SUPERVISION, POLE_1_SOURCING, POLE_2_AUDIT, POLE_3_CONTENT, POLE_4_CLOSING
+  roleTier         String        // DIRECTOR, SUPERVISOR, SPECIALIST
+  parentCode       String?
+  brandId          String?
+  brand            AiSalesBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  status           String        @default("ACTIVE") // ACTIVE, PAUSED, STOPPED, SUSPENDED_BY_SUPERVISOR
+  llmProvider      String        @default("openai") // openai, anthropic, google, openrouter, ollama
+  llmModel         String        @default("gpt-4o-mini")
+  temperature      Float         @default(0.2)
+  descriptionFr    String        @db.Text
+  systemPrompt     String        @db.Text
+  enabledSkills    String[]
+  allowedMcpTools  String[]
+  dailyBudgetEur   Float         @default(1.0)
+  spentTodayEur    Float         @default(0.0)
+  missionsCount    Int           @default(0)
+  errorsCount      Int           @default(0)
+  lastRunAt        DateTime?
+  updatedAt        DateTime      @updatedAt
+
+  runs             AiSalesAgentRun[]
+
+  @@index([roleTier, pole])
+}
+
+model AiSalesCampaign {
+  id                    String       @id @default(cuid())
+  brandId               String
+  brand                 AiSalesBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  name                  String
+  status                String       @default("DRAFT") // DRAFT, RUNNING, PAUSED, COMPLETED
+  autonomyMode          String       @default("MODE_2") // MODE_1, MODE_2, MODE_3, MODE_4
+  countryCode           String       @default("FR")
+  targetCities          String[]
+  language              String       @default("fr")
+  sector                String       @default("cvc_climatisation")
+  sources               String[]     // CVC_BASE_37K, FACEBOOK_PAGES, GOOGLE_MAPS, INSEE_4322B
+  includeNoWebsite      Boolean      @default(true)
+  minQualificationScore Int          @default(60)
+  dailyLeadCap          Int          @default(25)
+  dailySendCap          Int          @default(25)
+  contactWindowStart    String       @default("08:30")
+  contactWindowEnd      String       @default("18:00")
+  timezone              String       @default("Europe/Paris")
+  budgetLimitEur        Float        @default(10.0)
+  spentEur              Float        @default(0.0)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  prospects             AiSalesProspect[]
+
+  @@index([brandId, status])
+  @@index([countryCode])
+}
+
+model AiSalesCompany {
+  id                   String   @id @default(cuid())
+  canonicalDomain      String?  @unique
+  sirenOrRegNum        String?  @unique
+  facebookPageUrl      String?
+  googlePlaceId        String?  @unique
+  sourceCvcBaseId      String?
+  existingExpertId     String?
+  humanProspectId      String?
+
+  name                 String
+  managerName          String?
+  managerRole          String?
+  email                String?
+  emailVerified        Boolean  @default(false)
+  phone                String?
+  websiteUrl           String?
+  hasWebsite           Boolean  @default(false)
+  hasFacebookOnly      Boolean  @default(false)
+  countryCode          String   @default("FR")
+  city                 String?
+  postalCode           String?
+  departmentOrRegion   String?
+  address              String?
+  sector               String   @default("cvc_climatisation")
+  googleRating         Float?
+  googleReviewsCount   Int?
+  mobileSpeedScore     Int?
+  installedBrands      String[]
+  certifications       String[]
+  seoAuditJson         Json?
+  painPointsFr         String[]
+  evidencesJson        Json?    // [{ label, value, sourceUrl, agentCode, verifiedAt }]
+
+  doNotContact         Boolean  @default(false)
+  exclusionReason      String?
+  lastContactedAt      DateTime?
+  lastContactedBrandId String?
+  videoClickedAt       DateTime?
+  videoClickCount      Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  prospects            AiSalesProspect[]
+
+  @@index([countryCode, city])
+  @@index([hasFacebookOnly, doNotContact])
+  @@index([email])
+}
+
+model AiSalesProspect {
+  id                  String          @id @default(cuid())
+  campaignId          String
+  campaign            AiSalesCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  companyId           String
+  company             AiSalesCompany  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  stage               String          @default("DISCOVERED")
+  // DISCOVERED, AUDITED, QUALIFIED, PENDING_HUMAN, APPROVED, SENT, VIDEO_WATCHED, REPLIED_POSITIVE, REPLIED_QUESTION, REPLIED_NEGATIVE, MEETING_BOOKED, TRANSFERRED_TO_REP, EXCLUDED
+  icpScore            Int             @default(0)
+  scoringRationaleFr  String?         @db.Text
+  recommendedOffer    String?
+  assignedHumanRepId  String?
+  humanTakeover       Boolean         @default(false)
+  nextFollowupAt      DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  drafts              AiSalesOutreachDraft[]
+  messages            AiSalesMessage[]
+
+  @@unique([campaignId, companyId])
+  @@index([campaignId, stage])
+  @@index([icpScore(sort: Desc)])
+}
+
+model AiSalesOutreachDraft {
+  id                   String          @id @default(cuid())
+  prospectId           String
+  prospect             AiSalesProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  brandSlug            String
+  channel              String          @default("EMAIL") // EMAIL, LINKEDIN_DM, FACEBOOK_APPROACH, CALL_SCRIPT
+  stepNumber           Int             @default(1)
+  targetLanguage       String          @default("fr")
+  countryCode          String          @default("FR")
+
+  subjectOriginal      String?
+  bodyOriginal         String          @db.Text
+  htmlOriginal         String?         @db.Text
+  videoUrlIncluded     String?
+
+  subjectFrenchMirror  String?
+  bodyFrenchMirror     String          @db.Text
+
+  evidencesCited       Json?
+  supervisorStatus     String          @default("APPROVED") // APPROVED, REVISION_REQUESTED, REJECTED
+  supervisorScore      Int             @default(92)
+  supervisorFeedbackFr String?         @db.Text
+  compliancePassed     Boolean         @default(true)
+
+  humanStatus          String          @default("PENDING") // PENDING, APPROVED, SENT, REJECTED, PAUSED
+  humanNotes           String?
+  reviewedAt           DateTime?
+  sentAt               DateTime?
+  resendMessageId      String?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([humanStatus, createdAt(sort: Desc)])
+  @@index([brandSlug, humanStatus])
+}
+
+model AiSalesMessage {
+  id                 String          @id @default(cuid())
+  prospectId         String
+  prospect           AiSalesProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  direction          String          // OUTBOUND, INBOUND
+  channel            String          @default("EMAIL")
+  senderEmail        String?
+  recipientEmail     String?
+  subject            String?
+  bodyOriginal       String          @db.Text
+  bodyFrenchMirror   String?         @db.Text
+  sentiment          String?         // POSITIVE, QUESTION, OBJECTION, NEGATIVE, UNSUBSCRIBE
+  createdAt          DateTime        @default(now())
+
+  @@index([prospectId, createdAt])
+}
+
+model AiSalesAgentRun {
+  id               String             @id @default(cuid())
+  agentId          String
+  agent            AiSalesAgentConfig @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  campaignId       String?
+  companyName      String?
+  brandSlug        String?
+  missionSummary   String
+  status           String             // SUCCEEDED, FAILED, BLOCKED_KILLSWITCH, BLOCKED_BUDGET
+  toolsUsed        String[]
+  sourcesConsulted String[]
+  justificationFr  String?            @db.Text
+  promptTokens     Int                @default(0)
+  completionTokens Int                @default(0)
+  costEur          Float              @default(0.0)
+  durationMs       Int                @default(0)
+  executedOn       String             @default("CLOUD") // CLOUD or LOCAL_PC
+  createdAt        DateTime           @default(now())
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+}
+
+model AiSalesSuppressionEntry {
+  id          String   @id @default(cuid())
+  email       String?  @unique
+  domain      String?  @unique
+  siren       String?  @unique
+  reason      String
+  createdAt   DateTime @default(now())
+}

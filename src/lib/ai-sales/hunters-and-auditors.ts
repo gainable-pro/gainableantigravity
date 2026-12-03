@@ -1,0 +1,706 @@
+import dns from "dns/promises";
+import fs from "fs";
+import path from "path";
+import * as cheerio from "cheerio";
+import { prisma } from "@/lib/prisma";
+
+export interface RawDiscoveredCompany {
+    name: string;
+    sirenOrRegNum?: string | null;
+    managerName?: string | null;
+    managerRole?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    websiteUrl?: string | null;
+    facebookPageUrl?: string | null;
+    googlePlaceId?: string | null;
+    sourceCvcBaseId?: string | null;
+    countryCode: string;
+    city?: string | null;
+    postalCode?: string | null;
+    departmentOrRegion?: string | null;
+    address?: string | null;
+    googleRating?: number | null;
+    googleReviewsCount?: number | null;
+    discoveredVia: string;
+}
+
+export interface AuditedCompanyResult {
+    email: string | null;
+    emailVerified: boolean;
+    hasWebsite: boolean;
+    hasFacebookOnly: boolean;
+    facebookPageUrl: string | null;
+    mobileSpeedScore: number | null;
+    installedBrands: string[];
+    certifications: string[];
+    seoAudit: {
+        ssl: boolean;
+        responseTimeMs: number | null;
+        hasMobileViewport: boolean;
+        titleTag: string | null;
+        h1Tag: string | null;
+        mentionsCityInTitle: boolean;
+    };
+    evidences: Array<{
+        label: string;
+        value: string;
+        sourceUrl: string;
+        agentCode: string;
+        verifiedAt: string;
+    }>;
+    sanitizedSnippet: string;
+}
+
+const KNOWN_HVAC_BRANDS = [
+    "Daikin",
+    "Mitsubishi",
+    "Atlantic",
+    "Toshiba",
+    "Hitachi",
+    "Panasonic",
+    "Airzone",
+    "Heiwa",
+    "LG",
+    "Fujitsu",
+    "Samsung",
+    "Carrier",
+    "Viessmann",
+    "Bosch",
+    "Thermor",
+];
+
+const KNOWN_CERTIFICATIONS = [
+    "RGE",
+    "QualiPAC",
+    "Qualibat",
+    "Qualifélec",
+    "Attestation de capacité",
+    "Fluides frigorigènes",
+    "RITE",
+    "F-Gas",
+    "TUKES",
+    "Minergie",
+    "RBQ",
+    "CMMTQ",
+    "REFCOM",
+    "MCS",
+    "EPA 608",
+    "NATE",
+];
+
+const JUNK_EMAIL_PATTERNS = [
+    "sentry",
+    "wixpress",
+    "example.com",
+    "domain.com",
+    "votremail",
+    "email.com",
+    ".png",
+    ".jpg",
+    ".webp",
+    ".svg",
+    "noreply",
+    "no-reply",
+    "wordpress",
+    "protection@",
+];
+
+export function extractCanonicalDomain(rawUrl?: string | null): string | null {
+    if (!rawUrl) return null;
+    try {
+        const withProto = rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`;
+        const u = new URL(withProto);
+        const host = u.hostname.toLowerCase().replace(/^www\./, "");
+        if (
+            host.includes("facebook.com") ||
+            host.includes("instagram.com") ||
+            host.includes("linkedin.com") ||
+            host.includes("pagesjaunes.fr") ||
+            host.includes("societe.com")
+        ) {
+            return null;
+        }
+        return host || null;
+    } catch {
+        return null;
+    }
+}
+
+function loadLegacyUnsubscribedSet(): Set<string> {
+    try {
+        const p = path.join(process.cwd(), "data", "unsubscribed_emails.json");
+        if (fs.existsSync(p)) {
+            const arr = JSON.parse(fs.readFileSync(p, "utf-8"));
+            if (Array.isArray(arr)) {
+                return new Set(arr.map((e) => String(e).trim().toLowerCase()));
+            }
+        }
+    } catch {}
+    return new Set();
+}
+
+/**
+ * 4-Layer Anti-Collision Shield:
+ * 1. Existing Gainable / DuctedExpert clients (`Expert` table)
+ * 2. Prospects already tracked by your human sales reps (`CommercialProspect` table)
+ * 3. Unsubscribed / Opposition list (`unsubscribed_emails.json` + `AiSalesSuppressionEntry`)
+ * 4. Cross-brand 90-day cooldown (`AiSalesCompany`)
+ */
+export async function checkDeduplicationShield(
+    cand: RawDiscoveredCompany,
+    cooldownDays = 90
+): Promise<{ blocked: boolean; reason?: string; existingExpertId?: string; humanProspectId?: string }> {
+    const cleanEmail = cand.email?.trim().toLowerCase() || null;
+    const domain = extractCanonicalDomain(cand.websiteUrl);
+    const cleanSiren = cand.sirenOrRegNum?.replace(/\s+/g, "") || null;
+    const unsubSet = loadLegacyUnsubscribedSet();
+
+    if (cleanEmail && unsubSet.has(cleanEmail)) {
+        return { blocked: true, reason: "DESINSCRIT_LISTE_OPPOSITION" };
+    }
+
+    // 1. Check Suppression DB
+    const supOr: any[] = [];
+    if (cleanEmail) supOr.push({ email: cleanEmail });
+    if (domain) supOr.push({ domain });
+    if (cleanSiren) supOr.push({ siren: cleanSiren });
+    if (supOr.length > 0) {
+        const sup = await prisma.aiSalesSuppressionEntry.findFirst({ where: { OR: supOr } });
+        if (sup) return { blocked: true, reason: `EXCLUSION_${sup.reason}` };
+    }
+
+    // 2. Check Existing Clients (`Expert`)
+    const expertOr: any[] = [
+        { nom_entreprise: { equals: cand.name.trim(), mode: "insensitive" } },
+    ];
+    if (cleanSiren) expertOr.push({ siret: { startsWith: cleanSiren } });
+    if (domain) expertOr.push({ site_web: { contains: domain, mode: "insensitive" } });
+    const existingExpert = await prisma.expert.findFirst({
+        where: { OR: expertOr },
+        select: { id: true, nom_entreprise: true },
+    });
+    if (existingExpert) {
+        return {
+            blocked: true,
+            reason: "CLIENT_DEJA_INSCRIT_EXPERT",
+            existingExpertId: existingExpert.id,
+        };
+    }
+
+    // 3. Check Human Sales Reps' CRM (`CommercialProspect`)
+    const repOr: any[] = [
+        { nomEntreprise: { equals: cand.name.trim(), mode: "insensitive" } },
+    ];
+    if (cleanEmail) repOr.push({ email: { equals: cleanEmail, mode: "insensitive" } });
+    if (cleanSiren) repOr.push({ siret: { startsWith: cleanSiren } });
+    if (domain) repOr.push({ siteWeb: { contains: domain, mode: "insensitive" } });
+    const humanProspect = await prisma.commercialProspect.findFirst({
+        where: { OR: repOr },
+        select: { id: true },
+    });
+    if (humanProspect) {
+        return {
+            blocked: true,
+            reason: "DEJA_SUIVI_PAR_COMMERCIAL_HUMAIN",
+            humanProspectId: humanProspect.id,
+        };
+    }
+
+    // 4. Check Cross-Brand Cooldown
+    const compOr: any[] = [];
+    if (domain) compOr.push({ canonicalDomain: domain });
+    if (cleanSiren) compOr.push({ sirenOrRegNum: cleanSiren });
+    if (compOr.length > 0) {
+        const existingAiComp = await prisma.aiSalesCompany.findFirst({ where: { OR: compOr } });
+        if (existingAiComp?.doNotContact) {
+            return { blocked: true, reason: existingAiComp.exclusionReason || "NE_PLUS_CONTACTER" };
+        }
+        if (existingAiComp?.lastContactedAt) {
+            const cutoff = new Date(Date.now() - cooldownDays * 24 * 3600 * 1000);
+            if (existingAiComp.lastContactedAt > cutoff) {
+                return { blocked: true, reason: `COOLDOWN_INTER_MARQUES_${cooldownDays}J` };
+            }
+        }
+    }
+
+    return { blocked: false };
+}
+
+/**
+ * Multi-Source Hunter (Pôle 1 : Agents 01, 02, 03B Facebook Pro, 04 INSEE 4322B, 05 Décideurs)
+ */
+export async function discoverCandidateCompanies(params: {
+    countryCode: string;
+    cities: string[];
+    sources: string[];
+    limit: number;
+}): Promise<RawDiscoveredCompany[]> {
+    const { countryCode, cities, sources, limit } = params;
+    const discovered: RawDiscoveredCompany[] = [];
+    const seenKeys = new Set<string>();
+
+    const pushUnique = (item: RawDiscoveredCompany) => {
+        const key = (
+            item.sirenOrRegNum ||
+            extractCanonicalDomain(item.websiteUrl) ||
+            item.facebookPageUrl ||
+            `${item.name.toLowerCase().trim()}:${item.city?.toLowerCase() || ""}`
+        ).toLowerCase();
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        discovered.push(item);
+    };
+
+    const targetCities = cities.length > 0 ? cities : countryCode === "FR" ? ["Marseille", "Lyon"] : [];
+
+    // SOURCE A: Internal 37,000 French CVC Database (`CvcCompanyBase` — 0.00 €!)
+    if (countryCode === "FR" && (sources.includes("CVC_BASE_37K") || sources.length === 0)) {
+        const cityFilters = targetCities.map((c) => ({
+            ville: { contains: c.trim(), mode: "insensitive" as const },
+        }));
+
+        const rows = await prisma.cvcCompanyBase.findMany({
+            where: cityFilters.length > 0 ? { OR: cityFilters } : {},
+            take: Math.min(limit * 2, 60),
+            orderBy: { nombreAvis: "desc" },
+        });
+
+        for (const r of rows) {
+            const site = r.siteWeb?.trim() || null;
+            const isFb = site ? site.toLowerCase().includes("facebook.com") : false;
+            pushUnique({
+                name: r.nomEntreprise,
+                sirenOrRegNum: r.siren || r.siret?.slice(0, 9) || null,
+                managerName: r.nomGerant || null,
+                managerRole: r.nomGerant ? "Gérant / Dirigeant" : null,
+                email: r.email || null,
+                phone: r.telephone || null,
+                websiteUrl: isFb ? null : site,
+                facebookPageUrl: isFb ? site : null,
+                sourceCvcBaseId: r.id,
+                countryCode: "FR",
+                city: r.ville,
+                postalCode: r.codePostal,
+                departmentOrRegion: r.region || r.departement,
+                address: r.adresse,
+                googleRating: r.noteGoogle,
+                googleReviewsCount: r.nombreAvis,
+                discoveredVia: isFb ? "agent_03b_facebook_clim (Base CVC)" : "agent_02_cvc_base_37k",
+            });
+        }
+    }
+
+    // SOURCE B: Official Free French Government API `recherche-entreprises.api.gouv.fr` (Code NAF 43.22B Climatisation + Dirigeants!)
+    if (countryCode === "FR" && sources.includes("INSEE_4322B") && discovered.length < limit * 2) {
+        for (const city of targetCities.slice(0, 3)) {
+            try {
+                const url = `https://recherche-entreprises.api.gouv.fr/search?activite_principale=43.22B&etat_administratif=A&q=${encodeURIComponent(city)}&per_page=15`;
+                const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+                if (res.ok) {
+                    const data = await res.json();
+                    for (const item of data.results || []) {
+                        const dir = Array.isArray(item.dirigeants) && item.dirigeants[0] ? item.dirigeants[0] : null;
+                        const fullManager = dir
+                            ? `${dir.prenoms || ""} ${dir.nom || ""}`.trim()
+                            : null;
+                        pushUnique({
+                            name: item.nom_raison_sociale || item.nom_complet || "Entreprise CVC",
+                            sirenOrRegNum: item.siren || null,
+                            managerName: fullManager || null,
+                            managerRole: dir?.qualite || "Dirigeant",
+                            countryCode: "FR",
+                            city: item.siege?.libelle_commune || city,
+                            postalCode: item.siege?.code_postal || null,
+                            departmentOrRegion: item.siege?.departement || null,
+                            address: item.siege?.adresse || null,
+                            discoveredVia: "agent_04_insee_4322b",
+                        });
+                    }
+                }
+            } catch {
+                // Non-blocking if government API times out
+            }
+        }
+    }
+
+    // SOURCE C: Official Google Places API (New) if GOOGLE_PLACES_API_KEY is configured (works across all 12 countries + detects Facebook-only HVAC installers!)
+    const placesKey = process.env.GOOGLE_PLACES_API_KEY;
+    if (placesKey && (sources.includes("GOOGLE_MAPS") || sources.includes("FACEBOOK_PAGES"))) {
+        const queryWord =
+            countryCode === "ES"
+                ? "instalador climatización por conductos aerotermia"
+                : countryCode === "IT"
+                  ? "installazione climatizzazione canalizzata pompe di calore"
+                  : countryCode === "DE"
+                    ? "Klimaanlagen Wärmepumpen Fachbetrieb"
+                    : countryCode === "FI"
+                      ? "ilmalämpöpumppu ilmastointi asennus"
+                      : countryCode === "CA_QC"
+                        ? "installation thermopompe centrale climatisation"
+                        : countryCode === "GB" || countryCode === "US" || countryCode === "AE_QA"
+                          ? "ducted air conditioning HVAC contractor"
+                          : "installation climatisation gainable pompe à chaleur";
+
+        for (const city of targetCities.slice(0, 3)) {
+            try {
+                const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Goog-Api-Key": placesKey,
+                        "X-Goog-FieldMask":
+                            "places.id,places.displayName,places.formattedAddress,places.websiteUri,places.internationalPhoneNumber,places.rating,places.userRatingCount",
+                    },
+                    body: JSON.stringify({ textQuery: `${queryWord} ${city}`, maxResultCount: 15 }),
+                    signal: AbortSignal.timeout(6000),
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    for (const p of data.places || []) {
+                        const siteUri: string | null = p.websiteUri || null;
+                        const isFb = siteUri ? siteUri.toLowerCase().includes("facebook.com") : false;
+                        pushUnique({
+                            name: p.displayName?.text || "HVAC Contractor",
+                            googlePlaceId: p.id,
+                            phone: p.internationalPhoneNumber || null,
+                            websiteUrl: isFb ? null : siteUri,
+                            facebookPageUrl: isFb ? siteUri : null,
+                            countryCode,
+                            city,
+                            address: p.formattedAddress || null,
+                            googleRating: p.rating || null,
+                            googleReviewsCount: p.userRatingCount || null,
+                            discoveredVia: isFb
+                                ? "agent_03b_facebook_clim (Google Maps FB)"
+                                : "agent_02_google_maps",
+                        });
+                    }
+                }
+            } catch {}
+        }
+    }
+
+    // SOURCE D: Agent 03B — Public Facebook Pro HVAC Pages via Serper SERP API (if SERPER_API_KEY configured)
+    const serperKey = process.env.SERPER_API_KEY;
+    if (serperKey && sources.includes("FACEBOOK_PAGES")) {
+        for (const city of targetCities.slice(0, 2)) {
+            try {
+                const q = `site:facebook.com "climatisation" "${city}"`;
+                const r = await fetch("https://google.serper.dev/search", {
+                    method: "POST",
+                    headers: { "X-API-KEY": serperKey, "Content-Type": "application/json" },
+                    body: JSON.stringify({ q, num: 10 }),
+                    signal: AbortSignal.timeout(5000),
+                });
+                if (r.ok) {
+                    const d = await r.json();
+                    for (const org of d.organic || []) {
+                        if (org.link && org.link.includes("facebook.com/")) {
+                            const cleanTitle = String(org.title || "")
+                                .replace(/\s*[-|]\s*Facebook.*$/i, "")
+                                .trim();
+                            const snippetEmail = String(org.snippet || "").match(
+                                /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
+                            );
+                            if (cleanTitle.length > 2) {
+                                pushUnique({
+                                    name: cleanTitle,
+                                    facebookPageUrl: org.link,
+                                    email: snippetEmail ? snippetEmail[0].toLowerCase() : null,
+                                    countryCode,
+                                    city,
+                                    discoveredVia: "agent_03b_facebook_clim (SERP FB)",
+                                });
+                            }
+                        }
+                    }
+                }
+            } catch {}
+        }
+    }
+
+    return discovered.slice(0, limit * 2);
+}
+
+/**
+ * Strips hidden DOM elements, scripts, styles & prompt-injection traps before passing text to any LLM!
+ */
+function sanitizeUntrustedHtml(rawHtml: string): {
+    cleanText: string;
+    titleTag: string | null;
+    h1Tag: string | null;
+    hasMobileViewport: boolean;
+    extractedEmails: string[];
+    facebookLink: string | null;
+} {
+    const $ = cheerio.load(rawHtml);
+
+    // Prompt-Injection Firewall: remove scripts, styles, comments, and invisible hidden text traps
+    $("script, style, noscript, iframe, svg, template").remove();
+    $("[style]").each((_, el) => {
+        const st = ($(el).attr("style") || "").toLowerCase();
+        if (
+            st.includes("display:none") ||
+            st.includes("display: none") ||
+            st.includes("visibility:hidden") ||
+            st.includes("opacity:0") ||
+            st.includes("font-size:0")
+        ) {
+            $(el).remove();
+        }
+    });
+
+    const titleTag = $("title").first().text().trim() || null;
+    const h1Tag = $("h1").first().text().trim() || null;
+    const hasMobileViewport = $('meta[name="viewport"]').length > 0;
+
+    let facebookLink: string | null = null;
+    const emailSet = new Set<string>();
+
+    $("a[href]").each((_, el) => {
+        const href = ($(el).attr("href") || "").trim();
+        if (href.startsWith("mailto:")) {
+            const em = href.replace(/^mailto:/i, "").split("?")[0].trim().toLowerCase();
+            if (em.includes("@")) emailSet.add(em);
+        }
+        if (!facebookLink && href.toLowerCase().includes("facebook.com/") && !href.includes("sharer")) {
+            facebookLink = href;
+        }
+    });
+
+    const bodyText = $("body").text().replace(/\s+/g, " ").trim();
+    const regexEmails = bodyText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,8}/g) || [];
+    for (const rawEm of regexEmails) {
+        const clean = rawEm.toLowerCase();
+        if (!JUNK_EMAIL_PATTERNS.some((bad) => clean.includes(bad))) {
+            emailSet.add(clean);
+        }
+    }
+
+    return {
+        cleanText: bodyText.slice(0, 3500),
+        titleTag,
+        h1Tag,
+        hasMobileViewport,
+        extractedEmails: Array.from(emailSet),
+        facebookLink,
+    };
+}
+
+async function verifyEmailDomainMx(email: string | null): Promise<boolean> {
+    if (!email || !email.includes("@")) return false;
+    const domain = email.split("@")[1]?.trim().toLowerCase();
+    if (!domain) return false;
+    try {
+        const mx = await dns.resolveMx(domain);
+        return Array.isArray(mx) && mx.length > 0;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Pôle 2 — Safe Website, Facebook-Only & Local SEO Auditor + Free Email/MX Enricher (Agents 06, 07, 08)
+ */
+export async function auditAndEnrichCompany(
+    cand: RawDiscoveredCompany
+): Promise<AuditedCompanyResult> {
+    const nowIso = new Date().toISOString();
+    const evidences: AuditedCompanyResult["evidences"] = [];
+
+    if (cand.sirenOrRegNum) {
+        evidences.push({
+            label: "Immatriculation légale vérifiée",
+            value: cand.sirenOrRegNum,
+            sourceUrl:
+                cand.countryCode === "FR"
+                    ? `https://annuaire-entreprises.data.gouv.fr/entreprise/${cand.sirenOrRegNum}`
+                    : "Registre officiel",
+            agentCode: "agent_04_directories",
+            verifiedAt: nowIso,
+        });
+    }
+
+    if (cand.managerName) {
+        evidences.push({
+            label: "Dirigeant identifié",
+            value: cand.managerName,
+            sourceUrl: cand.sirenOrRegNum
+                ? `https://annuaire-entreprises.data.gouv.fr/entreprise/${cand.sirenOrRegNum}`
+                : "Source publique",
+            agentCode: "agent_05_decision_makers",
+            verifiedAt: nowIso,
+        });
+    }
+
+    if (cand.googleRating && cand.googleReviewsCount) {
+        evidences.push({
+            label: "Réputation Google Maps",
+            value: `${cand.googleRating}/5 (${cand.googleReviewsCount} avis)`,
+            sourceUrl: `https://www.google.com/maps/search/${encodeURIComponent(cand.name + " " + (cand.city || ""))}`,
+            agentCode: "agent_02_google_maps",
+            verifiedAt: nowIso,
+        });
+    }
+
+    let finalEmail = cand.email?.trim().toLowerCase() || null;
+    let facebookPageUrl = cand.facebookPageUrl || null;
+    let hasWebsite = false;
+    let responseTimeMs: number | null = null;
+    let ssl = false;
+    let hasMobileViewport = false;
+    let titleTag: string | null = null;
+    let h1Tag: string | null = null;
+    let mentionsCityInTitle = false;
+    let sanitizedSnippet = "";
+    const installedBrands: string[] = [];
+    const certifications: string[] = [];
+
+    if (cand.websiteUrl) {
+        const targetUrl = cand.websiteUrl.startsWith("http")
+            ? cand.websiteUrl
+            : `https://${cand.websiteUrl}`;
+        ssl = targetUrl.startsWith("https://");
+
+        try {
+            const t0 = Date.now();
+            const res = await fetch(targetUrl, {
+                headers: {
+                    "User-Agent": "Mozilla/5.0 (compatible; GainablePartnerAudit/1.0; +https://www.gainable.fr)",
+                },
+                redirect: "follow",
+                signal: AbortSignal.timeout(5500),
+            });
+            responseTimeMs = Date.now() - t0;
+
+            if (res.ok) {
+                hasWebsite = true;
+                ssl = res.url.startsWith("https://");
+                const html = await res.text();
+                const parsed = sanitizeUntrustedHtml(html);
+                sanitizedSnippet = parsed.cleanText;
+                titleTag = parsed.titleTag;
+                h1Tag = parsed.h1Tag;
+                hasMobileViewport = parsed.hasMobileViewport;
+
+                if (!facebookPageUrl && parsed.facebookLink) {
+                    facebookPageUrl = parsed.facebookLink;
+                }
+                if (!finalEmail && parsed.extractedEmails.length > 0) {
+                    finalEmail = parsed.extractedEmails[0];
+                }
+
+                // If still no email on homepage, try /contact or /mentions-legales quickly
+                if (!finalEmail) {
+                    const baseOrigin = new URL(res.url).origin;
+                    for (const subPath of ["/contact", "/nous-contacter", "/mentions-legales", "/impressum"]) {
+                        try {
+                            const subRes = await fetch(`${baseOrigin}${subPath}`, {
+                                signal: AbortSignal.timeout(3000),
+                            });
+                            if (subRes.ok) {
+                                const subParsed = sanitizeUntrustedHtml(await subRes.text());
+                                if (subParsed.extractedEmails.length > 0) {
+                                    finalEmail = subParsed.extractedEmails[0];
+                                    break;
+                                }
+                            }
+                        } catch {}
+                    }
+                }
+
+                const lowerText = sanitizedSnippet.toLowerCase();
+                for (const b of KNOWN_HVAC_BRANDS) {
+                    if (lowerText.includes(b.toLowerCase())) installedBrands.push(b);
+                }
+                for (const c of KNOWN_CERTIFICATIONS) {
+                    if (lowerText.includes(c.toLowerCase())) certifications.push(c);
+                }
+
+                if (cand.city && titleTag) {
+                    mentionsCityInTitle = titleTag.toLowerCase().includes(cand.city.toLowerCase());
+                }
+
+                evidences.push({
+                    label: "Audit technique site web",
+                    value: `Temps serveur ${responseTimeMs}ms • SSL: ${ssl ? "Oui" : "Non"} • Ville dans <title>: ${mentionsCityInTitle ? "Oui" : "Non"}`,
+                    sourceUrl: res.url,
+                    agentCode: "agent_08_seo_auditor",
+                    verifiedAt: nowIso,
+                });
+
+                if (installedBrands.length > 0) {
+                    evidences.push({
+                        label: "Marques CVC détectées sur le site",
+                        value: installedBrands.join(", "),
+                        sourceUrl: res.url,
+                        agentCode: "agent_07_website_analyzer",
+                        verifiedAt: nowIso,
+                    });
+                }
+            }
+        } catch {
+            hasWebsite = false;
+        }
+    }
+
+    const hasFacebookOnly = !hasWebsite && !!facebookPageUrl;
+    if (hasFacebookOnly && facebookPageUrl) {
+        evidences.push({
+            label: "Présence Page Facebook Pro sans site web dédié",
+            value: "Vitrine uniquement sur Facebook (invisible sur les recherches Google locales)",
+            sourceUrl: facebookPageUrl,
+            agentCode: "agent_03b_facebook_clim",
+            verifiedAt: nowIso,
+        });
+    } else if (!hasWebsite && !facebookPageUrl) {
+        evidences.push({
+            label: "Absence de site Internet dédié",
+            value: "Aucun site web indexé pour capter les demandes Google dans sa ville",
+            sourceUrl: `https://www.google.com/search?q=${encodeURIComponent(cand.name + " " + (cand.city || ""))}`,
+            agentCode: "agent_08_seo_auditor",
+            verifiedAt: nowIso,
+        });
+    }
+
+    const emailVerified = await verifyEmailDomainMx(finalEmail);
+    if (finalEmail && emailVerified) {
+        evidences.push({
+            label: "Email professionnel & serveur MX vérifiés",
+            value: finalEmail,
+            sourceUrl: `dns://${finalEmail.split("@")[1]}`,
+            agentCode: "agent_06_enrichment",
+            verifiedAt: nowIso,
+        });
+    }
+
+    const estimatedSpeedScore = !hasWebsite
+        ? null
+        : responseTimeMs && responseTimeMs > 2500
+          ? 42
+          : responseTimeMs && responseTimeMs > 1200
+            ? 64
+            : 82;
+
+    return {
+        email: finalEmail,
+        emailVerified,
+        hasWebsite,
+        hasFacebookOnly,
+        facebookPageUrl,
+        mobileSpeedScore: estimatedSpeedScore,
+        installedBrands,
+        certifications,
+        seoAudit: {
+            ssl,
+            responseTimeMs,
+            hasMobileViewport,
+            titleTag,
+            h1Tag,
+            mentionsCityInTitle,
+        },
+        evidences,
+        sanitizedSnippet,
+    };
+}

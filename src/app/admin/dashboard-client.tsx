@@ -11,7 +11,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Search, Building, Trash2, Mail, ExternalLink, Loader2, Pencil, Eye, FileText, Check, X, Shield, CheckCircle, XCircle, LogIn, LogOut, UserX, Sparkles, Globe } from "lucide-react";
 import SeoDashboard from "./seo-dashboard";
 import CommercialDashboard from "./commercial-dashboard";
-import { TrendingUp as TrendingUpIcon } from "lucide-react";
+import AiSalesDashboard from "./ai-sales-dashboard";
+import { TrendingUp as TrendingUpIcon, Bot } from "lucide-react";
 
 interface User {
     id: string;
@@ -44,7 +45,7 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
     const [users, setUsers] = useState<User[]>(initialUsers);
     const [loadingMap, setLoadingMap] = useState<Record<string, string | null>>({});
     const [filterType, setFilterType] = useState<string>("all");
-    const [activeTab, setActiveTab] = useState<"users" | "commercials" | "seo">("users");
+    const [activeTab, setActiveTab] = useState<"users" | "commercials" | "ai_sales" | "seo">("users");
     const router = useRouter();
 
     const filteredUsers = users.filter(user => {
@@ -154,6 +155,16 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
                     </Badge>
                 </button>
                 <button
+                    onClick={() => setActiveTab("ai_sales")}
+                    className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "ai_sales" ? "text-amber-600 border-b-2 border-amber-500 font-bold" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                    <Bot className="h-4 w-4 text-amber-500" />
+                    Agence Commerciale IA
+                    <Badge className="bg-amber-500 text-slate-950 font-extrabold text-[10px] px-1.5 py-0">
+                        25 Agents
+                    </Badge>
+                </button>
+                <button
                     onClick={() => setActiveTab("seo")}
                     className={`pb-3 text-sm font-semibold transition-all relative ${activeTab === "seo" ? "text-slate-900 border-b-2 border-slate-900 font-bold" : "text-slate-400 hover:text-slate-600"}`}
                 >
@@ -165,6 +176,8 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
                 <SeoDashboard experts={users.filter(u => u.expert).map(u => u.expert!)} />
             ) : activeTab === "commercials" ? (
                 <CommercialDashboard />
+            ) : activeTab === "ai_sales" ? (
+                <AiSalesDashboard />
             ) : (
                 <>
                     <div className="grid gap-4 md:grid-cols-5">
