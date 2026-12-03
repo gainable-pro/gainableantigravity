@@ -570,7 +570,7 @@ export async function auditAndEnrichCompany(
                     "User-Agent": "Mozilla/5.0 (compatible; GainablePartnerAudit/1.0; +https://www.gainable.fr)",
                 },
                 redirect: "follow",
-                signal: AbortSignal.timeout(5500),
+                signal: AbortSignal.timeout(3200),
             });
             responseTimeMs = Date.now() - t0;
 
@@ -594,10 +594,10 @@ export async function auditAndEnrichCompany(
                 // If still no email on homepage, try /contact or /mentions-legales quickly
                 if (!finalEmail) {
                     const baseOrigin = new URL(res.url).origin;
-                    for (const subPath of ["/contact", "/nous-contacter", "/mentions-legales", "/impressum"]) {
+                    for (const subPath of ["/contact", "/mentions-legales"]) {
                         try {
                             const subRes = await fetch(`${baseOrigin}${subPath}`, {
-                                signal: AbortSignal.timeout(3000),
+                                signal: AbortSignal.timeout(1800),
                             });
                             if (subRes.ok) {
                                 const subParsed = sanitizeUntrustedHtml(await subRes.text());

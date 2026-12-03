@@ -200,7 +200,7 @@ async function processRunningCampaigns(ctrl) {
             // Vérification anti-collision abonnés & commerciaux
             if (siren) {
                 const existingExp = await prisma.expert.findFirst({
-                    where: { siren: { contains: siren } },
+                    where: { siret: { startsWith: siren } },
                     select: { id: true },
                 });
                 if (existingExp) continue;

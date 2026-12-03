@@ -5,6 +5,7 @@ import { COUNTRY_PLAYBOOKS, ensureAiSalesSeeded } from "@/lib/ai-sales/market-pl
 import { runCampaignBatch } from "@/lib/ai-sales/orchestrator";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
     const admin = await verifyAdmin();

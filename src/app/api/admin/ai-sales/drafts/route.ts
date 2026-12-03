@@ -6,6 +6,7 @@ import { approveAndSendDraft } from "@/lib/ai-sales/orchestrator";
 import { runAgentLlm } from "@/lib/ai-sales/llm-router";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(req: Request) {
     const admin = await verifyAdmin();

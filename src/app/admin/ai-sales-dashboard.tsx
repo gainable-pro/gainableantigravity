@@ -40,7 +40,58 @@ const POLE_LABELS: Record<string, { title: string; color: string }> = {
     POLE_4_CLOSING: { title: "🤝 Pôle 4 : Réponses, Relances, RDV & Transfert Humain", color: "text-emerald-400" },
 };
 
+async function safeJson(res: Response): Promise<any> {
+    const text = await res.text();
+    try {
+        return text ? JSON.parse(text) : {};
+    } catch {
+        return { message: `Réponse serveur inattendue (HTTP ${res.status})` };
+    }
+}
+
+class AiSalesErrorBoundary extends React.Component<
+    { children: React.ReactNode },
+    { hasError: boolean; errorMsg: string }
+> {
+    constructor(props: { children: React.ReactNode }) {
+        super(props);
+        this.state = { hasError: false, errorMsg: "" };
+    }
+    static getDerivedStateFromError(error: any) {
+        return { hasError: true, errorMsg: error?.message || "Erreur d'affichage" };
+    }
+    render() {
+        if (this.state.hasError) {
+            return (
+                <div className="rounded-2xl bg-slate-950 text-slate-100 border border-red-800 p-6 space-y-3">
+                    <div className="text-sm font-bold text-red-400 flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4" />
+                        Une erreur d&apos;interface a été interceptée sans couper l&apos;administration
+                    </div>
+                    <p className="text-xs text-slate-300 font-mono">{this.state.errorMsg}</p>
+                    <Button
+                        size="sm"
+                        onClick={() => this.setState({ hasError: false, errorMsg: "" })}
+                        className="bg-blue-600 hover:bg-blue-500 text-white text-xs"
+                    >
+                        Réinitialiser la vue
+                    </Button>
+                </div>
+            );
+        }
+        return this.props.children;
+    }
+}
+
 export default function AiSalesDashboard() {
+    return (
+        <AiSalesErrorBoundary>
+            <AiSalesDashboardInner />
+        </AiSalesErrorBoundary>
+    );
+}
+
+function AiSalesDashboardInner() {
     const [subTab, setSubTab] = useState<SubTab>("dashboard");
     const [loading, setLoading] = useState<boolean>(true);
     const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -97,10 +148,10 @@ export default function AiSalesDashboard() {
     const loadOverview = useCallback(async () => {
         try {
             const res = await fetch("/api/admin/ai-sales/overview");
-            const data = await res.json();
-            if (res.ok) {
+            const data = await safeJson(res);
+            if (res.ok && data) {
                 setOverview(data);
-                if (data.brands?.length && !newCamp.brandId) {
+                if (Array.isArray(data.brands) && data.brands.length && !newCamp.brandId) {
                     const frBrand = data.brands.find((b: any) => b.slug === "gainable-fr") || data.brands[0];
                     setNewCamp((prev) => ({ ...prev, brandId: frBrand.id }));
                 }
@@ -113,9 +164,9 @@ export default function AiSalesDashboard() {
     const loadAgents = useCallback(async () => {
         try {
             const res = await fetch("/api/admin/ai-sales/agents");
-            const data = await res.json();
-            if (res.ok) {
-                setAgents(data.agents || []);
+            const data = await safeJson(res);
+            if (res.ok && data) {
+                setAgents(Array.isArray(data.agents) ? data.agents : []);
             }
         } catch (e) {
             console.error(e);
@@ -127,9 +178,9 @@ export default function AiSalesDashboard() {
             const res = await fetch(
                 `/api/admin/ai-sales/drafts?status=${encodeURIComponent(draftStatusFilter)}&brandSlug=${encodeURIComponent(selectedBrandFilter)}`
             );
-            const data = await res.json();
-            if (res.ok) {
-                setDrafts(data.drafts || []);
+            const data = await safeJson(res);
+            if (res.ok && data) {
+                setDrafts(Array.isArray(data.drafts) ? data.drafts : []);
             }
         } catch (e) {
             console.error(e);
@@ -141,10 +192,10 @@ export default function AiSalesDashboard() {
             const res = await fetch(
                 `/api/admin/ai-sales/crm?filter=${encodeURIComponent(crmFilter)}&country=${encodeURIComponent(crmCountry)}`
             );
-            const data = await res.json();
-            if (res.ok) {
-                setCrmProspects(data.prospects || []);
-                setSuppressions(data.suppressions || []);
+            const data = await safeJson(res);
+            if (res.ok && data) {
+                setCrmProspects(Array.isArray(data.prospects) ? data.prospects : []);
+                setSuppressions(Array.isArray(data.suppressions) ? data.suppressions : []);
             }
         } catch (e) {
             console.error(e);
@@ -199,7 +250,12 @@ export default function AiSalesDashboard() {
                         ? "🛑 Arrêt Général d'Urgence ACTIVÉ : aucun agent ni envoi ne peut s'exécuter."
                         : "✅ Arrêt d'Urgence désactivé : l'Agence Commerciale IA est prête (Mode supervisé)."
                 );
+            } else {
+                const errData = await safeJson(res);
+                notify("err", errData.message || "Erreur lors du basculement de l'arrêt d'urgence");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -216,7 +272,12 @@ export default function AiSalesDashboard() {
             if (res.ok) {
                 await loadOverview();
                 notify("ok", "Paramètres de gouvernance et budget mis à jour.");
+            } else {
+                const errData = await safeJson(res);
+                notify("err", errData.message || "Erreur mise à jour");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -235,14 +296,16 @@ export default function AiSalesDashboard() {
                     ...newCamp,
                 }),
             });
-            const data = await res.json();
+            const data = await safeJson(res);
             if (res.ok) {
                 setShowNewCampaign(false);
                 await loadOverview();
-                notify("ok", `Campagne « ${data.campaign.name} » créée en sécurité (0 envoi automatique).`);
+                notify("ok", `Campagne « ${data?.campaign?.name || newCamp.name} » créée en sécurité (0 envoi automatique).`);
             } else {
                 notify("err", data.message || "Erreur création campagne");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau lors de la création");
         } finally {
             setBusyAction(null);
         }
@@ -254,19 +317,21 @@ export default function AiSalesDashboard() {
             const res = await fetch("/api/admin/ai-sales/campaigns", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "run_batch", campaignId, batchSize: 4 }),
+                body: JSON.stringify({ action: "run_batch", campaignId, batchSize: 3 }),
             });
-            const data = await res.json();
-            if (res.ok) {
+            const data = await safeJson(res);
+            if (res.ok && data?.summary) {
                 await Promise.all([loadOverview(), loadDrafts(), loadCrm()]);
                 const s = data.summary;
                 notify(
                     "ok",
-                    `Vague terminée : ${s.discovered} analysés • ${s.excludedCollisions} doublons exclus • ${s.qualified} qualifiés • ${s.draftsCreated} brouillons prêts à valider (${s.totalCostEur.toFixed(4)} €).`
+                    `Vague terminée : ${s.discovered || 0} analysés • ${s.excludedCollisions || 0} doublons exclus • ${s.qualified || 0} qualifiés • ${s.draftsCreated || 0} brouillons prêts à valider (${Number(s.totalCostEur || 0).toFixed(4)} €).`
                 );
             } else {
                 notify("err", data.message || "Erreur lors de l'exécution de la vague");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Délai dépassé ou erreur réseau pendant la vague");
         } finally {
             setBusyAction(null);
         }
@@ -289,7 +354,12 @@ export default function AiSalesDashboard() {
                         ? "Campagne activée : votre Worker PC Local ou les vagues manuelles peuvent la traiter."
                         : "Campagne mise en pause."
                 );
+            } else {
+                const errData = await safeJson(res);
+                notify("err", errData.message || "Erreur changement de statut");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -319,14 +389,16 @@ export default function AiSalesDashboard() {
                     ...agentEditForm,
                 }),
             });
-            const data = await res.json();
+            const data = await safeJson(res);
             if (res.ok) {
                 await loadAgents();
                 setSelectedAgent(data.agent);
-                notify("ok", `Agent ${data.agent.name} mis à jour.`);
+                notify("ok", `Agent ${data.agent?.name || ""} mis à jour.`);
             } else {
                 notify("err", data.message || "Erreur sauvegarde agent");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -358,7 +430,7 @@ export default function AiSalesDashboard() {
                     customInstruction: editState?.instruction,
                 }),
             });
-            const data = await res.json();
+            const data = await safeJson(res);
             if (res.ok) {
                 await Promise.all([loadDrafts(), loadOverview(), loadCrm()]);
                 if (action === "approve_and_send") {
@@ -381,6 +453,8 @@ export default function AiSalesDashboard() {
             } else {
                 notify("err", data.message || "Erreur action brouillon");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -404,13 +478,15 @@ export default function AiSalesDashboard() {
                     commercialId,
                 }),
             });
-            const data = await res.json();
+            const data = await safeJson(res);
             if (res.ok) {
                 await Promise.all([loadCrm(), loadOverview()]);
                 notify("ok", "🤝 Prospect transféré dans l'espace CRM du commercial avec tout son dossier d'audit IA !");
             } else {
                 notify("err", data.message || "Erreur transfert commercial");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -432,7 +508,12 @@ export default function AiSalesDashboard() {
                         ? "🙋‍♂️ Vous avez repris la main manuellement : l'IA ne relancera plus ce prospect."
                         : "🤖 Pilotage IA réactivé pour ce prospect."
                 );
+            } else {
+                const errData = await safeJson(res);
+                notify("err", errData.message || "Erreur reprise en main");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -447,7 +528,7 @@ export default function AiSalesDashboard() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ action: "add_suppression", ...newSuppression }),
             });
-            const data = await res.json();
+            const data = await safeJson(res);
             if (res.ok) {
                 setNewSuppression({ email: "", domain: "", siren: "", reason: "" });
                 await loadCrm();
@@ -455,6 +536,8 @@ export default function AiSalesDashboard() {
             } else {
                 notify("err", data.message || "Erreur liste noire");
             }
+        } catch (err: any) {
+            notify("err", err?.message || "Erreur réseau");
         } finally {
             setBusyAction(null);
         }
@@ -772,11 +855,16 @@ export default function AiSalesDashboard() {
                                             }
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100"
                                         >
-                                            {Object.values(overview?.playbooks || {}).map((pb: any) => (
-                                                <option key={pb.countryCode} value={pb.countryCode}>
-                                                    {pb.flag} {pb.countryLabelFr} ({pb.availableLanguages.join("/").toUpperCase()})
-                                                </option>
-                                            ))}
+                                            {Object.values(overview?.playbooks || {}).map((pb: any) => {
+                                                const langs = Array.isArray(pb?.languages)
+                                                    ? pb.languages.join("/").toUpperCase()
+                                                    : String(pb?.defaultLanguage || "FR").toUpperCase();
+                                                return (
+                                                    <option key={pb.countryCode} value={pb.countryCode}>
+                                                        {pb.flag} {pb.countryLabelFr} ({langs})
+                                                    </option>
+                                                );
+                                            })}
                                         </select>
                                     </div>
 
@@ -999,11 +1087,11 @@ export default function AiSalesDashboard() {
                                                             </Badge>
                                                         </div>
                                                         <div className="text-xs text-slate-400">
-                                                            Pays : <strong>{c.countryCode}</strong> ({c.language.toUpperCase()}) • Villes :{" "}
-                                                            {c.targetCities?.length ? c.targetCities.join(", ") : "National"} • Sources :{" "}
-                                                            {c.sources?.join(", ")} • Prospects :{" "}
+                                                            Pays : <strong>{c.countryCode}</strong> ({String(c.language || "fr").toUpperCase()}) • Villes :{" "}
+                                                            {Array.isArray(c.targetCities) && c.targetCities.length ? c.targetCities.join(", ") : "National"} • Sources :{" "}
+                                                            {Array.isArray(c.sources) ? c.sources.join(", ") : ""} • Prospects :{" "}
                                                             <strong className="text-white">{c._count?.prospects || 0}</strong> • Dépensé :{" "}
-                                                            <strong className="text-emerald-400">{(c.spentEur || 0).toFixed(3)} €</strong>
+                                                            <strong className="text-emerald-400">{Number(c.spentEur || 0).toFixed(3)} €</strong>
                                                         </div>
                                                     </div>
 
@@ -1022,7 +1110,7 @@ export default function AiSalesDashboard() {
                                                             ) : (
                                                                 <>
                                                                     <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                                                                    Lancer une vague (4 prospects)
+                                                                    Lancer une vague (3 prospects)
                                                                 </>
                                                             )}
                                                         </Button>

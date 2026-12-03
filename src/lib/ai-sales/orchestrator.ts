@@ -102,12 +102,45 @@ export async function runCampaignBatch(params: {
     const playbook = COUNTRY_PLAYBOOKS[campaign.countryCode] || COUNTRY_PLAYBOOKS.FR;
     const effectiveMode = campaign.autonomyMode || globalCtrl?.defaultAutonomyMode || "MODE_2";
 
+    // Exclude companies already processed in this campaign so every wave fetches fresh prospects
+    const existingCampaignProspects = await prisma.aiSalesProspect.findMany({
+        where: { campaignId: campaign.id },
+        include: {
+            company: {
+                select: {
+                    name: true,
+                    canonicalDomain: true,
+                    sirenOrRegNum: true,
+                    googlePlaceId: true,
+                },
+            },
+        },
+    });
+    const seenDomains = new Set(
+        existingCampaignProspects.map((p) => p.company.canonicalDomain).filter(Boolean) as string[]
+    );
+    const seenSirens = new Set(
+        existingCampaignProspects.map((p) => p.company.sirenOrRegNum).filter(Boolean) as string[]
+    );
+    const seenNames = new Set(
+        existingCampaignProspects.map((p) => p.company.name.toLowerCase().trim())
+    );
+
     // STEP 1..3: Discover candidate HVAC companies
-    const rawCandidates = await discoverCandidateCompanies({
+    const rawCandidatesAll = await discoverCandidateCompanies({
         countryCode: campaign.countryCode,
         cities: campaign.targetCities,
         sources: campaign.sources,
-        limit: batchSize,
+        limit: batchSize + existingCampaignProspects.length + 5,
+    });
+
+    const rawCandidates = rawCandidatesAll.filter((c) => {
+        const dom = extractCanonicalDomain(c.websiteUrl);
+        const sir = c.sirenOrRegNum?.replace(/\s+/g, "") || null;
+        if (dom && seenDomains.has(dom)) return false;
+        if (sir && seenSirens.has(sir)) return false;
+        if (seenNames.has(c.name.toLowerCase().trim())) return false;
+        return true;
     });
 
     const summary = {
@@ -201,18 +234,21 @@ Réponds UNIQUEMENT en JSON valide:
 
         const domain = extractCanonicalDomain(cand.websiteUrl);
 
-        // Upsert Company in Unified CRM
-        let companyRecord = domain
-            ? await prisma.aiSalesCompany.findUnique({ where: { canonicalDomain: domain } })
-            : cand.sirenOrRegNum
-              ? await prisma.aiSalesCompany.findUnique({
-                    where: { sirenOrRegNum: cand.sirenOrRegNum },
-                })
-              : null;
+        const cleanSiren = cand.sirenOrRegNum?.replace(/\s+/g, "") || null;
+        const companyLookupOr: any[] = [];
+        if (domain) companyLookupOr.push({ canonicalDomain: domain });
+        if (cleanSiren) companyLookupOr.push({ sirenOrRegNum: cleanSiren });
+        if (cand.googlePlaceId) companyLookupOr.push({ googlePlaceId: cand.googlePlaceId });
+
+        // Upsert Company in Unified CRM safely across all unique keys
+        let companyRecord =
+            companyLookupOr.length > 0
+                ? await prisma.aiSalesCompany.findFirst({ where: { OR: companyLookupOr } })
+                : null;
 
         const companyData = {
-            canonicalDomain: domain,
-            sirenOrRegNum: cand.sirenOrRegNum || undefined,
+            canonicalDomain: domain || undefined,
+            sirenOrRegNum: cleanSiren || undefined,
             facebookPageUrl: audit.facebookPageUrl,
             googlePlaceId: cand.googlePlaceId || undefined,
             sourceCvcBaseId: cand.sourceCvcBaseId || undefined,
