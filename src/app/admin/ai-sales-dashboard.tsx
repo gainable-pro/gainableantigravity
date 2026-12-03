@@ -33,6 +33,21 @@ import {
 
 type SubTab = "dashboard" | "orgchart" | "logs" | "validation" | "crm" | "comms";
 
+const DEFAULT_CITIES_BY_COUNTRY: Record<string, string> = {
+    FR: "Marseille, Aix-en-Provence, Lyon, Bordeaux",
+    MA: "Casablanca, Rabat, Marrakech, Tanger, Agadir",
+    BE: "Bruxelles, Liège, Namur, Charleroi",
+    CH: "Genève, Lausanne, Fribourg, Sion",
+    ES: "Madrid, Barcelona, Valencia, Málaga",
+    IT: "Milano, Roma, Torino, Bologna",
+    FI: "Helsinki, Espoo, Tampere, Turku",
+    DE: "München, Frankfurt, Berlin, Hamburg",
+    GB: "London, Manchester, Birmingham, Leeds",
+    US: "Miami, Houston, Phoenix, Dallas",
+    CA_QC: "Montréal, Québec, Laval, Gatineau",
+    AE_QA: "Dubai, Abu Dhabi, Doha",
+};
+
 const POLE_LABELS: Record<string, { title: string; color: string }> = {
     POLE_1_SOURCING: { title: "🔎 Pôle 1 : Chasseurs, Facebook Clim & Enrichissement", color: "text-sky-400" },
     POLE_2_AUDIT: { title: "🔬 Pôle 2 : Audit Web, SEO Local & Scoring ICP", color: "text-violet-400" },
@@ -321,12 +336,23 @@ function AiSalesDashboardInner() {
             });
             const data = await safeJson(res);
             if (res.ok && data?.summary) {
-                await Promise.all([loadOverview(), loadDrafts(), loadCrm()]);
                 const s = data.summary;
-                notify(
-                    "ok",
-                    `Vague terminée : ${s.discovered || 0} analysés • ${s.excludedCollisions || 0} doublons exclus • ${s.qualified || 0} qualifiés • ${s.draftsCreated || 0} brouillons prêts à valider (${Number(s.totalCostEur || 0).toFixed(4)} €).`
-                );
+                await Promise.all([loadOverview(), loadDrafts(), loadCrm()]);
+                if ((s.discovered || 0) === 0) {
+                    notify(
+                        "err",
+                        "Aucun nouveau prospect trouvé sur cette requête : élargissez les villes ciblées ou réessayez."
+                    );
+                } else {
+                    notify(
+                        "ok",
+                        `✅ Vague terminée : ${s.discovered || 0} entreprises analysées • ${s.excludedCollisions || 0} doublons exclus • ${s.qualified || 0} qualifiées • ${s.draftsCreated || 0} brouillons prêts à valider (${Number(s.totalCostEur || 0).toFixed(4)} €).`
+                    );
+                    if ((s.draftsCreated || 0) > 0) {
+                        setDraftStatusFilter("PENDING");
+                        setSubTab("validation");
+                    }
+                }
             } else {
                 notify("err", data.message || "Erreur lors de l'exécution de la vague");
             }
@@ -835,7 +861,23 @@ function AiSalesDashboardInner() {
                                         <label className="block text-slate-400 mb-1">Marque commerciale</label>
                                         <select
                                             value={newCamp.brandId}
-                                            onChange={(e) => setNewCamp({ ...newCamp, brandId: e.target.value })}
+                                            onChange={(e) => {
+                                                const nextBrandId = e.target.value;
+                                                const b = (overview?.brands || []).find((x: any) => x.id === nextBrandId);
+                                                const cc = b?.defaultCountry || newCamp.countryCode;
+                                                const pb = overview?.playbooks?.[cc];
+                                                setNewCamp({
+                                                    ...newCamp,
+                                                    brandId: nextBrandId,
+                                                    countryCode: cc,
+                                                    name: `Chasse Climatisation & Pages Facebook — ${pb?.countryLabelFr || cc}`,
+                                                    targetCities: DEFAULT_CITIES_BY_COUNTRY[cc] || newCamp.targetCities,
+                                                    sources:
+                                                        cc === "FR"
+                                                            ? ["CVC_BASE_37K", "INSEE_4322B", "FACEBOOK_PAGES"]
+                                                            : ["FACEBOOK_PAGES", "GOOGLE_MAPS"],
+                                                });
+                                            }}
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100"
                                         >
                                             {(overview?.brands || []).map((b: any) => (
@@ -850,9 +892,20 @@ function AiSalesDashboardInner() {
                                         <label className="block text-slate-400 mb-1">Marché &amp; Playbook Culturel Natif</label>
                                         <select
                                             value={newCamp.countryCode}
-                                            onChange={(e) =>
-                                                setNewCamp({ ...newCamp, countryCode: e.target.value })
-                                            }
+                                            onChange={(e) => {
+                                                const cc = e.target.value;
+                                                const pb = overview?.playbooks?.[cc];
+                                                setNewCamp({
+                                                    ...newCamp,
+                                                    countryCode: cc,
+                                                    name: `Chasse Climatisation & Pages Facebook — ${pb?.countryLabelFr || cc}`,
+                                                    targetCities: DEFAULT_CITIES_BY_COUNTRY[cc] || newCamp.targetCities,
+                                                    sources:
+                                                        cc === "FR"
+                                                            ? ["CVC_BASE_37K", "INSEE_4322B", "FACEBOOK_PAGES"]
+                                                            : ["FACEBOOK_PAGES", "GOOGLE_MAPS"],
+                                                });
+                                            }}
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100"
                                         >
                                             {Object.values(overview?.playbooks || {}).map((pb: any) => {

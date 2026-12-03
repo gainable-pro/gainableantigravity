@@ -45,12 +45,12 @@ export async function POST(req: Request) {
                     status: "DRAFT",
                     autonomyMode: autonomyMode === "MODE_1" ? "MODE_1" : "MODE_2",
                     countryCode,
-                    targetCities: Array.isArray(targetCities)
-                        ? targetCities.map((c: string) => c.trim()).filter(Boolean)
-                        : String(targetCities || "")
-                              .split(",")
-                              .map((c) => c.trim())
-                              .filter(Boolean),
+                    targetCities: (Array.isArray(targetCities)
+                        ? targetCities.flatMap((c: string) => String(c || "").split(/[,;\n]+|\s{2,}/))
+                        : String(targetCities || "").split(/[,;\n]+|\s{2,}/)
+                    )
+                        .map((c: string) => c.trim())
+                        .filter(Boolean),
                     language: language || playbook.defaultLanguage,
                     sources: Array.isArray(sources) && sources.length > 0 ? sources : ["CVC_BASE_37K"],
                     includeNoWebsite: Boolean(includeNoWebsite),

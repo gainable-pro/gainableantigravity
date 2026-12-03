@@ -2,6 +2,7 @@ import dns from "dns/promises";
 import fs from "fs";
 import path from "path";
 import * as cheerio from "cheerio";
+import OpenAI from "openai";
 import { prisma } from "@/lib/prisma";
 
 export interface RawDiscoveredCompany {
@@ -227,6 +228,29 @@ export async function checkDeduplicationShield(
     return { blocked: false };
 }
 
+function normalizeTargetCities(rawCities: string[], countryCode: string, fallback: string[]): string[] {
+    const splitItems = rawCities
+        .flatMap((entry) => String(entry || "").split(/[,;\n]+|\s{2,}/))
+        .flatMap((token) => {
+            const clean = token.trim();
+            if (
+                countryCode === "MA" &&
+                /\b(casablanca|rabat|marrakech|tanger|agadir|fes|fès|meknes|meknès|kenitra|tetouan|oujda|mohammedia)\b/i.test(
+                    clean
+                ) &&
+                clean.includes(" ") &&
+                !/^(el\s+jadida|beni\s+mellal|ait\s+melloul|dar\s+bouazza)$/i.test(clean)
+            ) {
+                return clean.split(/\s+/);
+            }
+            return [clean];
+        })
+        .map((c) => c.trim())
+        .filter((c) => c.length >= 2);
+
+    return splitItems.length > 0 ? Array.from(new Set(splitItems)) : fallback;
+}
+
 /**
  * Multi-Source Hunter (Pôle 1 : Agents 01, 02, 03B Facebook Pro, 04 INSEE 4322B, 05 Décideurs)
  */
@@ -235,8 +259,11 @@ export async function discoverCandidateCompanies(params: {
     cities: string[];
     sources: string[];
     limit: number;
+    excludedNames?: string[];
+    campaignId?: string;
+    brandSlug?: string;
 }): Promise<RawDiscoveredCompany[]> {
-    const { countryCode, cities, sources, limit } = params;
+    const { countryCode, cities, sources, limit, excludedNames = [], campaignId, brandSlug } = params;
     const discovered: RawDiscoveredCompany[] = [];
     const seenKeys = new Set<string>();
 
@@ -266,8 +293,11 @@ export async function discoverCandidateCompanies(params: {
         CA_QC: ["Montréal", "Québec"],
         AE_QA: ["Dubai", "Doha"],
     };
-    const targetCities =
-        cities.length > 0 ? cities : defaultCityByCountry[countryCode] || ["Marseille"];
+    const targetCities = normalizeTargetCities(
+        cities,
+        countryCode,
+        defaultCityByCountry[countryCode] || ["Marseille"]
+    );
 
     // SOURCE A: Internal 34,165 French CVC Database (`CvcCompanyBase` — 0.00 €, 5,595+ direct emails!)
     if (countryCode === "FR" && (sources.includes("CVC_BASE_37K") || sources.length === 0)) {
@@ -450,102 +480,155 @@ export async function discoverCandidateCompanies(params: {
         }
     }
 
-    // SOURCE E: Free 0 € Public Search Fallback (Facebook Pro AC pages & International HVAC websites when Serper/Places keys are not set)
+    // SOURCE E: Live Cloud Web & Facebook Pro Search via Official OpenAI `web_search_preview`
+    // Works across ALL 12 countries (Morocco MA, Spain ES, Italy IT, Germany DE, Finland FI, UK, USA, Quebec, UAE/Qatar, BE, CH, FR)
+    // using your existing OPENAI_API_KEY without needing Google Places or Serper keys!
+    const openaiKey = process.env.OPENAI_API_KEY;
     if (
-        !serperKey &&
-        !placesKey &&
-        (sources.includes("FACEBOOK_PAGES") || countryCode !== "FR" || discovered.length < limit)
+        openaiKey &&
+        (countryCode !== "FR" || sources.includes("FACEBOOK_PAGES") || discovered.length < limit)
     ) {
-        const localKeyword =
-            countryCode === "ES"
-                ? "climatizacion conductos instalador"
-                : countryCode === "IT"
-                  ? "installazione climatizzazione canalizzata"
-                  : countryCode === "DE"
-                    ? "Klimatechnik Wärmepumpen Fachbetrieb"
-                    : countryCode === "FI"
-                      ? "ilmalämpöpumppu asennus"
-                      : countryCode === "GB" || countryCode === "US" || countryCode === "AE_QA"
-                        ? "ducted air conditioning installer"
-                        : countryCode === "CA_QC"
-                          ? "installation thermopompe climatisation"
-                          : "installation climatisation";
+        const countrySearchLabel: Record<string, string> = {
+            MA: "Maroc (entreprises d'installation climatisation, gainable, VRV, génie climatique, froid et climatisation)",
+            FR: "France (installateurs climatisation, pompe à chaleur, gainable, petites sociétés clim et pages Facebook Pro)",
+            BE: "Belgique (installateurs climatisation, HVAC, pompe à chaleur)",
+            CH: "Suisse romande (installateurs climatisation, ventilation, CVC, pompe à chaleur)",
+            ES: "España (empresas instaladoras de climatización por conductos, aerotermia, aire acondicionado)",
+            IT: "Italia (aziende installazione climatizzazione canalizzata, pompe di calore, termoidraulica)",
+            DE: "Deutschland (Klimatechnik, Klimaanlagen, Wärmepumpen Fachbetrieb)",
+            FI: "Suomi Finland (ilmalämpöpumppu, ilmanvaihto, LVI asennus)",
+            GB: "United Kingdom (ducted air conditioning & HVAC installation contractors)",
+            US: "United States (HVAC & ducted air conditioning installation contractors)",
+            CA_QC: "Québec Canada (installateurs thermopompe centrale, climatisation et chauffage)",
+            AE_QA: "UAE & Qatar (MEP & concealed ducted air conditioning HVAC contractors)",
+        };
 
-        for (const city of targetCities.slice(0, 2)) {
-            const queries = [
-                ...(sources.includes("FACEBOOK_PAGES")
-                    ? [{ q: `site:facebook.com ${localKeyword} ${city}`, fbMode: true }]
-                    : []),
-                ...(countryCode !== "FR" ? [{ q: `${localKeyword} ${city}`, fbMode: false }] : []),
-            ];
+        const citiesLabel = targetCities.slice(0, 5).join(", ");
+        const avoidClause =
+            excludedNames.length > 0
+                ? `\nIMPORTANT : N'inclus AUCUNE de ces entreprises déjà analysées : ${excludedNames.slice(0, 30).join(", ")}.`
+                : "";
+        const fbInstruction = sources.includes("FACEBOOK_PAGES")
+            ? "Inclus à la fois des entreprises ayant un site web ET de petites sociétés d'installation de climatisation ayant une page Facebook Pro (facebook.com/...)."
+            : "Privilégie les entreprises disposant d'un site web officiel actif et d'un email ou téléphone de contact.";
 
-            for (const qItem of queries) {
-                try {
-                    const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(qItem.q)}`;
-                    const resp = await fetch(ddgUrl, {
-                        headers: {
-                            "User-Agent":
-                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-                        },
-                        signal: AbortSignal.timeout(4000),
-                    });
-                    if (resp.ok) {
-                        const $ = cheerio.load(await resp.text());
-                        $(".result").each((_, el) => {
-                            const title = $(el).find(".result__a").first().text().trim();
-                            let rawHref = $(el).find(".result__a").first().attr("href") || "";
-                            const uddgMatch = rawHref.match(/[?&]uddg=([^&]+)/);
-                            if (uddgMatch) {
-                                try {
-                                    rawHref = decodeURIComponent(uddgMatch[1]);
-                                } catch {}
-                            }
-                            const snippet = $(el).find(".result__snippet").text();
-                            const emMatch = snippet.match(
-                                /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
-                            );
-                            if (!title || !rawHref.startsWith("http")) return;
+        const tSearch = Date.now();
+        try {
+            const client = new OpenAI({ apiKey: openaiKey });
+            const targetCount = Math.min(Math.max(limit + 3, 5), 8);
+            const webRes = await client.responses.create({
+                model: "gpt-4o-mini",
+                tools: [{ type: "web_search_preview" }],
+                input: `Recherche sur le web ${targetCount} entreprises RÉELLES et actives spécialisées en installation de climatisation / CVC dans le marché : ${countrySearchLabel[countryCode] || countryCode}, situées dans les villes : ${citiesLabel}.
+${fbInstruction}
+Exclus strictement les annuaires (PagesJaunes, Telecontact, Kerix, Yelp, StarOfService, Gainable, DuctedExpert) et les fabricants mondiaux (Daikin officiel, Carrier officiel) : ne retourne QUE des installateurs / intégrateurs CVC locaux.${avoidClause}
 
-                            const isFb = rawHref.toLowerCase().includes("facebook.com/");
-                            if (qItem.fbMode && !isFb) return;
-                            if (
-                                !isFb &&
-                                (rawHref.includes("pagesjaunes") ||
-                                    rawHref.includes("yelp.") ||
-                                    rawHref.includes("tripadvisor") ||
-                                    rawHref.includes("wikipedia") ||
-                                    rawHref.includes("linkedin.com") ||
-                                    rawHref.includes("gainable.") ||
-                                    rawHref.includes("ductedexpert."))
-                            ) {
-                                return;
-                            }
+Réponds UNIQUEMENT par un tableau JSON strict (sans texte avant ni après) au format :
+[
+  {
+    "name": "Nom exact de l'entreprise",
+    "city": "Ville",
+    "managerName": "Nom du gérant si visible ou null",
+    "websiteUrl": "https://... ou null",
+    "facebookPageUrl": "https://www.facebook.com/... ou null",
+    "email": "email professionnel trouvé ou null",
+    "phone": "téléphone trouvé ou null"
+  }
+]`,
+            });
 
-                            const cleanName = title
-                                .replace(/\s*[-|•]\s*(Facebook|Accueil|Home).*$/i, "")
-                                .trim()
-                                .slice(0, 90);
-                            if (cleanName.length > 2) {
-                                pushUnique({
-                                    name: cleanName,
-                                    websiteUrl: isFb ? null : rawHref,
-                                    facebookPageUrl: isFb ? rawHref : null,
-                                    email: emMatch ? emMatch[0].toLowerCase() : null,
-                                    countryCode,
-                                    city,
-                                    discoveredVia: isFb
-                                        ? "agent_03b_facebook_clim (Web FB 0€)"
-                                        : "agent_01_google_serp (Web 0€)",
-                                });
-                            }
+            const rawOut = (webRes.output_text || "").trim();
+            const jsonMatch = rawOut.match(/\[[\s\S]*\]/);
+            if (jsonMatch) {
+                const parsedList = JSON.parse(jsonMatch[0]);
+                if (Array.isArray(parsedList)) {
+                    for (const item of parsedList) {
+                        if (!item?.name || String(item.name).trim().length < 2) continue;
+                        const wUrl = item.websiteUrl && String(item.websiteUrl).startsWith("http")
+                            ? String(item.websiteUrl).trim()
+                            : null;
+                        const fbUrl =
+                            item.facebookPageUrl && String(item.facebookPageUrl).includes("facebook.com")
+                                ? String(item.facebookPageUrl).trim()
+                                : wUrl && wUrl.toLowerCase().includes("facebook.com")
+                                  ? wUrl
+                                  : null;
+                        const cleanWeb = fbUrl && wUrl === fbUrl ? null : wUrl;
+
+                        // Filter out directories just in case
+                        if (
+                            cleanWeb &&
+                            /(telecontact|kerix|pagesjaunes|yelp|tripadvisor|wikipedia|linkedin\.com|gainable\.|ductedexpert\.)/i.test(
+                                cleanWeb
+                            )
+                        ) {
+                            continue;
+                        }
+
+                        pushUnique({
+                            name: String(item.name).trim().slice(0, 100),
+                            managerName: item.managerName ? String(item.managerName).trim() : null,
+                            email:
+                                item.email && String(item.email).includes("@")
+                                    ? String(item.email).trim().toLowerCase()
+                                    : null,
+                            phone: item.phone ? String(item.phone).trim() : null,
+                            websiteUrl: cleanWeb,
+                            facebookPageUrl: fbUrl,
+                            countryCode,
+                            city: item.city ? String(item.city).trim() : targetCities[0] || null,
+                            discoveredVia: fbUrl && !cleanWeb
+                                ? "agent_03b_facebook_clim (Recherche Web Live)"
+                                : "agent_01_google_serp (Recherche Web Live)",
                         });
                     }
-                } catch {}
+                }
             }
+
+            // Log telemetry run for Pôle 1 Chasseur
+            const searchAgent = await prisma.aiSalesAgentConfig.findUnique({
+                where: {
+                    code: sources.includes("FACEBOOK_PAGES")
+                        ? "agent_03b_facebook_clim"
+                        : "agent_01_google_serp",
+                },
+            });
+            if (searchAgent) {
+                const searchCostEur = 0.012;
+                await Promise.all([
+                    prisma.aiSalesAgentRun.create({
+                        data: {
+                            agentId: searchAgent.id,
+                            campaignId,
+                            brandSlug,
+                            missionSummary: `Chasse Web & Facebook Live (${countryCode} — ${citiesLabel}) : ${discovered.length} entreprises trouvées`,
+                            status: "SUCCEEDED",
+                            toolsUsed: ["openai_web_search_live", "anti_directory_filter"],
+                            sourcesConsulted: discovered
+                                .map((d) => d.websiteUrl || d.facebookPageUrl || d.name)
+                                .slice(0, 6),
+                            justificationFr: `Recherche temps réel d'installateurs climatisation sur ${citiesLabel} (${countryCode}).`,
+                            costEur: searchCostEur,
+                            durationMs: Date.now() - tSearch,
+                            executedOn: "CLOUD",
+                        },
+                    }),
+                    prisma.aiSalesAgentConfig.update({
+                        where: { id: searchAgent.id },
+                        data: {
+                            missionsCount: { increment: 1 },
+                            spentTodayEur: { increment: searchCostEur },
+                            lastRunAt: new Date(),
+                        },
+                    }),
+                ]);
+            }
+        } catch (err) {
+            console.error("[AI Sales Live Web Search Error]", err);
         }
     }
 
-    return discovered.slice(0, limit * 2);
+    return discovered.slice(0, Math.max(limit * 2, 8));
 }
 
 /**

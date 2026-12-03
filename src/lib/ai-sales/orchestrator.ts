@@ -131,7 +131,10 @@ export async function runCampaignBatch(params: {
         countryCode: campaign.countryCode,
         cities: campaign.targetCities,
         sources: campaign.sources,
-        limit: batchSize + existingCampaignProspects.length + 5,
+        limit: batchSize + 3,
+        excludedNames: Array.from(seenNames),
+        campaignId: campaign.id,
+        brandSlug: campaign.brand.slug,
     });
 
     const rawCandidates = rawCandidatesAll.filter((c) => {
