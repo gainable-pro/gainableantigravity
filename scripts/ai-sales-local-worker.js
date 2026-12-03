@@ -22,6 +22,7 @@ require("dotenv").config({ path: path.resolve(__dirname, "..", ".env.local") });
 require("dotenv").config({ path: path.resolve(__dirname, "..", ".env") });
 
 const { PrismaClient } = require("@prisma/client");
+const OpenAI = require("openai");
 const prisma = new PrismaClient();
 
 const IS_ONCE = process.argv.includes("--once");
@@ -184,13 +185,35 @@ async function processRunningCampaigns(ctrl) {
     for (const camp of runningCampaigns) {
         console.log(`🔎 Traitement local de la campagne : "${camp.name}" (${camp.countryCode})...`);
 
-        // Source gratuite interne 37k CVC France
-        const cityFilter = camp.targetCities?.[0];
-        const rows = await prisma.cvcCompanyBase.findMany({
-            where: cityFilter ? { ville: { contains: cityFilter, mode: "insensitive" } } : {},
-            take: 3,
-            orderBy: { updatedAt: "desc" },
-        });
+        let rows = [];
+        if (camp.countryCode === "FR") {
+            const cityFilter = camp.targetCities?.[0];
+            rows = await prisma.cvcCompanyBase.findMany({
+                where: cityFilter ? { ville: { contains: cityFilter, mode: "insensitive" } } : {},
+                take: 3,
+                orderBy: { updatedAt: "desc" },
+            });
+        } else if (process.env.OPENAI_API_KEY) {
+            // Recherche Web & Facebook Live pour le Maroc et les 11 autres marchés internationaux
+            const existingPros = await prisma.aiSalesProspect.findMany({
+                where: { campaignId: camp.id },
+                include: { company: { select: { name: true } } },
+            });
+            const avoidNames = existingPros.map((p) => p.company.name).join(", ");
+            const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+            const citiesStr = (camp.targetCities || []).join(", ") || camp.countryCode;
+            const wsRes = await openai.responses.create({
+                model: "gpt-4o-mini",
+                tools: [{ type: "web_search_preview" }],
+                input: `Recherche sur le web 3 entreprises RÉELLES d'installation de climatisation / CVC situées à ${citiesStr} (pays: ${camp.countryCode}), hors annuaires.${avoidNames ? ` N'inclus PAS : ${avoidNames}.` : ""} Réponds UNIQUEMENT en JSON: [{"nomEntreprise":"...","ville":"...","siteWeb":"https://...","email":"...","telephone":"..."}]`,
+            });
+            const match = (wsRes.output_text || "").match(/\[[\s\S]*\]/);
+            if (match) {
+                try {
+                    rows = JSON.parse(match[0]);
+                } catch {}
+            }
+        }
 
         for (const r of rows) {
             const siren = r.siren ? r.siren.replace(/\D/g, "") : null;

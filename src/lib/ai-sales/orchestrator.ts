@@ -76,14 +76,34 @@ function buildBrandedHtmlEmail(params: {
  * - MODE_2 (Default): Also runs Pôle 3 (Strategy + Native Market Copywriting + Video Embed + French Mirror + Supervisor QA)
  *   and queues drafts strictly in `humanStatus = "PENDING"` (0 emails sent without human click!).
  */
+export interface LiveAgentProgressEvent {
+    ts: string;
+    agentCode: string;
+    agentLabel: string;
+    step: "START" | "DISCOVERY" | "SHIELD" | "AUDIT" | "SCORE" | "DRAFT" | "DONE" | "ERROR";
+    message: string;
+    url?: string | null;
+    costEur?: number;
+    summary?: any;
+}
+
 export async function runCampaignBatch(params: {
     campaignId: string;
     batchSize?: number;
     executedOn?: "CLOUD" | "LOCAL_PC";
+    onProgress?: (ev: LiveAgentProgressEvent) => void;
 }) {
     await ensureAiSalesSeeded();
 
-    const batchSize = Math.min(Math.max(params.batchSize || 5, 1), 15);
+    const emit = (ev: Omit<LiveAgentProgressEvent, "ts">) => {
+        if (params.onProgress) {
+            try {
+                params.onProgress({ ts: new Date().toLocaleTimeString("fr-FR"), ...ev });
+            } catch {}
+        }
+    };
+
+    const batchSize = Math.min(Math.max(params.batchSize || 3, 1), 15);
     const executedOn = params.executedOn || "CLOUD";
 
     const [globalCtrl, campaign] = await Promise.all([
@@ -101,6 +121,13 @@ export async function runCampaignBatch(params: {
 
     const playbook = COUNTRY_PLAYBOOKS[campaign.countryCode] || COUNTRY_PLAYBOOKS.FR;
     const effectiveMode = campaign.autonomyMode || globalCtrl?.defaultAutonomyMode || "MODE_2";
+
+    emit({
+        agentCode: "dir_cso",
+        agentLabel: "👑 Directeur Commercial IA",
+        step: "START",
+        message: `Démarrage mission sur ${playbook.flag} ${playbook.countryLabelFr} (${campaign.targetCities.join(", ") || "National"}) • Marque : ${campaign.brand.name} • Mode : ${effectiveMode}`,
+    });
 
     // Exclude companies already processed in this campaign so every wave fetches fresh prospects
     const existingCampaignProspects = await prisma.aiSalesProspect.findMany({
@@ -126,6 +153,13 @@ export async function runCampaignBatch(params: {
         existingCampaignProspects.map((p) => p.company.name.toLowerCase().trim())
     );
 
+    emit({
+        agentCode: "agent_01_google_serp",
+        agentLabel: "🔎 Pôle 1 — Agents Chasseurs Web & Facebook Clim",
+        step: "DISCOVERY",
+        message: `Recherche en direct d'installateurs de climatisation sur [${campaign.targetCities.join(", ")}] (${ existingCampaignProspects.length } déjà en base ignorés)...`,
+    });
+
     // STEP 1..3: Discover candidate HVAC companies
     const rawCandidatesAll = await discoverCandidateCompanies({
         countryCode: campaign.countryCode,
@@ -144,6 +178,19 @@ export async function runCampaignBatch(params: {
         if (sir && seenSirens.has(sir)) return false;
         if (seenNames.has(c.name.toLowerCase().trim())) return false;
         return true;
+    });
+
+    emit({
+        agentCode: "agent_03b_facebook_clim",
+        agentLabel: "🔎 Pôle 1 — Résultat Chasse",
+        step: "DISCOVERY",
+        message:
+            rawCandidates.length > 0
+                ? `${rawCandidates.length} entreprises réelles identifiées : ${rawCandidates
+                      .slice(0, batchSize + 1)
+                      .map((c) => `${c.name} (${c.city || campaign.countryCode})`)
+                      .join(", ")}`
+                : "Aucune nouvelle entreprise trouvée sur cette requête.",
     });
 
     const summary = {
@@ -171,14 +218,42 @@ export async function runCampaignBatch(params: {
                 name: cand.name,
                 status: `EXCLU (${shield.reason})`,
             });
+            emit({
+                agentCode: "agent_20_compliance",
+                agentLabel: "🛡️ Bouclier Anti-Collision",
+                step: "SHIELD",
+                message: `Exclu automatiquement : ${cand.name} (${shield.reason})`,
+            });
             continue;
         }
+
+        emit({
+            agentCode: "agent_07_website_analyzer",
+            agentLabel: "🔬 Agents 06/07/08 — Audit Web, SEO & DNS MX",
+            step: "AUDIT",
+            message: `Audit technique en direct de « ${cand.name} » (${cand.websiteUrl || cand.facebookPageUrl || cand.city || "fiche locale"})...`,
+            url: cand.websiteUrl || cand.facebookPageUrl || null,
+        });
 
         // STEP 4..8: Audit Website / Facebook Page / Local SEO / DNS MX
         const audit = await auditAndEnrichCompany(cand);
         if (!campaign.includeNoWebsite && !audit.hasWebsite && !audit.hasFacebookOnly) {
             continue;
         }
+
+        emit({
+            agentCode: "agent_08_seo_auditor",
+            agentLabel: "🔬 Résultat Audit & Serveur Mail",
+            step: "AUDIT",
+            message: `${cand.name} → ${
+                audit.hasWebsite
+                    ? `Site audité (${audit.seoAudit.responseTimeMs || "OK"}ms, SSL: ${audit.seoAudit.ssl ? "Oui" : "Non"}${audit.installedBrands.length ? `, Marques: ${audit.installedBrands.join("/")}` : ""})`
+                    : audit.hasFacebookOnly
+                      ? "📱 Page Facebook Pro détectée (sans site web Google !)"
+                      : "Pas de site web dédié"
+            } • Email : ${audit.email ? `${audit.email} (MX ${audit.emailVerified ? "VÉRIFIÉ ✅" : "non confirmé"})` : "Téléphone / Approche directe"}`,
+            url: cand.websiteUrl || audit.facebookPageUrl || null,
+        });
 
         // STEP 9..10: Qualification, Pain Points & ICP Scoring (Agents 09 & 10)
         const scoringCall = await runAgentLlm<{
@@ -291,6 +366,14 @@ Réponds UNIQUEMENT en JSON valide:
 
         const isQualified = icpScore >= campaign.minQualificationScore;
         if (isQualified) summary.qualified++;
+
+        emit({
+            agentCode: "agent_10_qualifier",
+            agentLabel: "🎯 Agent 10 — Qualification & Scoring ICP",
+            step: "SCORE",
+            message: `${cand.name} : Score ICP ${icpScore}/100 (${isQualified ? "QUALIFIÉ ✅" : "Sous le seuil"}) — ${rationaleFr}`,
+            costEur: scoringCall.costEur,
+        });
 
         const prospect = await prisma.aiSalesProspect.upsert({
             where: {
@@ -466,6 +549,14 @@ Réponds UNIQUEMENT en JSON valide :
                 status: `PRÊT À VALIDER (${channel})`,
                 score: icpScore,
             });
+
+            emit({
+                agentCode: supervisorCode,
+                agentLabel: `✍️ Agent 12 & 🛡️ Superviseur (${playbook.flag})`,
+                step: "DRAFT",
+                message: `Brouillon ${channel} prêt pour « ${cand.name} » — Objet : « ${d.subjectOriginal} » (Score QA Superviseur : ${d.supervisorScore || 94}/100) → Placé en Validation Humaine !`,
+                costEur: writerCall.costEur,
+            });
         }
     }
 
@@ -475,6 +566,14 @@ Réponds UNIQUEMENT en JSON valide :
             data: { spentEur: { increment: summary.totalCostEur } },
         });
     }
+
+    emit({
+        agentCode: "dir_cso",
+        agentLabel: "👑 Directeur Commercial IA",
+        step: "DONE",
+        message: `Vague terminée : ${summary.discovered} entreprises analysées, ${summary.qualified} qualifiées, ${summary.draftsCreated} messages prêts à valider (${summary.totalCostEur.toFixed(4)} €).`,
+        summary,
+    });
 
     return summary;
 }

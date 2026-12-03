@@ -140,6 +140,21 @@ function AiSalesDashboardInner() {
     const [transferRepMap, setTransferRepMap] = useState<Record<string, string>>({});
     const [newSuppression, setNewSuppression] = useState({ email: "", domain: "", siren: "", reason: "" });
 
+    // Live Real-Time Agent Stream Console state
+    const [liveStreamLogs, setLiveStreamLogs] = useState<
+        Array<{
+            ts: string;
+            agentCode: string;
+            agentLabel: string;
+            step: string;
+            message: string;
+            url?: string | null;
+            costEur?: number;
+        }>
+    >([]);
+    const [activeStreamingAgent, setActiveStreamingAgent] = useState<string | null>(null);
+    const [lastWaveDraftsCount, setLastWaveDraftsCount] = useState<number>(0);
+
     // Campaign creation modal state
     const [showNewCampaign, setShowNewCampaign] = useState(false);
     const [newCamp, setNewCamp] = useState({
@@ -298,7 +313,86 @@ function AiSalesDashboardInner() {
         }
     };
 
-    // Campaign Actions
+    // Campaign Actions — Live Streaming Execution
+    const handleRunBatch = async (campaignId: string) => {
+        setBusyAction(`batch_${campaignId}`);
+        setLastWaveDraftsCount(0);
+        setLiveStreamLogs([
+            {
+                ts: new Date().toLocaleTimeString("fr-FR"),
+                agentCode: "dir_cso",
+                agentLabel: "⚡ Connexion Directe Multi-Agents",
+                step: "START",
+                message: "Ouverture du canal temps réel avec le Directeur Commercial IA et les Chasseurs...",
+            },
+        ]);
+        try {
+            const res = await fetch("/api/admin/ai-sales/stream-wave", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ campaignId, batchSize: 3 }),
+            });
+
+            if (!res.ok || !res.body) {
+                const errData = await safeJson(res);
+                notify("err", errData.message || "Erreur lors du démarrage du flux temps réel");
+                return;
+            }
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let finalSummary: any = null;
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split("\n");
+                buffer = lines.pop() || "";
+
+                for (const rawLine of lines) {
+                    const trimmed = rawLine.trim();
+                    if (!trimmed) continue;
+                    try {
+                        const ev = JSON.parse(trimmed);
+                        if (ev.agentCode && ev.agentCode !== "system") {
+                            setActiveStreamingAgent(ev.agentCode);
+                        }
+                        if (ev.summary) {
+                            finalSummary = ev.summary;
+                        }
+                        if (ev.step !== "FINAL_SUMMARY") {
+                            setLiveStreamLogs((prev) => [...prev, ev]);
+                        }
+                    } catch {}
+                }
+            }
+
+            await Promise.all([loadOverview(), loadDrafts(), loadCrm()]);
+
+            if (finalSummary) {
+                setLastWaveDraftsCount(finalSummary.draftsCreated || 0);
+                if ((finalSummary.discovered || 0) === 0) {
+                    notify(
+                        "err",
+                        "Aucun nouveau prospect trouvé sur cette requête : élargissez les villes ciblées ou réessayez."
+                    );
+                } else {
+                    notify(
+                        "ok",
+                        `✅ Mission terminée en direct : ${finalSummary.discovered || 0} entreprises analysées • ${finalSummary.qualified || 0} qualifiées • ${finalSummary.draftsCreated || 0} brouillons prêts à valider (${Number(finalSummary.totalCostEur || 0).toFixed(4)} €).`
+                    );
+                }
+            }
+        } catch (err: any) {
+            notify("err", err?.message || "Interruption réseau pendant la chasse en direct");
+        } finally {
+            setActiveStreamingAgent(null);
+            setBusyAction(null);
+        }
+    };
+
     const handleCreateCampaign = async (e: React.FormEvent) => {
         e.preventDefault();
         setBusyAction("create_campaign");
@@ -312,52 +406,21 @@ function AiSalesDashboardInner() {
                 }),
             });
             const data = await safeJson(res);
-            if (res.ok) {
+            if (res.ok && data?.campaign?.id) {
                 setShowNewCampaign(false);
                 await loadOverview();
-                notify("ok", `Campagne « ${data?.campaign?.name || newCamp.name} » créée en sécurité (0 envoi automatique).`);
+                notify(
+                    "ok",
+                    `Campagne « ${data.campaign.name} » créée — lancement immédiat de la 1ère vague de chasse en direct !`
+                );
+                setBusyAction(null);
+                await handleRunBatch(data.campaign.id);
+                return;
             } else {
                 notify("err", data.message || "Erreur création campagne");
             }
         } catch (err: any) {
             notify("err", err?.message || "Erreur réseau lors de la création");
-        } finally {
-            setBusyAction(null);
-        }
-    };
-
-    const handleRunBatch = async (campaignId: string) => {
-        setBusyAction(`batch_${campaignId}`);
-        try {
-            const res = await fetch("/api/admin/ai-sales/campaigns", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "run_batch", campaignId, batchSize: 3 }),
-            });
-            const data = await safeJson(res);
-            if (res.ok && data?.summary) {
-                const s = data.summary;
-                await Promise.all([loadOverview(), loadDrafts(), loadCrm()]);
-                if ((s.discovered || 0) === 0) {
-                    notify(
-                        "err",
-                        "Aucun nouveau prospect trouvé sur cette requête : élargissez les villes ciblées ou réessayez."
-                    );
-                } else {
-                    notify(
-                        "ok",
-                        `✅ Vague terminée : ${s.discovered || 0} entreprises analysées • ${s.excludedCollisions || 0} doublons exclus • ${s.qualified || 0} qualifiées • ${s.draftsCreated || 0} brouillons prêts à valider (${Number(s.totalCostEur || 0).toFixed(4)} €).`
-                    );
-                    if ((s.draftsCreated || 0) > 0) {
-                        setDraftStatusFilter("PENDING");
-                        setSubTab("validation");
-                    }
-                }
-            } else {
-                notify("err", data.message || "Erreur lors de l'exécution de la vague");
-            }
-        } catch (err: any) {
-            notify("err", err?.message || "Délai dépassé ou erreur réseau pendant la vague");
         } finally {
             setBusyAction(null);
         }
@@ -374,12 +437,14 @@ function AiSalesDashboardInner() {
             });
             if (res.ok) {
                 await loadOverview();
-                notify(
-                    "ok",
-                    nextStatus === "RUNNING"
-                        ? "Campagne activée : votre Worker PC Local ou les vagues manuelles peuvent la traiter."
-                        : "Campagne mise en pause."
-                );
+                if (nextStatus === "RUNNING") {
+                    notify("ok", "Campagne démarrée — exécution immédiate d'une vague en direct !");
+                    setBusyAction(null);
+                    await handleRunBatch(campaignId);
+                    return;
+                } else {
+                    notify("ok", "Campagne mise en pause.");
+                }
             } else {
                 const errData = await safeJson(res);
                 notify("err", errData.message || "Erreur changement de statut");
@@ -1085,6 +1150,101 @@ function AiSalesDashboardInner() {
                                 </div>
                             </div>
                         </div>
+
+                        {/* LIVE REAL-TIME MULTI-AGENT CONSOLE */}
+                        {(liveStreamLogs.length > 0 || activeStreamingAgent) && (
+                            <div className="bg-slate-950 border-2 border-emerald-500/50 rounded-xl overflow-hidden shadow-xl">
+                                <div className="bg-slate-900 px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2.5">
+                                        <span
+                                            className={`h-2.5 w-2.5 rounded-full ${
+                                                activeStreamingAgent
+                                                    ? "bg-emerald-400 animate-ping"
+                                                    : "bg-emerald-500"
+                                            }`}
+                                        />
+                                        <span className="text-xs font-extrabold text-emerald-300 uppercase tracking-wider">
+                                            {activeStreamingAgent
+                                                ? `⚡ EXÉCUTION EN DIRECT — Agent actif : ${activeStreamingAgent}`
+                                                : "✅ DERNIÈRE MISSION EXÉCUTÉE EN DIRECT"}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-2">
+                                        {lastWaveDraftsCount > 0 && !activeStreamingAgent && (
+                                            <Button
+                                                size="sm"
+                                                onClick={() => {
+                                                    setDraftStatusFilter("PENDING");
+                                                    setSubTab("validation");
+                                                }}
+                                                className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs h-7"
+                                            >
+                                                📬 Voir les {lastWaveDraftsCount} brouillons prêts à valider ➜
+                                            </Button>
+                                        )}
+                                        {!activeStreamingAgent && (
+                                            <button
+                                                onClick={() => setLiveStreamLogs([])}
+                                                className="text-[11px] text-slate-400 hover:text-white px-2"
+                                            >
+                                                Effacer ✕
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="p-4 max-h-80 overflow-y-auto font-mono text-xs space-y-2 bg-[#070B14]">
+                                    {liveStreamLogs.map((log, idx) => (
+                                        <div
+                                            key={idx}
+                                            className="flex flex-wrap items-baseline gap-2 border-l-2 border-slate-800 pl-3 py-0.5"
+                                        >
+                                            <span className="text-[10px] text-slate-500 shrink-0">
+                                                [{log.ts}]
+                                            </span>
+                                            <span
+                                                className={`font-bold shrink-0 ${
+                                                    log.step === "ERROR"
+                                                        ? "text-red-400"
+                                                        : log.step === "DRAFT" || log.step === "DONE"
+                                                          ? "text-emerald-400"
+                                                          : log.step === "DISCOVERY"
+                                                            ? "text-sky-400"
+                                                            : log.step === "AUDIT"
+                                                              ? "text-violet-400"
+                                                              : "text-amber-300"
+                                                }`}
+                                            >
+                                                {log.agentLabel} :
+                                            </span>
+                                            <span className="text-slate-200">{log.message}</span>
+                                            {log.url && (
+                                                <a
+                                                    href={log.url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-sky-400 underline text-[11px] inline-flex items-center gap-0.5"
+                                                >
+                                                    {log.url} ↗
+                                                </a>
+                                            )}
+                                            {typeof log.costEur === "number" && log.costEur > 0 && (
+                                                <span className="text-[10px] text-emerald-400/80">
+                                                    ({log.costEur.toFixed(4)} €)
+                                                </span>
+                                            )}
+                                        </div>
+                                    ))}
+                                    {activeStreamingAgent && (
+                                        <div className="flex items-center gap-2 text-amber-300 pt-1 pl-3">
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            <span>Les agents travaillent en temps réel (audit des sites, vérification serveurs mail MX, rédaction)...</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
 
                         {/* CAMPAIGNS LIST & BATCH RUNNER */}
                         <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
