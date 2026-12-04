@@ -165,7 +165,7 @@ function AiSalesDashboardInner() {
         countryCode: "FR",
         targetCities: "Marseille, Aix-en-Provence, Lyon, Bordeaux",
         autonomyMode: "MODE_2",
-        sources: ["GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN", "INSEE_4322B"],
+        sources: ["APIFY_GOOGLE_MAPS", "GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN"],
         includeNoWebsite: true,
         minQualificationScore: 60,
         dailyLeadCap: 20,
@@ -1080,19 +1080,14 @@ function AiSalesDashboardInner() {
                                     </div>
                                 </div>
 
-                                {/* Sources Checkboxes — Google Maps + Facebook + LinkedIn by default */}
+                                {/* Sources Checkboxes — 100% Apify Google Maps + Facebook + LinkedIn (Zero INSEE) */}
                                 <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-4 text-xs">
-                                    <span className="font-semibold text-emerald-300">Sources Chasseurs en Direct :</span>
+                                    <span className="font-semibold text-emerald-300">Sources Chasseurs (Zéro INSEE) :</span>
                                     {[
-                                        { id: "GOOGLE_MAPS", label: "📍 Google Maps & Fiches Locales" },
+                                        { id: "APIFY_GOOGLE_MAPS", label: "🗺️ Vivier Apify Google Maps (9 Pays — 0,00 €)" },
+                                        { id: "GOOGLE_MAPS", label: "📍 Google Maps Live (Complément)" },
                                         { id: "FACEBOOK_PAGES", label: "📱 Facebook Pages Pro Climatisation" },
                                         { id: "LINKEDIN", label: "💼 LinkedIn Dirigeants & Sociétés CVC" },
-                                        ...(newCamp.countryCode === "FR"
-                                            ? [
-                                                  { id: "INSEE_4322B", label: "🏛️ API État en direct (43.22B + Dirigeants)" },
-                                                  { id: "CVC_BASE_37K", label: "📂 Optionnel : inclure aussi ma base interne 34k" },
-                                              ]
-                                            : []),
                                     ].map((src) => {
                                         const checked = newCamp.sources.includes(src.id);
                                         return (

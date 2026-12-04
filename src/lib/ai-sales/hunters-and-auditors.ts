@@ -302,89 +302,110 @@ export async function discoverCandidateCompanies(params: {
         defaultCityByCountry[countryCode] || ["Marseille"]
     );
 
-    // SOURCE A (OPTIONAL ONLY): Internal 34,165 French CVC Database — ONLY used if explicitly checked by Admin!
-    if (countryCode === "FR" && sources.includes("CVC_BASE_37K")) {
-        const locationFilters = targetCities.flatMap((raw) => {
+    // SOURCE 0 (PRIORITÉ #1 — 0,00 €) : Vivier pur Apify Google Maps déjà extrait dans Supabase (`AiSalesCompany`)
+    // Zéro donnée INSEE : uniquement les fiches Google Maps Apify (`nwua9Gu5YrADL7ZDj`) enrichies (Emails MX, Facebook, LinkedIn).
+    if (
+        sources.includes("APIFY_GOOGLE_MAPS") ||
+        sources.includes("GOOGLE_MAPS") ||
+        sources.includes("FACEBOOK_PAGES") ||
+        sources.includes("LINKEDIN") ||
+        sources.length === 0
+    ) {
+        const cityOrFilters = targetCities.flatMap((raw) => {
             const term = raw.trim();
             if (!term) return [];
             return [
-                { ville: { contains: term, mode: "insensitive" as const } },
-                { departement: { contains: term, mode: "insensitive" as const } },
-                ...( /^\d{2,5}$/.test(term) ? [{ codePostal: { startsWith: term } }] : []),
+                { city: { contains: term, mode: "insensitive" as const } },
+                { address: { contains: term, mode: "insensitive" as const } },
+                { departmentOrRegion: { contains: term, mode: "insensitive" as const } },
+                ...(/^\d{2,5}$/.test(term) ? [{ postalCode: { startsWith: term } }] : []),
             ];
         });
 
-        const baseWhere = locationFilters.length > 0 ? { OR: locationFilters } : {};
+        const basePoolWhere: any = {
+            countryCode,
+            doNotContact: false,
+            lastContactedAt: null,
+            ...(campaignId ? { prospects: { none: { campaignId } } } : {}),
+            ...(excludedNames.length > 0
+                ? { NOT: { name: { in: excludedNames.slice(0, 200), mode: "insensitive" as const } } }
+                : {}),
+        };
 
-        // Prioritize companies that ALREADY have a direct email so EMAIL drafts are ready to send!
-        const rowsWithEmail = await prisma.cvcCompanyBase.findMany({
-            where: { ...baseWhere, email: { not: null } },
-            take: Math.min(limit * 2, 40),
-        });
-        const rowsSupplement =
-            rowsWithEmail.length < limit * 2
-                ? await prisma.cvcCompanyBase.findMany({
-                      where: { ...baseWhere, email: null },
-                      take: Math.min(limit * 2 - rowsWithEmail.length, 25),
+        // 1) Match target cities with direct email first
+        const poolCityWithEmail =
+            cityOrFilters.length > 0
+                ? await prisma.aiSalesCompany.findMany({
+                      where: { ...basePoolWhere, email: { not: null }, OR: cityOrFilters },
+                      orderBy: [{ emailVerified: "desc" }, { googleReviewsCount: "desc" }],
+                      take: Math.min(limit * 2, 30),
                   })
                 : [];
 
-        for (const r of [...rowsWithEmail, ...rowsSupplement]) {
-            const site = r.siteWeb?.trim() || null;
-            const isFb = site ? site.toLowerCase().includes("facebook.com") : false;
+        // 2) Supplement with target cities without email (Facebook Pro / Website to re-audit) if needed
+        const poolCityRest =
+            cityOrFilters.length > 0 && poolCityWithEmail.length < limit * 2
+                ? await prisma.aiSalesCompany.findMany({
+                      where: { ...basePoolWhere, email: null, OR: cityOrFilters },
+                      orderBy: [{ hasFacebookOnly: "desc" }, { googleReviewsCount: "desc" }],
+                      take: Math.min(limit * 2 - poolCityWithEmail.length, 15),
+                  })
+                : [];
+
+        const pooledRows = [...poolCityWithEmail, ...poolCityRest];
+        for (const row of pooledRows) {
             pushUnique({
-                name: r.nomEntreprise,
-                sirenOrRegNum: r.siren || r.siret?.slice(0, 9) || null,
-                managerName: r.nomGerant || null,
-                managerRole: r.nomGerant ? "Gérant / Dirigeant" : null,
-                email: r.email || null,
-                phone: r.telephone || null,
-                websiteUrl: isFb ? null : site,
-                facebookPageUrl: isFb ? site : null,
-                sourceCvcBaseId: r.id,
-                countryCode: "FR",
-                city: r.ville,
-                postalCode: r.codePostal,
-                departmentOrRegion: r.region || r.departement,
-                address: r.adresse,
-                googleRating: r.noteGoogle,
-                googleReviewsCount: r.nombreAvis,
-                discoveredVia: isFb ? "agent_03b_facebook_clim (Base CVC)" : "agent_02_cvc_base_37k",
+                name: row.name,
+                googlePlaceId: row.googlePlaceId || null,
+                managerName: row.managerName || null,
+                managerRole: row.managerRole || null,
+                email: row.email || null,
+                phone: row.phone || null,
+                websiteUrl: row.websiteUrl || null,
+                facebookPageUrl: row.facebookPageUrl || null,
+                linkedinUrl: row.linkedinUrl || null,
+                countryCode: row.countryCode,
+                city: row.city || null,
+                postalCode: row.postalCode || null,
+                departmentOrRegion: row.departmentOrRegion || null,
+                address: row.address || null,
+                googleRating: row.googleRating ?? null,
+                googleReviewsCount: row.googleReviewsCount ?? null,
+                discoveredVia: row.hasFacebookOnly
+                    ? "agent_03b_facebook_clim (Apify Google Maps)"
+                    : "apify_google_maps_nwua9Gu5YrADL7ZDj",
             });
+        }
+
+        if (pooledRows.length > 0 && campaignId) {
+            const apifyAgent = await prisma.aiSalesAgentConfig.findUnique({
+                where: { code: "agent_02_google_maps" },
+            });
+            if (apifyAgent) {
+                await prisma.aiSalesAgentRun.create({
+                    data: {
+                        agentId: apifyAgent.id,
+                        campaignId,
+                        brandSlug,
+                        missionSummary: `Vivier Apify Google Maps (${countryCode} — ${targetCities.join(", ")}) : ${pooledRows.length} sociétés extraites à 0,00 €`,
+                        status: "SUCCEEDED",
+                        toolsUsed: ["apify_supabase_master_pool"],
+                        sourcesConsulted: pooledRows
+                            .map((c) => c.websiteUrl || c.facebookPageUrl || c.name)
+                            .slice(0, 8),
+                        justificationFr: `Sélection instantanée depuis votre base Apify Google Maps (${pooledRows.length} installateurs non contactés, 0 % donnée INSEE).`,
+                        costEur: 0,
+                        durationMs: 45,
+                        executedOn: "CLOUD",
+                    },
+                });
+            }
         }
     }
 
-    // SOURCE B: Official Free French Government API `recherche-entreprises.api.gouv.fr` (Code NAF 43.22B Climatisation + Dirigeants!)
-    if (countryCode === "FR" && sources.includes("INSEE_4322B") && discovered.length < limit * 2) {
-        for (const city of targetCities.slice(0, 3)) {
-            try {
-                const url = `https://recherche-entreprises.api.gouv.fr/search?activite_principale=43.22B&etat_administratif=A&q=${encodeURIComponent(city)}&per_page=15`;
-                const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-                if (res.ok) {
-                    const data = await res.json();
-                    for (const item of data.results || []) {
-                        const dir = Array.isArray(item.dirigeants) && item.dirigeants[0] ? item.dirigeants[0] : null;
-                        const fullManager = dir
-                            ? `${dir.prenoms || ""} ${dir.nom || ""}`.trim()
-                            : null;
-                        pushUnique({
-                            name: item.nom_raison_sociale || item.nom_complet || "Entreprise CVC",
-                            sirenOrRegNum: item.siren || null,
-                            managerName: fullManager || null,
-                            managerRole: dir?.qualite || "Dirigeant",
-                            countryCode: "FR",
-                            city: item.siege?.libelle_commune || city,
-                            postalCode: item.siege?.code_postal || null,
-                            departmentOrRegion: item.siege?.departement || null,
-                            address: item.siege?.adresse || null,
-                            discoveredVia: "agent_04_insee_4322b",
-                        });
-                    }
-                }
-            } catch {
-                // Non-blocking if government API times out
-            }
-        }
+    // Si le vivier Apify Google Maps couvre déjà largement la vague demandée, inutile de dépenser des crédits API supplémentaires !
+    if (discovered.length >= limit + 2) {
+        return discovered.slice(0, Math.max(limit * 2, 10));
     }
 
     // SOURCE B2: Apify Official Google Maps Scraper (`nwua9Gu5YrADL7ZDj` — compass/crawler-google-places)

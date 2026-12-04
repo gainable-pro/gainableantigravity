@@ -23,7 +23,7 @@ export async function POST(req: Request) {
                 countryCode = "FR",
                 language,
                 targetCities = [],
-                sources = ["CVC_BASE_37K", "INSEE_4322B", "FACEBOOK_PAGES"],
+                sources = ["APIFY_GOOGLE_MAPS", "GOOGLE_MAPS", "FACEBOOK_PAGES", "LINKEDIN"],
                 autonomyMode = "MODE_2",
                 includeNoWebsite = true,
                 minQualificationScore = 60,
