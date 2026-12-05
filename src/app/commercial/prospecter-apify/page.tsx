@@ -113,7 +113,7 @@ export default function ProspecterApifyInternationalPage() {
     const [webFilter, setWebFilter] = useState("ALL");
     const [contactFilter, setContactFilter] = useState("ALL");
     const [reviewsFilter, setReviewsFilter] = useState("ALL");
-    const [profileType, setProfileType] = useState<"ALL" | "INSTALLER" | "BET_CVC">("ALL");
+    const [profileType, setProfileType] = useState<"ALL" | "INSTALLER" | "BET_CVC" | "DIAG_IMMO">("ALL");
     const [sortBy, setSortBy] = useState("PRIORITY");
     const [page, setPage] = useState(1);
 
@@ -127,6 +127,7 @@ export default function ProspecterApifyInternationalPage() {
         withEmailCount: 0,
         withPhoneCount: 0,
         betCount: 0,
+        diagCount: 0,
     });
     const [loading, setLoading] = useState(true);
     const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -215,6 +216,7 @@ export default function ProspecterApifyInternationalPage() {
                             withEmailCount: 0,
                             withPhoneCount: 0,
                             betCount: 0,
+                            diagCount: 0,
                         }
                     );
                 }
@@ -625,7 +627,22 @@ export default function ProspecterApifyInternationalPage() {
                                             : "bg-purple-50 border-purple-200 text-purple-900 hover:bg-purple-100"
                                     }`}
                                 >
-                                    📐 Bureaux d&apos;Études & Ingénierie CVC {kpis.betCount > 0 ? `(${kpis.betCount})` : ""}
+                                    📐 Bureaux d&apos;Études CVC {kpis.betCount > 0 ? `(${kpis.betCount})` : ""}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedCountry("FR");
+                                        setProfileType("DIAG_IMMO");
+                                        setPage(1);
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-all cursor-pointer ${
+                                        profileType === "DIAG_IMMO"
+                                            ? "bg-teal-700 text-white border-teal-800 shadow-sm"
+                                            : "bg-teal-50 border-teal-200 text-teal-900 hover:bg-teal-100"
+                                    }`}
+                                >
+                                    🏠 Diagnostiqueurs Immo {kpis.diagCount > 0 ? `(${kpis.diagCount})` : ""}
                                 </button>
                                 <button
                                     type="button"

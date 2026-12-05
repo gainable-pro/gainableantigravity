@@ -47,6 +47,33 @@ function buildSalesDiagnostic(c: {
     const rating = c.googleRating ?? null;
     const realHasWeb = Boolean(c.websiteUrl && !c.hasFacebookOnly);
 
+    if (c.sector === "Diagnostiqueur Immobilier (DPE / Audit)") {
+        if (!realHasWeb) {
+            return {
+                level: "HOT" as const,
+                score: 96,
+                badge: `🏠 Diagnostiqueur Immo SANS Site Web${reviews > 0 ? ` (${reviews} avis)` : ""}`,
+                shortSignals: [
+                    "DPE / Audit Énergétique",
+                    "Aucun site internet",
+                    "Offre dédiée Diag Immo (750 € HT)",
+                ],
+                discourseTip: `« Bonjour, j'ai vu votre cabinet de diagnostic immobilier "${c.name}" sur ${cityLabel} sans site web rattaché. Sur Gainable.fr, notre pôle Diagnostic Immobilier & Audit Énergétique (750 € HT/an, zéro commission sur vos DPE) vous offre une vitrine SEO clé en main et vous envoie en direct les propriétaires qui rénovent ou vendent sur ${cityLabel}. »`,
+            };
+        }
+        return {
+            level: "QUALIFIED" as const,
+            score: 90,
+            badge: `🏠 Diagnostiqueur Immobilier (${rating ?? "-"}★ • ${reviews} avis)`,
+            shortSignals: [
+                "DPE / Audit Énergétique",
+                realHasWeb ? "Site web actif" : "Sans site web",
+                "Offre dédiée Diag Immo (750 € HT)",
+            ],
+            discourseTip: `« Bonjour, Gainable.fr référence les Diagnostiqueurs Immobiliers vérifiés sur ${cityLabel} (offre dédiée à 750 € HT/an, amortie en 2 DPE/audits énergétiques, zéro commission). Nos visiteurs en projet de rénovation énergétique / PAC / vente ont systématiquement besoin d'un DPE ou d'un audit réglementaire en direct. »`,
+        };
+    }
+
     if (c.sector === "Bureau d'Études & Ingénierie CVC") {
         return {
             level: "QUALIFIED" as const,
@@ -280,8 +307,16 @@ export async function GET(req: Request) {
 
     if (profileType === "BET_CVC") {
         where.AND.push({ sector: "Bureau d'Études & Ingénierie CVC" });
+    } else if (profileType === "DIAG_IMMO") {
+        where.AND.push({ sector: "Diagnostiqueur Immobilier (DPE / Audit)" });
     } else if (profileType === "INSTALLER") {
-        where.AND.push({ NOT: { sector: "Bureau d'Études & Ingénierie CVC" } });
+        where.AND.push({
+            NOT: {
+                sector: {
+                    in: ["Bureau d'Études & Ingénierie CVC", "Diagnostiqueur Immobilier (DPE / Audit)"],
+                },
+            },
+        });
     }
 
     if (region && region !== "ALL") {
@@ -392,7 +427,7 @@ export async function GET(req: Request) {
         orderBy = [{ name: "asc" }];
     }
 
-    const [totalMatches, noWebsiteCount, facebookOnlyCount, withEmailCount, withPhoneCount, betCount, rows] = await Promise.all([
+    const [totalMatches, noWebsiteCount, facebookOnlyCount, withEmailCount, withPhoneCount, betCount, diagCount, rows] = await Promise.all([
         prisma.aiSalesCompany.count({ where }),
         prisma.aiSalesCompany.count({ where: { AND: [where, { OR: [{ hasWebsite: false }, { websiteUrl: null }] }] } }),
         prisma.aiSalesCompany.count({
@@ -409,6 +444,12 @@ export async function GET(req: Request) {
             where: {
                 ...(countryCond ? { countryCode: countryCond } : {}),
                 sector: "Bureau d'Études & Ingénierie CVC",
+            },
+        }),
+        prisma.aiSalesCompany.count({
+            where: {
+                ...(countryCond ? { countryCode: countryCond } : {}),
+                sector: "Diagnostiqueur Immobilier (DPE / Audit)",
             },
         }),
         prisma.aiSalesCompany.findMany({
@@ -555,6 +596,7 @@ export async function GET(req: Request) {
             withEmailCount,
             withPhoneCount,
             betCount,
+            diagCount,
         },
         companies: enrichedCompanies,
     });
