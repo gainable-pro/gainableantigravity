@@ -113,6 +113,7 @@ export default function ProspecterApifyInternationalPage() {
     const [webFilter, setWebFilter] = useState("ALL");
     const [contactFilter, setContactFilter] = useState("ALL");
     const [reviewsFilter, setReviewsFilter] = useState("ALL");
+    const [profileType, setProfileType] = useState<"ALL" | "INSTALLER" | "BET_CVC">("ALL");
     const [sortBy, setSortBy] = useState("PRIORITY");
     const [page, setPage] = useState(1);
 
@@ -125,6 +126,7 @@ export default function ProspecterApifyInternationalPage() {
         facebookOnlyCount: 0,
         withEmailCount: 0,
         withPhoneCount: 0,
+        betCount: 0,
     });
     const [loading, setLoading] = useState(true);
     const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -195,6 +197,7 @@ export default function ProspecterApifyInternationalPage() {
                     webFilter,
                     contactFilter,
                     reviewsFilter,
+                    profileType,
                     sort: sortBy,
                     page: String(targetPage),
                     limit: "48",
@@ -211,6 +214,7 @@ export default function ProspecterApifyInternationalPage() {
                             facebookOnlyCount: 0,
                             withEmailCount: 0,
                             withPhoneCount: 0,
+                            betCount: 0,
                         }
                     );
                 }
@@ -220,7 +224,7 @@ export default function ProspecterApifyInternationalPage() {
                 setLoading(false);
             }
         },
-        [selectedCountry, selectedRegion, selectedCity, debouncedQuery, webFilter, contactFilter, reviewsFilter, sortBy, page]
+        [selectedCountry, selectedRegion, selectedCity, debouncedQuery, webFilter, contactFilter, reviewsFilter, profileType, sortBy, page]
     );
 
     useEffect(() => {
@@ -229,7 +233,7 @@ export default function ProspecterApifyInternationalPage() {
 
     useEffect(() => {
         fetchCompanies(page);
-    }, [selectedCountry, selectedRegion, selectedCity, debouncedQuery, webFilter, contactFilter, reviewsFilter, sortBy, page]);
+    }, [selectedCountry, selectedRegion, selectedCity, debouncedQuery, webFilter, contactFilter, reviewsFilter, profileType, sortBy, page]);
 
     const handleCountryChange = (cc: string) => {
         setSelectedCountry(cc);
@@ -257,6 +261,7 @@ export default function ProspecterApifyInternationalPage() {
         setWebFilter("ALL");
         setContactFilter("ALL");
         setReviewsFilter("ALL");
+        setProfileType("ALL");
         setSortBy("PRIORITY");
         setPage(1);
     };
@@ -574,17 +579,62 @@ export default function ProspecterApifyInternationalPage() {
 
                     {/* DROITE (7 COLS) : BOUTONS PAYS + CASCADES RÉGION / VILLE / FILTRES */}
                     <div className="lg:col-span-7 space-y-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <label className="text-xs font-extrabold uppercase text-slate-600 tracking-wider">
                                 1️⃣ Sélectionner un Pays ({countries.length} pays & territoires actifs) :
                             </label>
-                            <button
-                                type="button"
-                                onClick={handleResetFilters}
-                                className="text-xs text-blue-600 hover:underline font-bold"
-                            >
-                                Réinitialiser les filtres ↺
-                            </button>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setProfileType("ALL");
+                                        setPage(1);
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-all cursor-pointer ${
+                                        profileType === "ALL"
+                                            ? "bg-slate-900 text-white border-slate-900"
+                                            : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                                    }`}
+                                >
+                                    Tous profils
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setProfileType("INSTALLER");
+                                        setPage(1);
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-all cursor-pointer ${
+                                        profileType === "INSTALLER"
+                                            ? "bg-emerald-600 text-white border-emerald-700"
+                                            : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                                    }`}
+                                >
+                                    🛠️ Installateurs CVC
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedCountry("FR");
+                                        setProfileType("BET_CVC");
+                                        setPage(1);
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-all cursor-pointer ${
+                                        profileType === "BET_CVC"
+                                            ? "bg-purple-700 text-white border-purple-800 shadow-sm"
+                                            : "bg-purple-50 border-purple-200 text-purple-900 hover:bg-purple-100"
+                                    }`}
+                                >
+                                    📐 Bureaux d&apos;Études & Ingénierie CVC {kpis.betCount > 0 ? `(${kpis.betCount})` : ""}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleResetFilters}
+                                    className="text-xs text-blue-600 hover:underline font-bold ml-1"
+                                >
+                                    Réinitialiser ↺
+                                </button>
+                            </div>
                         </div>
 
                         <div className="flex flex-wrap gap-2">

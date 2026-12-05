@@ -31,6 +31,7 @@ function resolveCountryFilter(country: string | null) {
 
 function buildSalesDiagnostic(c: {
     name: string;
+    sector?: string | null;
     city: string | null;
     hasWebsite: boolean;
     websiteUrl: string | null;
@@ -45,6 +46,20 @@ function buildSalesDiagnostic(c: {
     const reviews = c.googleReviewsCount ?? 0;
     const rating = c.googleRating ?? null;
     const realHasWeb = Boolean(c.websiteUrl && !c.hasFacebookOnly);
+
+    if (c.sector === "Bureau d'Études & Ingénierie CVC") {
+        return {
+            level: "QUALIFIED" as const,
+            score: 94,
+            badge: `📐 Bureau d'Études & Ingénierie CVC${rating ? ` (${rating}★ • ${reviews} avis)` : ""}`,
+            shortSignals: [
+                "Ingénierie / Fluides / Thermique",
+                realHasWeb ? "Site web actif" : "Sans site web",
+                c.linkedinUrl ? "Présent sur LinkedIn" : "Cible Prescripteur B2B",
+            ],
+            discourseTip: `« Bonjour, j'ai identifié votre bureau d'études CVC "${c.name}" sur ${cityLabel}. Gainable référence dans une catégorie dédiée les Bureaux d'Études Fluides & Thermiques pour vous mettre en relation directe avec les maîtres d'ouvrage, architectes et projets tertiaires/gainables complexes sur votre région, sans aucune commission sur vos missions d'études. »`,
+        };
+    }
 
     if (!realHasWeb && (c.hasFacebookOnly || c.facebookPageUrl)) {
         return {
@@ -175,6 +190,7 @@ export async function GET(req: Request) {
     const webFilter = searchParams.get("webFilter") || "ALL";
     const contactFilter = searchParams.get("contactFilter") || "ALL";
     const reviewsFilter = searchParams.get("reviewsFilter") || "ALL";
+    const profileType = searchParams.get("profileType") || "ALL"; // ALL | INSTALLER | BET_CVC
     const sort = searchParams.get("sort") || "PRIORITY";
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
     const limit = Math.min(100, Math.max(12, parseInt(searchParams.get("limit") || "48", 10) || 48));
@@ -261,6 +277,12 @@ export async function GET(req: Request) {
     const where: any = { AND: [] as any[] };
     const countryCond = resolveCountryFilter(country);
     if (countryCond) where.AND.push({ countryCode: countryCond });
+
+    if (profileType === "BET_CVC") {
+        where.AND.push({ sector: "Bureau d'Études & Ingénierie CVC" });
+    } else if (profileType === "INSTALLER") {
+        where.AND.push({ NOT: { sector: "Bureau d'Études & Ingénierie CVC" } });
+    }
 
     if (region && region !== "ALL") {
         where.AND.push({ departmentOrRegion: { equals: region, mode: "insensitive" } });
@@ -370,7 +392,7 @@ export async function GET(req: Request) {
         orderBy = [{ name: "asc" }];
     }
 
-    const [totalMatches, noWebsiteCount, facebookOnlyCount, withEmailCount, withPhoneCount, rows] = await Promise.all([
+    const [totalMatches, noWebsiteCount, facebookOnlyCount, withEmailCount, withPhoneCount, betCount, rows] = await Promise.all([
         prisma.aiSalesCompany.count({ where }),
         prisma.aiSalesCompany.count({ where: { AND: [where, { OR: [{ hasWebsite: false }, { websiteUrl: null }] }] } }),
         prisma.aiSalesCompany.count({
@@ -383,6 +405,12 @@ export async function GET(req: Request) {
         }),
         prisma.aiSalesCompany.count({ where: { AND: [where, { email: { not: null } }] } }),
         prisma.aiSalesCompany.count({ where: { AND: [where, { phone: { not: null } }] } }),
+        prisma.aiSalesCompany.count({
+            where: {
+                ...(countryCond ? { countryCode: countryCond } : {}),
+                sector: "Bureau d'Études & Ingénierie CVC",
+            },
+        }),
         prisma.aiSalesCompany.findMany({
             where,
             orderBy,
@@ -526,6 +554,7 @@ export async function GET(req: Request) {
             facebookOnlyCount,
             withEmailCount,
             withPhoneCount,
+            betCount,
         },
         companies: enrichedCompanies,
     });
