@@ -9,7 +9,8 @@ import {
     LogOut,
     PlayCircle,
     User,
-    BookMarked
+    BookMarked,
+    Globe
 } from "lucide-react";
 
 export default function CommercialLayout({ children }: { children: React.ReactNode }) {
@@ -24,6 +25,7 @@ export default function CommercialLayout({ children }: { children: React.ReactNo
     const navItems = [
         { name: "Dashboard", href: "/commercial", icon: LayoutDashboard },
         { name: "Prospects", href: "/commercial/prospects", icon: Users },
+        { name: "International APIFY", href: "/commercial/prospecter-apify", icon: Globe },
         { name: "Playbook", href: "/commercial/playbook", icon: BookMarked },
         { name: "Démonstration", href: "/commercial/demo", icon: PlayCircle },
         { name: "Mon Profil", href: "/commercial/profile", icon: User },

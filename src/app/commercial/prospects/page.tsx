@@ -54,6 +54,12 @@ export default function ProspectsList() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                     <Link 
+                        href="/commercial/prospecter-apify"
+                        className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg font-extrabold hover:bg-emerald-700 transition-colors shadow-sm text-sm"
+                    >
+                        🌍 International APIFY
+                    </Link>
+                    <Link 
                         href="/commercial/prospecter-google"
                         className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg font-extrabold hover:bg-blue-700 transition-colors shadow-sm text-sm"
                     >

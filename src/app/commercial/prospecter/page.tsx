@@ -240,7 +240,12 @@ export default function ProspecterCvcPage() {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Link href="/commercial/prospecter-apify">
+                            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold gap-2 text-xs shadow-sm">
+                                🌍 International APIFY
+                            </Button>
+                        </Link>
                         <Link href="/commercial/prospecter-google">
                             <Button variant="outline" className="border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 font-bold gap-2 text-xs">
                                 📍 Moteur Google LOCAL (Par Ville)

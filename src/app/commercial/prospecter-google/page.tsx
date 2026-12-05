@@ -281,7 +281,12 @@ export default function ProspecterGoogleLocalPage() {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Link href="/commercial/prospecter-apify">
+                            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold gap-2 text-xs shadow-sm">
+                                🌍 International APIFY
+                            </Button>
+                        </Link>
                         <Link href="/commercial/prospecter">
                             <Button variant="outline" className="border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold gap-2 text-xs">
                                 🗺️ Base Nationale (37k)
