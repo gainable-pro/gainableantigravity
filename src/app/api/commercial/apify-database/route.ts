@@ -245,8 +245,8 @@ export async function GET(req: Request) {
         const citiesList = rawCities
             .filter((c) => c.city && c.city.trim().length > 0)
             .map((c) => ({ name: c.city as string, count: c._count._all }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 250);
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+            .slice(0, 1200);
 
         return NextResponse.json({
             countries: countriesList,
@@ -271,18 +271,41 @@ export async function GET(req: Request) {
     }
 
     if (q) {
-        where.AND.push({
-            OR: [
-                { name: { contains: q, mode: "insensitive" } },
-                { city: { contains: q, mode: "insensitive" } },
-                { postalCode: { contains: q, mode: "insensitive" } },
-                { address: { contains: q, mode: "insensitive" } },
-                { phone: { contains: q, mode: "insensitive" } },
-                { email: { contains: q, mode: "insensitive" } },
-                { websiteUrl: { contains: q, mode: "insensitive" } },
-                { sector: { contains: q, mode: "insensitive" } },
-            ],
-        });
+        const collapsedQ = q.replace(/[\s\-_.]+/g, "");
+        const words = q.split(/\s+/).filter((w) => w.length >= 2);
+        const orClauses: any[] = [
+            { name: { contains: q, mode: "insensitive" } },
+            { canonicalDomain: { contains: q, mode: "insensitive" } },
+            { city: { contains: q, mode: "insensitive" } },
+            { postalCode: { contains: q, mode: "insensitive" } },
+            { address: { contains: q, mode: "insensitive" } },
+            { phone: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
+            { websiteUrl: { contains: q, mode: "insensitive" } },
+            { sector: { contains: q, mode: "insensitive" } },
+        ];
+        if (collapsedQ && collapsedQ !== q) {
+            orClauses.push(
+                { canonicalDomain: { contains: collapsedQ, mode: "insensitive" } },
+                { websiteUrl: { contains: collapsedQ, mode: "insensitive" } },
+                { email: { contains: collapsedQ, mode: "insensitive" } }
+            );
+        }
+        if (words.length >= 2) {
+            orClauses.push({
+                AND: words.map((w) => ({
+                    OR: [
+                        { name: { contains: w, mode: "insensitive" } },
+                        { city: { contains: w, mode: "insensitive" } },
+                        { postalCode: { contains: w, mode: "insensitive" } },
+                        { address: { contains: w, mode: "insensitive" } },
+                        { websiteUrl: { contains: w, mode: "insensitive" } },
+                        { email: { contains: w, mode: "insensitive" } },
+                    ],
+                })),
+            });
+        }
+        where.AND.push({ OR: orClauses });
     }
 
     // Website & Social Filters

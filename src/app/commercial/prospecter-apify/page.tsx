@@ -109,6 +109,7 @@ export default function ProspecterApifyInternationalPage() {
     const [selectedRegion, setSelectedRegion] = useState("ALL");
     const [selectedCity, setSelectedCity] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
+    const [debouncedQuery, setDebouncedQuery] = useState("");
     const [webFilter, setWebFilter] = useState("ALL");
     const [contactFilter, setContactFilter] = useState("ALL");
     const [reviewsFilter, setReviewsFilter] = useState("ALL");
@@ -172,6 +173,15 @@ export default function ProspecterApifyInternationalPage() {
         }
     }, []);
 
+    // Debounce automatique de 300ms sur la barre de recherche libre (plus besoin de cliquer sur Filtrer !)
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedQuery(searchQuery);
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchQuery]);
+
     // Load Filtered Companies
     const fetchCompanies = useCallback(
         async (targetPage = page) => {
@@ -181,7 +191,7 @@ export default function ProspecterApifyInternationalPage() {
                     country: selectedCountry,
                     region: selectedRegion,
                     city: selectedCity,
-                    q: searchQuery,
+                    q: debouncedQuery,
                     webFilter,
                     contactFilter,
                     reviewsFilter,
@@ -210,7 +220,7 @@ export default function ProspecterApifyInternationalPage() {
                 setLoading(false);
             }
         },
-        [selectedCountry, selectedRegion, selectedCity, searchQuery, webFilter, contactFilter, reviewsFilter, sortBy, page]
+        [selectedCountry, selectedRegion, selectedCity, debouncedQuery, webFilter, contactFilter, reviewsFilter, sortBy, page]
     );
 
     useEffect(() => {
@@ -219,7 +229,7 @@ export default function ProspecterApifyInternationalPage() {
 
     useEffect(() => {
         fetchCompanies(page);
-    }, [selectedCountry, selectedRegion, selectedCity, webFilter, contactFilter, reviewsFilter, sortBy, page]);
+    }, [selectedCountry, selectedRegion, selectedCity, debouncedQuery, webFilter, contactFilter, reviewsFilter, sortBy, page]);
 
     const handleCountryChange = (cc: string) => {
         setSelectedCountry(cc);
@@ -705,11 +715,24 @@ export default function ProspecterApifyInternationalPage() {
                                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-600" />
                                     <input
                                         type="text"
-                                        placeholder="Recherche Entreprise, Téléphone, Email, Code postal, Spécialité..."
+                                        placeholder="Recherche instantanée : Entreprise, Site web, Tél, Email, Ville, Code postal..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                                     />
+                                    {searchQuery && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSearchQuery("");
+                                                setDebouncedQuery("");
+                                                setPage(1);
+                                            }}
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    )}
                                 </div>
                                 <Button
                                     type="submit"
