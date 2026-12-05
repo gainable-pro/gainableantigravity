@@ -293,6 +293,7 @@ export async function discoverCandidateCompanies(params: {
         DE: ["München", "Frankfurt"],
         GB: ["London", "Manchester"],
         US: ["Miami", "Dallas"],
+        CA: ["Toronto", "Vancouver"],
         CA_QC: ["Montréal", "Québec"],
         AE_QA: ["Dubai", "Doha"],
     };
