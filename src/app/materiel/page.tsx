@@ -27,6 +27,8 @@ interface Product {
   soneparSku: string;
   manufacturerSku: string;
   price: string;
+  publicPriceHt?: number;
+  publicPriceTtc?: string;
   seer: string;
   scop: string;
   fluid: string;
@@ -58,33 +60,42 @@ function getProductType(title: string): string {
   return "Accessoires / Autre";
 }
 
-// Formatage de la fourchette de prix publique HT (+30% à +50%)
-function getPriceRange(priceStr: string): { display: string; rawMin: number } {
-  if (!priceStr) return { display: "Sur devis", rawMin: 0 };
-  
-  // Nettoyer la chaîne de caractères (ex: "1 091,20 €" -> 1091.2)
-  const cleanStr = priceStr.replace(/[^\d,\.-]/g, "").replace(",", ".");
-  const proPrice = parseFloat(cleanStr);
-  
-  if (isNaN(proPrice)) {
-    return { display: "Sur devis", rawMin: 0 };
+// Formatage du tarif public officiel (HT + TTC)
+function getPublicPrice(product: Product): {
+  htDisplay: string;
+  ttcDisplay: string;
+  rawHt: number;
+} {
+  let htNum = product.publicPriceHt;
+  if (typeof htNum !== "number" || isNaN(htNum)) {
+    const cleanStr = (product.price || "").replace(/[^\d,.-]/g, "").replace(",", ".");
+    htNum = parseFloat(cleanStr);
   }
-  
-  // Tarification publique avec marge (fourchette +30% à +50% HT)
-  const minPrice = proPrice * 1.30;
-  const maxPrice = proPrice * 1.50;
-  
-  const format = (num: number) => 
-    new Intl.NumberFormat("fr-FR", {
+
+  if (!htNum || isNaN(htNum)) {
+    return { htDisplay: "Sur devis", ttcDisplay: "", rawHt: 0 };
+  }
+
+  const formattedHt = new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: Number.isInteger(htNum) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(htNum);
+
+  const ttcStr =
+    product.publicPriceTtc ||
+    `${new Intl.NumberFormat("fr-FR", {
       style: "currency",
       currency: "EUR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(num);
-    
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(htNum * 1.2)} TTC`;
+
   return {
-    display: `${format(minPrice)} - ${format(maxPrice)} HT`,
-    rawMin: minPrice
+    htDisplay: `${formattedHt} HT`,
+    ttcDisplay: ttcStr,
+    rawHt: htNum,
   };
 }
 
@@ -117,7 +128,7 @@ export default function MaterielPage() {
     let result = products.map(p => ({
       ...p,
       derivedType: getProductType(p.title),
-      priceRange: getPriceRange(p.price)
+      publicPrice: getPublicPrice(p)
     }));
 
     // Recherche textuelle (Designation, SKU, Ref Fabricant)
@@ -148,9 +159,9 @@ export default function MaterielPage() {
 
     // Tri par prix
     if (priceSort === "asc") {
-      result.sort((a, b) => a.priceRange.rawMin - b.priceRange.rawMin);
+      result.sort((a, b) => a.publicPrice.rawHt - b.publicPrice.rawHt);
     } else if (priceSort === "desc") {
-      result.sort((a, b) => b.priceRange.rawMin - a.priceRange.rawMin);
+      result.sort((a, b) => b.publicPrice.rawHt - a.publicPrice.rawHt);
     }
 
     return result;
@@ -195,7 +206,7 @@ export default function MaterielPage() {
               Tarifs et Fiches Techniques CVC
             </h1>
             <p className="text-lg text-slate-300 mb-0 leading-relaxed">
-              385 références : fiches techniques (SEER, SCOP, fluides), tarifs publics estimés et documentation PDF — Daikin, Mitsubishi Electric, Heiwa et packs Airzone.
+              389 références : fiches techniques (SEER, SCOP, fluides), tarifs publics officiels (HT et TTC) et documentation PDF — Daikin, Mitsubishi Electric, Heiwa et packs Airzone.
             </p>
           </div>
         </div>
@@ -289,10 +300,10 @@ export default function MaterielPage() {
               </div>
 
               <div className="mt-6 flex flex-col sm:flex-row gap-4 items-center justify-between border-t border-slate-200 pt-4 bg-slate-50/80 -mx-6 -mb-6 p-4 rounded-b-xl">
-                <div className="flex items-center gap-2.5 text-sm font-bold text-slate-800 bg-white border border-amber-300 px-4 py-2.5 rounded-lg shadow-sm">
+                <div className="flex items-center gap-2.5 text-sm font-bold text-slate-900 bg-amber-50 border-2 border-[#D59B2B] px-4 py-3 rounded-lg shadow-sm">
                   <Info className="w-5 h-5 text-[#D59B2B] shrink-0" />
                   <span>
-                    <strong>* Les tarifs indiqués ci-dessous sont des estimations de prix publics conseillés HT (hors remises professionnelles d'installation).</strong>
+                    <strong>Les tarifs affichés ci-dessous sont des tarifs publics officiels (HT et TTC). Passez par votre installateur pour bénéficier d&apos;une tarification négociée fournisseur.</strong>
                   </span>
                 </div>
                 <Link href="/" className="shrink-0 inline-flex items-center gap-2 px-5 py-2.5 bg-[#1F2D3D] hover:bg-[#D59B2B] text-white text-xs sm:text-sm font-bold rounded-lg transition-all shadow-md hover:shadow-lg">
@@ -520,13 +531,25 @@ export default function MaterielPage() {
                             </div>
                           </div>
 
-                          {/* Tarification & Actions */}
-                          <div className="space-y-4">
-                            <div className="flex justify-between items-baseline">
-                              <span className="text-xs font-medium text-slate-400">Tarif public est. :</span>
-                              <span className="text-sm font-bold text-slate-800 font-outfit">
-                                {product.priceRange.display}
-                              </span>
+                          {/* Tarification Publique Bien Visible & Mention Installateur */}
+                          <div className="space-y-3">
+                            <div className="bg-amber-50/90 border-2 border-[#D59B2B]/50 rounded-xl p-3">
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span className="inline-block px-2 py-0.5 bg-[#1F2D3D] text-[#D59B2B] text-[10px] font-extrabold uppercase tracking-wider rounded">
+                                  Tarif public
+                                </span>
+                                {product.publicPrice.ttcDisplay && (
+                                  <span className="text-[11px] font-bold text-slate-700">
+                                    (soit {product.publicPrice.ttcDisplay})
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xl font-black text-[#1F2D3D] font-outfit tracking-tight">
+                                {product.publicPrice.htDisplay}
+                              </div>
+                              <p className="mt-2 pt-2 border-t border-amber-200/80 text-[11px] leading-snug font-bold text-amber-950">
+                                👉 Passez par votre installateur pour une tarification négociée fournisseur
+                              </p>
                             </div>
 
                             <div className="grid grid-cols-2 gap-2 pt-2">
@@ -727,10 +750,10 @@ export default function MaterielPage() {
           </div>
 
           {/* Note de bas de page */}
-          <div className="mt-8 p-4 bg-slate-50 border border-slate-200 rounded-xl text-center">
-            <p className="text-xs text-slate-500">
-              <strong className="text-slate-700">🔒 Approvisionnement sécurisé :</strong> Nos experts achètent uniquement chez ces distributeurs officiels agréés. 
-              Les prix indiqués dans notre catalogue sont des estimations publiques — les pros bénéficient de tarifs négociés non communiqués.
+          <div className="mt-8 p-4 bg-amber-50/70 border border-amber-200 rounded-xl text-center">
+            <p className="text-xs text-slate-800 font-medium">
+              <strong className="text-[#1F2D3D]">🔒 Approvisionnement sécurisé :</strong> Les prix affichés dans ce catalogue sont exclusivement des <strong>tarifs publics officiels</strong>. 
+              Passez par votre installateur partenaire pour bénéficier d&apos;une <strong>tarification négociée fournisseur</strong> (matériel + pose garantie décennale).
             </p>
           </div>
         </section>

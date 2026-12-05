@@ -32,6 +32,8 @@ interface Product {
   soneparSku: string;
   manufacturerSku: string;
   price: string;
+  publicPriceHt?: number;
+  publicPriceTtc?: string;
   seer: string;
   scop: string;
   fluid: string;
@@ -76,28 +78,41 @@ function getProductType(title: string): string {
   return "Accessoires / Autre";
 }
 
-function getPriceRange(priceStr: string): {
-  display: string;
-  rawMin: number;
-  rawMax: number;
+function getPublicPrice(product: Product): {
+  htDisplay: string;
+  ttcDisplay: string;
+  fullDisplay: string;
+  rawHt: number;
 } {
-  if (!priceStr) return { display: "Sur devis", rawMin: 0, rawMax: 0 };
-  const cleanStr = priceStr.replace(/[^\d,.-]/g, "").replace(",", ".");
-  const proPrice = parseFloat(cleanStr);
-  if (isNaN(proPrice)) return { display: "Sur devis", rawMin: 0, rawMax: 0 };
-  const minPrice = proPrice * 1.3;
-  const maxPrice = proPrice * 1.5;
-  const fmt = (n: number) =>
-    new Intl.NumberFormat("fr-FR", {
+  let htNum = product.publicPriceHt;
+  if (typeof htNum !== "number" || isNaN(htNum)) {
+    const cleanStr = (product.price || "").replace(/[^\d,.-]/g, "").replace(",", ".");
+    htNum = parseFloat(cleanStr);
+  }
+  if (!htNum || isNaN(htNum)) {
+    return { htDisplay: "Sur devis", ttcDisplay: "", fullDisplay: "Sur devis", rawHt: 0 };
+  }
+  const fmtHt = new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: Number.isInteger(htNum) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(htNum);
+
+  const ttcStr =
+    product.publicPriceTtc ||
+    `${new Intl.NumberFormat("fr-FR", {
       style: "currency",
       currency: "EUR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(n);
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(htNum * 1.2)} TTC`;
+
   return {
-    display: `${fmt(minPrice)} – ${fmt(maxPrice)} HT`,
-    rawMin: minPrice,
-    rawMax: maxPrice,
+    htDisplay: `${fmtHt} HT`,
+    ttcDisplay: ttcStr,
+    fullDisplay: `${fmtHt} HT (soit ${ttcStr})`,
+    rawHt: htNum,
   };
 }
 
@@ -167,7 +182,7 @@ export async function generateMetadata({
   const product = getProductBySlug(slug);
   if (!product) return { title: "Produit introuvable | Gainable" };
 
-  const priceRange = getPriceRange(product.price);
+  const publicPrice = getPublicPrice(product);
   const type = getProductType(product.title);
   const brandLabel =
     product.brand === "MITSUBISHI ELECTRIC"
@@ -180,16 +195,15 @@ export async function generateMetadata({
         `Pack plénum zoning Airzone ${product.manufacturerSku} — ${product.title}.`,
         `Solution de régulation thermique intelligente par zones pour gainable ${brandLabel}.`,
         `Webserver, sondes de présence et gestion multi-zones inclus.`,
-        `Tarif public estimé : ${priceRange.rawMin > 0 ? priceRange.display : "sur devis"}.`,
-        `Installation par un expert CVC certifié RGE. Devis gratuit en ligne.`,
+        `Tarif public : ${publicPrice.rawHt > 0 ? publicPrice.fullDisplay : "sur devis"}.`,
+        `Passez par votre installateur certifié RGE pour une tarification négociée fournisseur. Devis gratuit en ligne.`,
       ]
         .filter(Boolean)
         .join(" ")
     : [
         `Achat & Installation climatisation ${product.title} (Réf. ${product.manufacturerSku}).`,
-        `${type} ${brandLabel} disponible au meilleur prix de vente.`,
-        product.fluid ? `Fluide ${product.fluid}` : "",
-        `Profitez d'un tarif préférentiel matériel + pose par un installateur certifié RGE.`,
+        `Tarif public : ${publicPrice.rawHt > 0 ? publicPrice.fullDisplay : "sur devis"}.`,
+        `Passez par votre installateur certifié RGE pour bénéficier d'une tarification négociée fournisseur (matériel + pose).`,
         `Garantie constructeur officielle préservée. Obtenez votre devis d'installation gratuit en ligne.`,
       ]
         .filter(Boolean)
@@ -282,11 +296,11 @@ export async function generateMetadata({
 // ─────────────────────────────────────────────────────────────
 function ProductJsonLd({
   product,
-  priceRange,
+  publicPrice,
   slug,
 }: {
   product: Product;
-  priceRange: ReturnType<typeof getPriceRange>;
+  publicPrice: ReturnType<typeof getPublicPrice>;
   slug: string;
 }) {
   const brandLabel =
@@ -317,14 +331,12 @@ function ProductJsonLd({
       worstRating: "1"
     },
     offers:
-      priceRange.rawMin > 0
+      publicPrice.rawHt > 0
         ? {
-            "@type": "AggregateOffer",
+            "@type": "Offer",
             priceCurrency: "EUR",
-            lowPrice: priceRange.rawMin.toFixed(0),
-            highPrice: priceRange.rawMax.toFixed(0),
+            price: publicPrice.rawHt.toFixed(2),
             priceValidUntil: new Date(new Date().getFullYear() + 1, 11, 31).toISOString().split('T')[0],
-            offerCount: "1",
             availability: "https://schema.org/InStock",
             itemCondition: "https://schema.org/NewCondition",
             seller: {
@@ -403,7 +415,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = getProductBySlug(slug);
   if (!product) notFound();
 
-  const priceRange = getPriceRange(product.price);
+  const publicPrice = getPublicPrice(product);
   const type = getProductType(product.title);
   const color = getBrandColor(product.brand);
   const localImg = product.localImage
@@ -428,7 +440,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <>
-      <ProductJsonLd product={product} priceRange={priceRange} slug={slug} />
+      <ProductJsonLd product={product} publicPrice={publicPrice} slug={slug} />
 
       <div className="min-h-screen bg-slate-50">
         {/* Breadcrumb */}
@@ -591,18 +603,27 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </div>
               </div>
 
-              {/* Tarif public estimé */}
-              <div className="bg-[#1F2D3D] rounded-2xl p-6 text-white">
-                <div className="mb-4">
-                  <p className="text-slate-400 text-xs font-medium mb-1">
-                    Tarif public indicatif (hors pose) HT
-                  </p>
-                  <p className="text-3xl font-black text-[#D59B2B] font-outfit">
-                    {priceRange.display}
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    * Estimation +30% à +50% sur le tarif professionnel grossiste — prix définitif sur devis
-                  </p>
+              {/* Tarif public officiel bien visible */}
+              <div className="bg-[#1F2D3D] border-2 border-[#D59B2B] rounded-2xl p-6 text-white shadow-md">
+                <div className="mb-5">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#D59B2B] text-[#1F2D3D] text-xs font-extrabold uppercase tracking-wider rounded-full mb-3">
+                    Tarif public officiel (hors pose)
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-3">
+                    <p className="text-3xl md:text-4xl font-black text-[#D59B2B] font-outfit">
+                      {publicPrice.htDisplay}
+                    </p>
+                    {publicPrice.ttcDisplay && (
+                      <span className="text-base md:text-lg font-bold text-white">
+                        (soit {publicPrice.ttcDisplay})
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-3 p-3 bg-amber-500/20 border border-[#D59B2B]/70 rounded-xl">
+                    <p className="text-xs sm:text-sm font-bold text-amber-100 leading-snug">
+                      👉 Ce prix est un tarif public catalogue. Passez par votre installateur pour bénéficier d&apos;une tarification négociée fournisseur.
+                    </p>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Link
@@ -774,7 +795,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {related.map((p, i) => {
-                  const pr = getPriceRange(p.price);
+                  const pr = getPublicPrice(p);
                   const img = p.localImage
                     ? `/${p.localImage}`
                     : "/assets/placeholder-ac.png";
@@ -799,9 +820,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                           <p className="text-xs font-bold text-slate-800 leading-snug line-clamp-2 group-hover:text-[#D59B2B] transition-colors">
                             {p.title}
                           </p>
-                          <p className="text-[10px] text-slate-400 mt-1">
-                            {pr.display}
+                          <p className="text-xs font-extrabold text-[#1F2D3D] mt-1.5">
+                            Tarif public : <span className="text-[#D59B2B]">{pr.htDisplay}</span>
                           </p>
+                          {pr.ttcDisplay && (
+                            <p className="text-[11px] font-semibold text-slate-700">
+                              (soit {pr.ttcDisplay})
+                            </p>
+                          )}
                         </div>
                       </div>
                     </Link>

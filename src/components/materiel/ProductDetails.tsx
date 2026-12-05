@@ -8,7 +8,7 @@ function getPdfLabel(pdfPath: string): string {
 
 interface ProductDetailsProps {
   product: any; // type can be refined later
-  priceRange: { display: string };
+  priceRange: { display: string; ttcDisplay?: string };
   mainPdf?: string;
   allPdfs: string[];
 }
@@ -76,11 +76,22 @@ export default function ProductDetails({ product, priceRange, mainPdf, allPdfs }
       </div>
 
       {/* Pricing */}
-      <div className="bg-[#1F2D3D] rounded-2xl p-6 text-white">
-        <div className="mb-4">
-          <p className="text-slate-400 text-xs font-medium mb-1">Tarif public indicatif (hors pose) HT</p>
-          <p className="text-3xl font-black text-[#D59B2B] font-outfit">{priceRange.display}</p>
-          <p className="text-[11px] text-slate-500 mt-1">* Estimation +30% à +50% sur le tarif professionnel grossiste — prix définitif sur devis</p>
+      <div className="bg-[#1F2D3D] border-2 border-[#D59B2B] rounded-2xl p-6 text-white shadow-md">
+        <div className="mb-5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#D59B2B] text-[#1F2D3D] text-xs font-extrabold uppercase tracking-wider rounded-full mb-3">
+            Tarif public officiel (hors pose)
+          </div>
+          <div className="flex flex-wrap items-baseline gap-3">
+            <p className="text-3xl md:text-4xl font-black text-[#D59B2B] font-outfit">{priceRange.display}</p>
+            {priceRange.ttcDisplay && (
+              <span className="text-base md:text-lg font-bold text-white">(soit {priceRange.ttcDisplay})</span>
+            )}
+          </div>
+          <div className="mt-3 p-3 bg-amber-500/20 border border-[#D59B2B]/70 rounded-xl">
+            <p className="text-xs sm:text-sm font-bold text-amber-100 leading-snug">
+              👉 Ce prix est un tarif public catalogue. Passez par votre installateur pour bénéficier d&apos;une tarification négociée fournisseur.
+            </p>
+          </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <a href={`/contact?ref=${encodeURIComponent(product.manufacturerSku)}&title=${encodeURIComponent(product.title)}`} className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#D59B2B] hover:bg-amber-400 text-white font-bold rounded-xl text-sm transition-all shadow-lg">

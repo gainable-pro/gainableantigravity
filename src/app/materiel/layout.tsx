@@ -3,7 +3,7 @@ import { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Achat & Pose Climatisation : Tarifs Matériel + Installation | Gainable",
   description:
-    "Découvrez les tarifs d'achat et d'installation pour plus de 340 modèles de climatiseurs et PAC (Daikin, Mitsubishi Electric, Heiwa). Obtenez un devis matériel + pose gratuit.",
+    "Consultez les tarifs publics officiels (HT et TTC) et fiches techniques de 389 modèles de climatiseurs et PAC (Daikin, Mitsubishi Electric, Heiwa, Airzone). Passez par votre installateur pour une tarification négociée fournisseur.",
   keywords: [
     "climatisation",
     "pompe à chaleur",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Achat & Pose Climatisation : Tarifs Matériel + Installation | Gainable",
     description:
-      "Découvrez les tarifs d'achat et d'installation pour plus de 340 modèles de climatiseurs et PAC (Daikin, Mitsubishi Electric, Heiwa). Obtenez un devis matériel + pose gratuit.",
+      "Consultez les tarifs publics officiels (HT et TTC) et fiches techniques de 389 modèles de climatiseurs et PAC (Daikin, Mitsubishi Electric, Heiwa, Airzone). Passez par votre installateur pour une tarification négociée fournisseur.",
     type: "website",
     url: "https://www.gainable.fr/materiel",
   },
