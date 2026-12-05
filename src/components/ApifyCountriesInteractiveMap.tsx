@@ -22,21 +22,54 @@ interface ApifyCountriesInteractiveMapProps {
     onOpenBrowser: (company: any) => void;
 }
 
-// Coordonnées centrales et niveau de zoom optimal pour chacun des pays extraits
-const COUNTRY_COORDS: Record<string, { lat: number; lng: number; zoom: number; shortName: string }> = {
-    FR: { lat: 46.6034, lng: 2.2137, zoom: 6, shortName: "France" },
-    FR_DOM: { lat: 15.4, lng: -61.3, zoom: 6, shortName: "DOM-TOM" },
-    BE: { lat: 50.6403, lng: 4.6667, zoom: 8, shortName: "Belgique" },
-    CH: { lat: 46.8182, lng: 8.2275, zoom: 8, shortName: "Suisse" },
-    MA: { lat: 32.2, lng: -6.8, zoom: 6, shortName: "Maroc" },
-    ES: { lat: 40.2, lng: -3.7, zoom: 6, shortName: "Espagne" },
-    IT: { lat: 42.6, lng: 12.6, zoom: 6, shortName: "Italie" },
-    DE: { lat: 51.1657, lng: 10.4515, zoom: 6, shortName: "Allemagne" },
-    GB: { lat: 54.0, lng: -2.2, zoom: 6, shortName: "Royaume-Uni" },
-    FI: { lat: 62.2, lng: 25.7, zoom: 5, shortName: "Finlande" },
-    CA_QC: { lat: 46.8139, lng: -71.208, zoom: 6, shortName: "Québec / CA-FR" },
-    CA: { lat: 51.0, lng: -97.0, zoom: 4, shortName: "Canada EN" },
-    US: { lat: 38.5, lng: -96.5, zoom: 4, shortName: "États-Unis" },
+// Coordonnées centrales, code ISO drapeau et niveau de zoom optimal pour chacun des pays extraits
+const COUNTRY_COORDS: Record<string, { lat: number; lng: number; zoom: number; shortName: string; iso: string }> = {
+    FR: { lat: 46.6034, lng: 2.2137, zoom: 5, shortName: "France", iso: "fr" },
+    FR_DOM: { lat: 15.4, lng: -61.3, zoom: 6, shortName: "DOM-TOM", iso: "fr" },
+    BE: { lat: 50.6403, lng: 4.6667, zoom: 7, shortName: "Belgique", iso: "be" },
+    CH: { lat: 46.8182, lng: 8.2275, zoom: 7, shortName: "Suisse", iso: "ch" },
+    MA: { lat: 32.2, lng: -6.8, zoom: 6, shortName: "Maroc", iso: "ma" },
+    ES: { lat: 40.2, lng: -3.7, zoom: 6, shortName: "Espagne", iso: "es" },
+    IT: { lat: 42.6, lng: 12.6, zoom: 6, shortName: "Italie", iso: "it" },
+    DE: { lat: 51.1657, lng: 10.4515, zoom: 6, shortName: "Allemagne", iso: "de" },
+    GB: { lat: 54.0, lng: -2.2, zoom: 6, shortName: "Royaume-Uni", iso: "gb" },
+    FI: { lat: 62.2, lng: 25.7, zoom: 5, shortName: "Finlande", iso: "fi" },
+    CA_QC: { lat: 46.8139, lng: -71.208, zoom: 6, shortName: "Québec / CA-FR", iso: "ca" },
+    CA: { lat: 51.0, lng: -97.0, zoom: 4, shortName: "Canada EN", iso: "ca" },
+    US: { lat: 38.5, lng: -96.5, zoom: 4, shortName: "États-Unis", iso: "us" },
+};
+
+// Coordonnées par région française / internationale pour placer les pins même sur les petites villes
+const REGION_COORDS: Record<string, [number, number]> = {
+    "île-de-france": [48.8566, 2.3522],
+    "provence-alpes-côte d'azur": [43.5297, 5.4474],
+    "auvergne-rhône-alpes": [45.764, 4.8357],
+    "occitanie": [43.6047, 1.4442],
+    "nouvelle-aquitaine": [44.8378, -0.5792],
+    "hauts-de-france": [50.6292, 3.0573],
+    "grand est": [48.5734, 7.7521],
+    "bretagne": [48.1173, -1.6778],
+    "pays de la loire": [47.2184, -1.5536],
+    "normandie": [49.1829, -0.3707],
+    "bourgogne-franche-comté": [47.322, 5.0415],
+    "centre-val de loire": [47.9029, 1.9093],
+    "corse": [42.0396, 9.0129],
+    "guadeloupe": [16.265, -61.551],
+    "martinique": [14.6415, -61.0242],
+    "la réunion": [-21.1151, 55.5364],
+    "guyane": [4.9224, -52.3135],
+    "bruxelles-capitale": [50.8503, 4.3517],
+    "wallonie": [50.4674, 4.872],
+    "flandre": [51.0543, 3.7174],
+    "suisse romande": [46.5197, 6.6323],
+    "suisse alémanique": [47.3769, 8.5417],
+    "québec": [45.5017, -73.5673],
+    "ontario": [43.6532, -79.3832],
+    "british columbia": [49.2827, -123.1207],
+    "alberta": [51.0447, -114.0719],
+    "florida": [27.9944, -81.7603],
+    "texas": [31.0, -99.0],
+    "california": [36.7783, -119.4179],
 };
 
 // Quelques coordonnées des grandes villes internationales pour placer fidèlement les pins d'entreprises
@@ -130,11 +163,18 @@ export default function ApifyCountriesInteractiveMap({
             scrollWheelZoom: true,
         }).setView([47.0, 4.0], 4);
 
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        // Tuiles OpenStreetMap 100% gratuites et sans aucune clé API requise
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-            subdomains: "abcd",
-            maxZoom: 18,
+            maxZoom: 19,
         }).addTo(map);
+
+        // S'assurer que Leaflet recalcule bien les dimensions du conteneur après montage
+        setTimeout(() => {
+            try {
+                map.invalidateSize();
+            } catch {}
+        }, 150);
 
         const group = L.layerGroup().addTo(map);
         mapRef.current = map;
@@ -206,7 +246,7 @@ export default function ApifyCountriesInteractiveMap({
                         cursor:pointer;
                         ${scaleStyle}
                     ">
-                        <span style="font-size:14px;">${c.flag}</span>
+                        <img src="https://flagcdn.com/w20/${coord.iso}.png" alt="${coord.shortName}" style="width:16px;height:12px;border-radius:2px;object-fit:cover;display:inline-block;" />
                         <span>${coord.shortName}</span>
                         <span style="background:rgba(255,255,255,0.2);padding:1px 6px;border-radius:999px;font-size:10px;">
                             ${c.total.toLocaleString("fr-FR")}
@@ -242,10 +282,13 @@ export default function ApifyCountriesInteractiveMap({
 
             companies.slice(0, 36).forEach((comp, idx) => {
                 const cityKey = (comp.city || "").toLowerCase().trim();
-                const cityCenter = MAJOR_CITY_COORDS[cityKey] || [baseCoord.lat, baseCoord.lng];
+                const regKey = (comp.region || "").toLowerCase().trim();
+                const cityCenter =
+                    MAJOR_CITY_COORDS[cityKey] ||
+                    REGION_COORDS[regKey] || [baseCoord.lat + ((idx % 5) - 2) * 0.6, baseCoord.lng + (((idx * 3) % 7) - 3) * 0.7];
 
-                const angle = idx * 0.85;
-                const radius = MAJOR_CITY_COORDS[cityKey] ? 0.02 + idx * 0.004 : 0.25 + idx * 0.05;
+                const angle = idx * 1.15;
+                const radius = MAJOR_CITY_COORDS[cityKey] ? 0.03 + (idx % 8) * 0.012 : 0.12 + (idx % 10) * 0.04;
                 const lat = cityCenter[0] + Math.sin(angle) * radius;
                 const lng = cityCenter[1] + Math.cos(angle) * radius;
 

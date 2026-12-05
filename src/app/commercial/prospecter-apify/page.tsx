@@ -592,6 +592,22 @@ export default function ProspecterApifyInternationalPage() {
 
                             {countries.map((c) => {
                                 const active = selectedCountry === c.code;
+                                const isoMap: Record<string, string> = {
+                                    FR: "fr",
+                                    FR_DOM: "fr",
+                                    BE: "be",
+                                    CH: "ch",
+                                    CA_QC: "ca",
+                                    CA: "ca",
+                                    MA: "ma",
+                                    US: "us",
+                                    GB: "gb",
+                                    DE: "de",
+                                    IT: "it",
+                                    ES: "es",
+                                    FI: "fi",
+                                };
+                                const flagIso = isoMap[c.code];
                                 return (
                                     <button
                                         key={c.code}
@@ -603,7 +619,15 @@ export default function ProspecterApifyInternationalPage() {
                                                 : "bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100"
                                         }`}
                                     >
-                                        <span>{c.flag}</span>
+                                        {flagIso ? (
+                                            <img
+                                                src={`https://flagcdn.com/w20/${flagIso}.png`}
+                                                alt={c.label}
+                                                className="w-4 h-3 rounded-[2px] object-cover shrink-0"
+                                            />
+                                        ) : (
+                                            <span>{c.flag}</span>
+                                        )}
                                         <span>{c.label}</span>
                                         <span
                                             className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
