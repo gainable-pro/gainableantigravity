@@ -331,14 +331,16 @@ export default async function SearchPage({
                         <Link href="/climatisation/bruxelles" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors border-b border-dashed border-slate-300">Bruxelles (BE)</Link>
                     </div>
                 
-                    <div className="flex justify-center mt-8">
-                        <Link href="/climatisation/villes">
-                            <Button variant="outline" className="border-2 border-[#1F2D3D] text-[#1F2D3D] hover:bg-[#1F2D3D] hover:text-white font-bold py-6 px-8 shadow-md hover:shadow-xl transition-all h-auto text-lg flex items-center gap-2 rounded-full">
-                                <MapPin className="w-5 h-5" />
-                                Voir nos 550+ Villes Couvertes (France, Suisse, Belgique)
-                            </Button>
-                        </Link>
-                    </div>
+                    {!isMorocco && (
+                        <div className="flex justify-center mt-8 px-2">
+                            <Link href="/climatisation/villes" className="w-full sm:w-auto max-w-full">
+                                <Button variant="outline" className="w-full sm:w-auto border-2 border-[#1F2D3D] text-[#1F2D3D] hover:bg-[#1F2D3D] hover:text-white font-bold py-4 sm:py-6 px-5 sm:px-8 shadow-md hover:shadow-xl transition-all h-auto text-sm sm:text-lg flex items-center justify-center gap-2 rounded-full">
+                                    <MapPin className="w-5 h-5 shrink-0" />
+                                    <span>Voir nos 550+ Villes Couvertes (France, Suisse, Belgique)</span>
+                                </Button>
+                            </Link>
+                        </div>
+                    )}
                 
                     <p className="mt-8 text-sm text-slate-500 max-w-2xl mx-auto">
                         Intervention dans toute l'Europe francophone avec notre réseau exclusif d'installateurs partenaires locaux vérifiés.

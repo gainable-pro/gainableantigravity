@@ -106,8 +106,18 @@ export default async function RootLayout({
   else if (host.includes("gainable.be")) initialCountry = "BE";
 
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <head>
+        {initialCountry === "MA" && (
+          <>
+            <link rel="preconnect" href="https://fonts.googleapis.com" />
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+            <link
+              href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Tajawal:wght@400;500;700&display=swap"
+              rel="stylesheet"
+            />
+          </>
+        )}
         <OrganizationJsonLd />
       </head>
       <body className={`${montserrat.variable} font-sans`}>

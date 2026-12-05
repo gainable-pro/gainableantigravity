@@ -77,7 +77,7 @@ function FilterDropdown({ label, children, active = false }: { label: string, ch
                     <div
                         id={dropdownId}
                         role="listbox"
-                        className="absolute top-full left-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-100 z-20 p-4 max-h-[80vh] overflow-y-auto focus:outline-none"
+                        className="absolute top-full left-0 rtl:left-auto rtl:right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl border border-slate-100 z-20 p-4 max-h-[80vh] overflow-y-auto focus:outline-none"
                     >
                         {children}
                     </div>
@@ -319,21 +319,21 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
 
             {/* --- TOP FILTER BAR --- */}
-            <div className="bg-white border-b border-slate-100 shadow-sm sticky top-[96px] md:top-[112px] z-30 transition-all">
+            <div className="bg-white border-b border-slate-100 shadow-sm sticky top-16 sm:top-20 md:top-[112px] z-30 transition-all">
                 <div className="container mx-auto px-4 py-3">
                     <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
 
                         {/* Mobile Toggle & Label */}
                         <div className="flex items-center justify-between w-full lg:w-auto lg:hidden">
-                            <span className="text-sm font-bold text-[#1F2D3D]">Filtres :</span>
+                            <span className="text-sm font-bold text-[#1F2D3D]">{t.filterLabel || "Filtres :"}</span>
                             <button
                                 onClick={() => setShowMobileFilters(!showMobileFilters)}
-                                aria-label={showMobileFilters ? "Masquer les filtres" : "Afficher les filtres"}
+                                aria-label={showMobileFilters ? (t.hideFilters || "Masquer les filtres") : (t.showFilters || "Afficher les filtres")}
                                 aria-expanded={showMobileFilters}
                                 className="flex items-center gap-2 text-sm font-medium text-[#D59B2B] border border-[#D59B2B] px-3 py-1.5 rounded-md"
                             >
                                 <Filter className="w-4 h-4" />
-                                {showMobileFilters ? "Masquer" : "Afficher"}
+                                {showMobileFilters ? (t.hideFilters || "Masquer") : (t.showFilters || "Afficher")}
                             </button>
                         </div>
 
@@ -500,15 +500,15 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
                         {/* Search Input Group */}
                         <div className="flex items-center gap-2 w-full lg:w-auto">
-                            <div className="relative flex-1 lg:w-72">
-                                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
+                            <div className="relative flex-1 min-w-0 lg:w-72">
+                                <MapPin className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
                                 <input
                                     type="text"
                                     placeholder={t.cityPlaceholder || "Ville, département..."}
                                     value={locationFilter}
                                     onChange={(e) => setLocationFilter(e.target.value)}
                                     aria-label="Rechercher par ville ou département"
-                                    className="w-full pl-10 pr-4 h-10 rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#D59B2B] focus:border-transparent text-sm"
+                                    className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 h-10 rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#D59B2B] focus:border-transparent text-sm"
                                 />
                             </div>
                             <Button

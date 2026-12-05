@@ -70,7 +70,7 @@ export function ProCard({
                             e.preventDefault();
                             onToggleSelect?.();
                         }}
-                        className={`absolute top-2 left-2 w-6 h-6 rounded-md border-2 cursor-pointer flex items-center justify-center transition-all ${isSelected ? 'bg-[#D59B2B] border-[#D59B2B]' : 'bg-white border-slate-300 hover:border-[#D59B2B]'}`}
+                        className={`absolute top-2 left-2 rtl:left-auto rtl:right-2 w-6 h-6 rounded-md border-2 cursor-pointer flex items-center justify-center transition-all ${isSelected ? 'bg-[#D59B2B] border-[#D59B2B]' : 'bg-white border-slate-300 hover:border-[#D59B2B]'}`}
                     >
                         {isSelected && <CheckCircle className="w-4 h-4 text-white" />}
                     </div>
@@ -78,12 +78,12 @@ export function ProCard({
             </div>
 
             {/* Info */}
-            <div className="flex-1 space-y-2 md:space-y-3">
+            <div className="flex-1 min-w-0 space-y-2 md:space-y-3 break-words">
                 <div className="flex justify-between items-start">
-                    <div>
-                        <h3 className="text-lg md:text-xl font-bold text-[#1F2D3D]">{name}</h3>
+                    <div className="min-w-0">
+                        <h3 className="text-lg md:text-xl font-bold text-[#1F2D3D] break-words">{name}</h3>
                         <div className="flex items-center text-xs md:text-sm text-slate-500 mt-1">
-                            <MapPin className="w-3 h-3 md:w-4 md:h-4 mr-1 text-[#D59B2B]" />
+                            <MapPin className="w-3 h-3 md:w-4 md:h-4 mr-1 rtl:mr-0 rtl:ml-1 shrink-0 text-[#D59B2B]" />
                             {city} – {country}
                         </div>
                     </div>

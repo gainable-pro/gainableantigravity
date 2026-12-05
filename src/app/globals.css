@@ -23,8 +23,14 @@
 
 /* Custom Base Styles */
 @layer base {
+  html,
   body {
-    @apply bg-background text-foreground antialiased overflow-x-hidden;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
   }
 
   h1,
@@ -35,6 +41,29 @@
   h6 {
     @apply font-bold tracking-tight;
   }
+}
+
+/* ========================================================
+   ARABIC RTL TYPOGRAPHY & ALIGNMENT (Gainable.ma ?lang=ar)
+   ======================================================== */
+html[lang="ar"],
+html[dir="rtl"],
+[dir="rtl"] {
+  font-family: "Tajawal", "Cairo", var(--font-montserrat), sans-serif;
+}
+
+html[lang="ar"] h1,
+html[lang="ar"] h2,
+html[lang="ar"] h3,
+html[lang="ar"] h4,
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3,
+html[dir="rtl"] h4,
+html[dir="rtl"] button,
+html[dir="rtl"] header nav a {
+  font-family: "Cairo", "Tajawal", sans-serif;
+  letter-spacing: normal !important;
 }
 
 /* Custom Utilities */

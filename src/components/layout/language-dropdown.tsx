@@ -182,7 +182,7 @@ export function LanguageDropdown({ mobile = false }: { mobile?: boolean }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+        <div className="absolute right-0 rtl:right-auto rtl:left-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
           {/* SECTION 1: SITE ACTUEL EN AVANT */}
           <div className="px-3.5 py-1 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
             {isMaroc ? "Gainable.ma" : "Gainable.fr"}

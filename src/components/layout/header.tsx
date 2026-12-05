@@ -83,15 +83,15 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
     }
 
     return (
-        <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
-            <div className="container mx-auto flex py-0 items-center justify-between px-4">
+        <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b border-slate-100">
+            <div className="container mx-auto flex py-0 items-center justify-between gap-2 px-3 sm:px-4">
                 {/* Logo */}
-                <a href="/" className="relative h-24 w-60 md:h-28 md:w-[250px] block transition-all" aria-label="Retour à l'accueil">
+                <a href="/" className="relative h-16 w-40 sm:h-20 sm:w-52 md:h-28 md:w-[250px] shrink min-w-0 block transition-all" aria-label="Retour à l'accueil">
                     <Image
                         src={logoSrc}
                         alt={isMaroc ? "Gainable.ma" : "Gainable.fr"}
                         fill
-                        className="object-contain"
+                        className="object-contain object-left rtl:object-right"
                         priority
                     />
                 </a>
@@ -117,7 +117,7 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
                 </nav>
 
                 {/* Right Side: CTA */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                     <LanguageDropdown />
                     <div className="hidden md:block">
                         <LoginDropdown />
@@ -155,7 +155,7 @@ function MobileMenu() {
                     <Menu className="h-6 w-6" />
                 </button>
             </SheetTrigger>
-            <SheetContent side="right">
+            <SheetContent side={isMaroc && language === "ar" ? "left" : "right"}>
                 <SheetTitle className="sr-only">Menu de navigation</SheetTitle>
                 <SheetDescription className="sr-only">Menu principal pour mobile</SheetDescription>
                 <nav className="flex flex-col space-y-4 mt-8">
