@@ -21,8 +21,10 @@ export function AiSalesEmailProgramPanel() {
     const [data, setData] = useState<any>(null);
     const [countryFilter, setCountryFilter] = useState<string>("ALL");
     const [waveFilter, setWaveFilter] = useState<string>("ALL");
-    const [selectedTemplateId, setSelectedTemplateId] = useState<string>("fr_dec_22");
+    const [selectedTemplateId, setSelectedTemplateId] = useState<string>("fr_s01");
     const [videoMode, setVideoMode] = useState<"short" | "presentation">("short");
+    const [htmlCache, setHtmlCache] = useState<Record<string, { htmlShort30s: string; htmlFull1m: string }>>({});
+    const [loadingHtml, setLoadingHtml] = useState(false);
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [modalHtmlEmail, setModalHtmlEmail] = useState<{
         title: string;
@@ -36,8 +38,17 @@ export function AiSalesEmailProgramPanel() {
             if (res.ok) {
                 const json = await res.json();
                 setData(json);
-                if (json?.templates?.length > 0 && !selectedTemplateId) {
-                    setSelectedTemplateId(json.templates[0].id);
+                const preloaded: Record<string, { htmlShort30s: string; htmlFull1m: string }> = {};
+                for (const t of json?.templates || []) {
+                    if (t.htmlShort30s && t.htmlFull1m) {
+                        preloaded[t.id] = {
+                            htmlShort30s: t.htmlShort30s,
+                            htmlFull1m: t.htmlFull1m,
+                        };
+                    }
+                }
+                if (Object.keys(preloaded).length > 0) {
+                    setHtmlCache((prev) => ({ ...prev, ...preloaded }));
                 }
             }
         } catch (err) {
@@ -64,11 +75,41 @@ export function AiSalesEmailProgramPanel() {
         templates[0] ||
         null;
 
+    const activeCached = activeTemplate ? htmlCache[activeTemplate.id] : null;
     const activeHtml = activeTemplate
         ? videoMode === "short"
-            ? activeTemplate.htmlShort30s
-            : activeTemplate.htmlFull1m
+            ? activeCached?.htmlShort30s || activeTemplate.htmlShort30s || ""
+            : activeCached?.htmlFull1m || activeTemplate.htmlFull1m || ""
         : "";
+
+    useEffect(() => {
+        if (!activeTemplate) return;
+        if (htmlCache[activeTemplate.id] || (activeTemplate.htmlShort30s && activeTemplate.htmlFull1m)) {
+            return;
+        }
+        let cancelled = false;
+        setLoadingHtml(true);
+        fetch(`/api/admin/ai-sales/email-program?onlyHtmlId=${encodeURIComponent(activeTemplate.id)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((resJson) => {
+                if (!cancelled && resJson?.htmlShort30s && resJson?.htmlFull1m) {
+                    setHtmlCache((prev) => ({
+                        ...prev,
+                        [activeTemplate.id]: {
+                            htmlShort30s: resJson.htmlShort30s,
+                            htmlFull1m: resJson.htmlFull1m,
+                        },
+                    }));
+                }
+            })
+            .catch(() => {})
+            .finally(() => {
+                if (!cancelled) setLoadingHtml(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeTemplate, htmlCache]);
     const activeLandingUrl = activeTemplate
         ? videoMode === "short"
             ? activeTemplate.landingShortUrl
@@ -103,10 +144,10 @@ export function AiSalesEmailProgramPanel() {
                         Programme Déc. → Fin Février
                     </div>
                     <div className="text-2xl font-extrabold text-white mt-1">
-                        {templates.length || 32} modèles HTML
+                        {templates.length || 220} envois HTML
                     </div>
                     <div className="text-[11px] text-amber-300 mt-1">
-                        4 vagues × 8 marchés (incl. 22-23 Déc. &amp; 29-30 Déc.)
+                        22 envois/pays (2/semaine) × 10 pays (FR, CH, BE, UK, CA, US, DE, ES, IT, FI)
                     </div>
                 </div>
 
@@ -159,15 +200,17 @@ export function AiSalesEmailProgramPanel() {
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold text-slate-300 mr-1">Pays / Marque :</span>
                         {[
-                            { code: "ALL", label: "🌍 Tous (32)" },
-                            { code: "FR", label: "🇫🇷 France (4)" },
-                            { code: "CH", label: "🇨🇭 Suisse (4)" },
-                            { code: "BE", label: "🇧🇪 Belgique (4)" },
-                            { code: "DE", label: "🇩🇪 Allemagne (4)" },
-                            { code: "FI", label: "🇫🇮 Finlande (4)" },
-                            { code: "ES", label: "🇪🇸 Espagne (4)" },
-                            { code: "GB", label: "🇬🇧🇺🇸🇨🇦 Anglais (4)" },
-                            { code: "IT", label: "🇮🇹 Italie (4)" },
+                            { code: "ALL", label: "🌍 Tous (220)" },
+                            { code: "FR", label: "🇫🇷 France (22)" },
+                            { code: "CH", label: "🇨🇭 Suisse (22)" },
+                            { code: "BE", label: "🇧🇪 Belgique (22)" },
+                            { code: "GB", label: "🇬🇧 Angleterre (22)" },
+                            { code: "CA", label: "🇨🇦 Canada (22)" },
+                            { code: "US", label: "🇺🇸 USA (22)" },
+                            { code: "DE", label: "🇩🇪 Allemagne (22)" },
+                            { code: "ES", label: "🇪🇸 Espagne (22)" },
+                            { code: "IT", label: "🇮🇹 Italie (22)" },
+                            { code: "FI", label: "🇫🇮 Finlande (22)" },
                         ].map((f) => (
                             <button
                                 key={f.code}
@@ -205,13 +248,14 @@ export function AiSalesEmailProgramPanel() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
-                    <span className="text-xs font-bold text-slate-300 mr-1">Période d&apos;envoi :</span>
+                    <span className="text-xs font-bold text-slate-300 mr-1">Période (2 envois / semaine) :</span>
                     {[
-                        { key: "ALL", label: "📅 Toutes les périodes (32)" },
-                        { key: "dec_w3", label: "🎄 Semaine 22–23 Décembre (Tous pays : 8)" },
-                        { key: "dec_w4", label: "✨ Semaine 29–30 Décembre (Tous pays : 8)" },
-                        { key: "jan", label: "🥂 Janvier 2027 (Tous pays : 8)" },
-                        { key: "feb", label: "🚀 Février 2027 (Tous pays : 8)" },
+                        { key: "ALL", label: "📅 Toutes les dates (220)" },
+                        { key: "dec_mid", label: "❄️ Sem. 15–17 Décembre (20)" },
+                        { key: "dec_w3", label: "🎄 Sem. 22–23 Décembre (20)" },
+                        { key: "dec_w4", label: "✨ Sem. 29–30 Décembre (20)" },
+                        { key: "jan", label: "🥂 Janvier — 8 envois/pays (80)" },
+                        { key: "feb", label: "🚀 Février — 8 envois/pays (80)" },
                     ].map((w) => (
                         <button
                             key={w.key}
@@ -386,7 +430,12 @@ export function AiSalesEmailProgramPanel() {
                             )}
 
                             {/* Real HTML Email Iframe */}
-                            <div className="rounded-xl overflow-hidden border border-slate-700 bg-[#E2E8F0]">
+                            <div className="relative rounded-xl overflow-hidden border border-slate-700 bg-[#E2E8F0]">
+                                {loadingHtml && !activeHtml && (
+                                    <div className="p-10 text-center text-sm font-semibold text-slate-700">
+                                        Chargement du rendu HTML 5 blocs...
+                                    </div>
+                                )}
                                 <iframe
                                     title="Aperçu Email HTML Officiel"
                                     srcDoc={activeHtml}
