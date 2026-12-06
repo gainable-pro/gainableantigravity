@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { prisma } from "@/lib/prisma";
+import { ensureAiSalesSeeded } from "@/lib/ai-sales/market-playbooks";
 
 function recordClick(clickData: any) {
     try {
@@ -67,6 +69,36 @@ export async function GET(request: NextRequest) {
 
     console.log(`[VIDEO CLICK TRACKING]`, clickEvent);
     recordClick(clickEvent);
+
+    // Persist click permanently in Supabase (works on Vercel serverless read-only filesystem!)
+    try {
+        await ensureAiSalesSeeded();
+        await prisma.aiSalesAgentRun.create({
+            data: {
+                agentId: "ag_19_reporting",
+                brandSlug: source.slice(0, 60),
+                companyName: emailId !== "unknown" ? emailId.slice(0, 120) : campaign.slice(0, 120),
+                missionSummary: `Clic Email/Vidéo (${source}) -> ${targetUrl}`,
+                status: "SUCCEEDED",
+                toolsUsed: ["video_click_tracker"],
+                sourcesConsulted: [targetUrl, source, campaign, emailId],
+                costEur: 0,
+                durationMs: 1,
+                executedOn: "CLOUD",
+            },
+        });
+        if (emailId && emailId.includes("@")) {
+            await prisma.aiSalesCompany.updateMany({
+                where: { email: { equals: emailId.trim().toLowerCase(), mode: "insensitive" } },
+                data: {
+                    videoClickedAt: new Date(),
+                    videoClickCount: { increment: 1 },
+                },
+            });
+        }
+    } catch (dbErr) {
+        console.warn("[SUPABASE_VIDEO_CLICK_LOG_WARN]", dbErr);
+    }
 
     const destination = new URL(targetUrl, request.url);
     destination.searchParams.set("autoplay", "1");
