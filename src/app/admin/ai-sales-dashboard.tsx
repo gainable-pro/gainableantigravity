@@ -761,6 +761,24 @@ function AiSalesDashboardInner() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Isolated Resend Outreach Multi-Domain Rotation Badge */}
+                    {overview?.outreachStatus?.isolatedAccount && (
+                        <div
+                            className="px-3 py-1.5 rounded-lg border bg-sky-950/50 border-sky-500/40 text-sky-300 text-xs flex items-center gap-1.5"
+                            title={`Compte Resend Outreach isolé actif • Domaines en rotation : ${(overview.outreachStatus.verifiedDomains || []).join(", ") || "aucun"}`}
+                        >
+                            <span>📨 Resend Outreach :</span>
+                            <strong>
+                                {(overview.outreachStatus.verifiedDomains || []).length} domaines vérifiés
+                            </strong>
+                            {(overview.outreachStatus.verifiedDomains || []).length > 0 && (
+                                <span className="text-slate-400">
+                                    ({overview.outreachStatus.verifiedDomains.join(", ")})
+                                </span>
+                            )}
+                        </div>
+                    )}
+
                     {/* Apify Google Maps Live Status Badge */}
                     {overview?.apifyStatus?.configured && (
                         <div

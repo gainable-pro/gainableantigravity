@@ -1,7 +1,7 @@
-import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 import { COUNTRY_PLAYBOOKS, ensureAiSalesSeeded } from "./market-playbooks";
 import { runAgentLlm } from "./llm-router";
+import { getOutreachResendClient, pickRotatingOutreachSender } from "./outreach-sender";
 import {
     checkDeduplicationShield,
     discoverCandidateCompanies,
@@ -687,13 +687,19 @@ export async function approveAndSendDraft(params: {
         isRtl: draft.targetLanguage === "ar",
     });
 
-    const apiKey = process.env.RESEND_API_KEY;
-    if (!apiKey) throw new Error("RESEND_API_KEY manquante.");
-    const resend = new Resend(apiKey);
+    const resend = getOutreachResendClient();
+    const rotatingSender = await pickRotatingOutreachSender({
+        brandSlug: brand.slug,
+        brandFromName: brand.fromName,
+        fallbackFromEmail: brand.fromEmail,
+        defaultReplyTo: brand.replyToEmail,
+        countryCode: draft.countryCode,
+        rotationIndex: sentToday,
+    });
 
     const sendRes = await resend.emails.send({
-        from: `${brand.fromName} <${brand.fromEmail}>`,
-        replyTo: brand.replyToEmail,
+        from: rotatingSender.fromHeader,
+        replyTo: rotatingSender.replyTo,
         to: company.email,
         subject: finalSubject,
         html: finalHtml,
@@ -741,7 +747,7 @@ export async function approveAndSendDraft(params: {
                 prospectId: draft.prospectId,
                 direction: "OUTBOUND",
                 channel: "EMAIL",
-                senderEmail: brand.fromEmail,
+                senderEmail: rotatingSender.fromEmail,
                 recipientEmail: company.email,
                 subject: finalSubject,
                 bodyOriginal: finalBody,

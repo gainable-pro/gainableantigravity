@@ -3,6 +3,7 @@ import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { COUNTRY_PLAYBOOKS, ensureAiSalesSeeded } from "@/lib/ai-sales/market-playbooks";
 import { getApifyStatus } from "@/lib/ai-sales/apify-connector";
+import { getOutreachResendStatus } from "@/lib/ai-sales/outreach-sender";
 
 export const dynamic = "force-dynamic";
 
@@ -105,7 +106,10 @@ export async function GET() {
             !!globalControl?.localWorkerHeartbeatAt &&
             now.getTime() - new Date(globalControl.localWorkerHeartbeatAt).getTime() < 120_000;
 
-        const apifyStatus = await getApifyStatus();
+        const [apifyStatus, outreachStatus] = await Promise.all([
+            getApifyStatus(),
+            getOutreachResendStatus(),
+        ]);
 
         return NextResponse.json({
             globalControl: {
@@ -113,6 +117,7 @@ export async function GET() {
                 localWorkerOnline,
             },
             apifyStatus,
+            outreachStatus,
             brands,
             campaigns,
             playbooks: COUNTRY_PLAYBOOKS,
