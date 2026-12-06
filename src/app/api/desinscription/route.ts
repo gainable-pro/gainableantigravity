@@ -1,9 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
+import { prisma } from "@/lib/prisma";
 import fs from "fs";
 import path from "path";
 
-function recordUnsubscribe(email: string) {
+async function recordUnsubscribe(email: string) {
+    const clean = email.trim().toLowerCase();
+    if (!clean || !clean.includes("@")) return;
+
+    // 1. Persist permanently in Supabase Suppression Shield + Company record (works on Vercel!)
+    try {
+        await prisma.aiSalesSuppressionEntry.upsert({
+            where: { email: clean },
+            update: { reason: "USER_UNSUBSCRIBE_1CLICK" },
+            create: { email: clean, reason: "USER_UNSUBSCRIBE_1CLICK" },
+        });
+        await prisma.aiSalesCompany.updateMany({
+            where: { email: { equals: clean, mode: "insensitive" } },
+            data: { doNotContact: true },
+        });
+    } catch (dbErr) {
+        console.warn("[UNSUBSCRIBE_SUPABASE_WARN]", dbErr);
+    }
+
+    // 2. Fallback local JSON (dev only)
     try {
         const dataDir = path.join(process.cwd(), "data");
         if (!fs.existsSync(dataDir)) {
@@ -37,12 +57,23 @@ export async function GET(request: NextRequest) {
         if (!admin) return unauthorized();
 
         try {
+            const dbEntries = await prisma.aiSalesSuppressionEntry.findMany({
+                where: { email: { not: null } },
+                select: { email: true },
+                orderBy: { createdAt: "desc" },
+                take: 5000,
+            });
+            const merged = new Set<string>(
+                dbEntries.map((e) => (e.email || "").toLowerCase()).filter(Boolean)
+            );
             const dataDir = path.join(process.cwd(), "data");
             const filePath = path.join(dataDir, "unsubscribed_emails.json");
             if (fs.existsSync(filePath)) {
                 const list = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-                return NextResponse.json({ total: list.length, unsubscribed: list });
+                for (const item of list) merged.add(String(item).toLowerCase());
             }
+            const arr = Array.from(merged);
+            return NextResponse.json({ total: arr.length, unsubscribed: arr });
         } catch (e) {}
         return NextResponse.json({ total: 0, unsubscribed: [] });
     }
@@ -50,7 +81,7 @@ export async function GET(request: NextRequest) {
     const email = searchParams.get("email") || searchParams.get("utm_content") || "";
 
     if (email) {
-        recordUnsubscribe(email);
+        await recordUnsubscribe(email);
     }
 
     const html = `<!DOCTYPE html>
@@ -90,7 +121,7 @@ export async function POST(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const email = searchParams.get("email") || "";
     if (email) {
-        recordUnsubscribe(email);
+        await recordUnsubscribe(email);
     }
     return NextResponse.json({ ok: true, message: "Unsubscribed" });
 }
