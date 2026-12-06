@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { ensureAiSalesSeeded, resolveStrictBrandIdentity } from "@/lib/ai-sales/market-playbooks";
+import { buildProMarketingEmailHtml } from "@/lib/ai-sales/pro-html-email-template";
 
 export const dynamic = "force-dynamic";
 
@@ -11,85 +12,87 @@ function renderCharterEmailHtml(params: {
     bodyText: string;
     useShort30s: boolean;
     srcTag: string;
+    heroBadgeOverride?: string;
+    heroTitleLine1Override?: string;
+    heroTitleLine2Override?: string;
 }): { html: string; landingUrl: string; trackedUrl: string; brandName: string } {
     const id = resolveStrictBrandIdentity(params.countryCode, params.lang);
     const landingUrl = params.useShort30s ? id.shortVideoSiteUrl : id.fullVideoSiteUrl;
-    const videoCtaLabel = params.useShort30s ? id.shortCtaLabel : id.fullCtaLabel;
     const trackedUrl = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(params.srcTag)}&dest=${encodeURIComponent(landingUrl)}`;
-    const unsubscribeUrl = "https://www.gainable.fr/api/desinscription?email=exemple@entreprise-cvc.com";
+    const unsubscribeUrl = "https://www.gainable.fr/api/desinscription?email={EMAIL}";
 
-    const paragraphsHtml = params.bodyText
-        .split(/\n{2,}/)
-        .map((p) => p.trim())
-        .filter(Boolean)
-        .map(
-            (p) =>
-                `<p style="margin:0 0 16px 0;color:#334155;font-size:15px;line-height:1.68;">${p
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/\n/g, "<br/>")}</p>`
-        )
-        .join("\n");
+    const rendered = buildProMarketingEmailHtml({
+        countryCode: params.countryCode,
+        lang: params.lang,
+        bodyText: params.bodyText,
+        useShort30s: params.useShort30s,
+        videoTrackingUrl: trackedUrl,
+        unsubscribeUrl,
+        heroBadgeOverride: params.heroBadgeOverride,
+        heroTitleLine1Override: params.heroTitleLine1Override,
+        heroTitleLine2Override: params.heroTitleLine2Override,
+    });
 
-    const html = `<!DOCTYPE html>
-<html lang="${params.lang}" dir="${params.lang === "ar" ? "rtl" : "ltr"}">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1F2D3D;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F1F5F9;padding:24px 10px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:10px;overflow:hidden;box-shadow:0 4px 12px rgba(15,23,42,0.08);">
-          <tr>
-            <td align="center" style="padding:22px 24px;background:#FFFFFF;border-bottom:3px solid #D59B2B;">
-              <a href="${trackedUrl}" target="_blank" style="text-decoration:none;display:inline-block;">
-                <img src="${id.logoUrl}" alt="${id.brandName}" width="185" style="display:block;border:0;max-width:185px;height:auto;" />
-              </a>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:32px 28px;text-align:${params.lang === "ar" ? "right" : "left"};">
-              ${paragraphsHtml}
-
-              <div style="margin:24px 0;border:2px solid #E2E8F0;border-radius:12px;overflow:hidden;background:#1F2D3D;text-align:center;box-shadow:0 8px 20px rgba(31,45,61,0.12);">
-                <a href="${trackedUrl}" target="_blank" style="text-decoration:none;display:block;">
-                  <img src="${id.posterUrl}" alt="${videoCtaLabel}" width="540" style="width:100%;max-width:540px;height:auto;display:block;border:0;" />
-                  <div style="padding:13px 16px;background:#1F2D3D;color:#FFFFFF;font-weight:700;font-size:14px;border-top:2px solid #D59B2B;">
-                    <span style="color:#D59B2B;">${videoCtaLabel}</span>
-                  </div>
-                </a>
-              </div>
-
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;">
-                <tr>
-                  <td align="center">
-                    <a href="${trackedUrl}" target="_blank" style="display:inline-block;padding:14px 26px;background-color:#D59B2B;color:#FFFFFF;font-weight:700;font-size:15px;text-decoration:none;border-radius:6px;">
-                      ${id.primaryButtonLabel}
-                    </a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px 28px;background-color:#1F2D3D;color:#FFFFFF;text-align:center;font-size:12px;line-height:1.6;">
-              <p style="margin:0 0 6px 0;color:#FFFFFF;font-weight:700;font-size:13px;">${id.brandName}</p>
-              <p style="margin:0 0 10px 0;color:#CBD5E1;">${id.footerTagline}</p>
-              <p style="margin:0;color:#94A3B8;font-size:11px;">
-                EXCEED DIGITAL SAS • <a href="${id.siteUrl}" style="color:#D59B2B;text-decoration:none;">${id.siteUrl}</a> •
-                <a href="${unsubscribeUrl}" style="color:#CBD5E1;text-decoration:underline;">${id.unsubscribeLabel}</a>
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-    return { html, landingUrl, trackedUrl, brandName: id.brandName };
+    return { html: rendered.html, landingUrl, trackedUrl, brandName: id.brandName };
 }
+
+const HERO_OVERRIDES: Record<string, { badge: string; line1: string; line2: string }> = {
+    fr_dec_fetes: {
+        badge: "GAINABLE.FR • BONNES FÊTES & CHANTIERS CVC 2027",
+        line1: "BONNES FÊTES DE FIN D'ANNÉE",
+        line2: "& PLEIN DE BEAUX CHANTIERS CVC",
+    },
+    fr_jan_strategie: {
+        badge: "NOUVELLE ANNÉE • NOUVELLE STRATÉGIE CVC SANS COMMISSION",
+        line1: "VOTRE SAVOIR-FAIRE EST UNIQUE",
+        line2: "LE CHANGEMENT VIENT DE VOUS",
+    },
+    fr_jan_ia_mobile: {
+        badge: "GOOGLE • RÉSEAUX SOCIAUX • AGENTS IA SUR SMARTPHONE",
+        line1: "SOYEZ VISIBLE PARTOUT",
+        line2: "DEVENEZ LA RÉFÉRENCE LOCALE CVC",
+    },
+    fr_fev_printemps: {
+        badge: "ANTICIPATION PRINTEMPS • DEVIS GAINABLE, VRV & SPLIT",
+        line1: "FINI LES BAISSES D'ACTIVITÉ",
+        line2: "VERROUILLEZ VOTRE SECTEUR À 0 % COMMISSION",
+    },
+    ch_gainable: {
+        badge: "GAINABLE.CH • RÉSEAU SUISSE DES EXPERTS CVC & PAC",
+        line1: "BELLES FÊTES & NOUVELLE STRATÉGIE",
+        line2: "LA RÉFÉRENCE CVC EN SUISSE ROMANDE",
+    },
+    be_gainable: {
+        badge: "GAINABLE.BE • RÉSEAU BELGE CLIMATISATION, HVAC & PAC",
+        line1: "BONNES FÊTES & PLEIN DE CHANTIERS",
+        line2: "DEVENEZ LA RÉFÉRENCE HVAC EN BELGIQUE",
+    },
+    de_ducted: {
+        badge: "DUCTEDEXPERT.COM • FROHE FESTTAGE & NEUE KLIMA-STRATEGIE",
+        line1: "FROHE FESTTAGE & VOLLE AUFTRAGSBÜCHER",
+        line2: "0 % PROVISION • DIREKTE KUNDENANFRAGEN",
+    },
+    fi_ducted: {
+        badge: "DUCTEDEXPERT.COM • HYVÄÄ JUHLAKAUTTA & UUSI LVI-STRATEGIA",
+        line1: "HYVÄÄ JUHLAKAUTTA & UUSIA URAKOITA",
+        line2: "ALUEESI YKKÖSREFERENSSI • 0 % KOMISSIO",
+    },
+    es_ducted: {
+        badge: "DUCTEDEXPERT.COM • FELICES FIESTAS Y NUEVA ESTRATEGIA HVAC",
+        line1: "FELICES FIESTAS Y MÁS OBRAS EN 2027",
+        line2: "CONDUCTOS, VRV Y AEROTERMIA A 0 % COMISIÓN",
+    },
+    en_ducted: {
+        badge: "DUCTEDEXPERT.COM • HAPPY HOLIDAYS & NEW HVAC STRATEGY",
+        line1: "HAPPY HOLIDAYS & MORE PROFITABLE JOBS",
+        line2: "BECOME THE GO-TO HVAC EXPERT (0% COMMISSION)",
+    },
+    it_ducted: {
+        badge: "DUCTEDEXPERT.COM • BUONE FESTE E NUOVA STRATEGIA HVAC",
+        line1: "BUONE FESTE E NUOVI CANTIERI HVAC",
+        line2: "DIVENTA IL RIFERIMENTO LOCALE (0% COMMISSIONI)",
+    },
+};
 
 const RAW_PROGRAM = [
     {
@@ -327,12 +330,16 @@ export async function GET() {
                 .replace(/\{\{Nom_Societe\}\}/g, "Clim & Confort Pro")
                 .replace(/\{\{Ville\}\}/g, tpl.countryCode === "CH" ? "Lausanne" : tpl.countryCode === "BE" ? "Liège" : tpl.countryCode === "DE" ? "München" : tpl.countryCode === "FI" ? "Helsinki" : tpl.countryCode === "ES" ? "Madrid" : tpl.countryCode === "GB" ? "Manchester" : tpl.countryCode === "IT" ? "Milano" : "Lyon");
 
+            const heroOv = HERO_OVERRIDES[tpl.id];
             const shortRender = renderCharterEmailHtml({
                 countryCode: tpl.countryCode,
                 lang: tpl.lang,
                 bodyText: sampleBody,
                 useShort30s: true,
                 srcTag: `${tpl.id}_short`,
+                heroBadgeOverride: heroOv?.badge,
+                heroTitleLine1Override: heroOv?.line1,
+                heroTitleLine2Override: heroOv?.line2,
             });
             const fullRender = renderCharterEmailHtml({
                 countryCode: tpl.countryCode,
@@ -340,6 +347,9 @@ export async function GET() {
                 bodyText: sampleBody,
                 useShort30s: false,
                 srcTag: `${tpl.id}_1min`,
+                heroBadgeOverride: heroOv?.badge,
+                heroTitleLine1Override: heroOv?.line1,
+                heroTitleLine2Override: heroOv?.line2,
             });
 
             const templateClicks =

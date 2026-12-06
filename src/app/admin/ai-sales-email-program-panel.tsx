@@ -282,7 +282,7 @@ export function AiSalesEmailProgramPanel() {
                                 </div>
                             </div>
 
-                            {/* Action Links: Test Landing Page + Copy HTML */}
+                            {/* Action Links: Test Landing Page + Copy / Download HTML */}
                             <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs">
                                 <a
                                     href={activeLandingUrl}
@@ -294,23 +294,41 @@ export function AiSalesEmailProgramPanel() {
                                     <span>Tester la page Site + Vidéo : {activeLandingUrl}</span>
                                 </a>
 
-                                <Button
-                                    size="sm"
-                                    onClick={handleCopyHtml}
-                                    className="bg-slate-800 hover:bg-slate-700 text-white text-xs h-7"
-                                >
-                                    {copiedId === activeTemplate.id ? (
-                                        <>
-                                            <Check className="h-3.5 w-3.5 mr-1 text-emerald-400" />
-                                            HTML copié !
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Copy className="h-3.5 w-3.5 mr-1" />
-                                            Copier le HTML
-                                        </>
-                                    )}
-                                </Button>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        size="sm"
+                                        onClick={() => {
+                                            const blob = new Blob([activeHtml], { type: "text/html;charset=utf-8" });
+                                            const url = URL.createObjectURL(blob);
+                                            const a = document.createElement("a");
+                                            a.href = url;
+                                            a.download = `${activeTemplate.id}_${videoMode}.html`;
+                                            a.click();
+                                            URL.revokeObjectURL(url);
+                                        }}
+                                        className="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs h-7"
+                                    >
+                                        ⬇ Télécharger .html
+                                    </Button>
+
+                                    <Button
+                                        size="sm"
+                                        onClick={handleCopyHtml}
+                                        className="bg-slate-800 hover:bg-slate-700 text-white text-xs h-7"
+                                    >
+                                        {copiedId === activeTemplate.id ? (
+                                            <>
+                                                <Check className="h-3.5 w-3.5 mr-1 text-emerald-400" />
+                                                HTML copié !
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Copy className="h-3.5 w-3.5 mr-1" />
+                                                Copier le HTML
+                                            </>
+                                        )}
+                                    </Button>
+                                </div>
                             </div>
 
                             {/* French Mirror Translation if Foreign Language */}
@@ -322,11 +340,11 @@ export function AiSalesEmailProgramPanel() {
                             )}
 
                             {/* Real HTML Email Iframe */}
-                            <div className="rounded-xl overflow-hidden border border-slate-700 bg-white">
+                            <div className="rounded-xl overflow-hidden border border-slate-700 bg-[#E2E8F0]">
                                 <iframe
                                     title="Aperçu Email HTML Officiel"
                                     srcDoc={activeHtml}
-                                    className="w-full h-[560px] border-0 bg-white"
+                                    className="w-full h-[880px] border-0 bg-[#E2E8F0]"
                                 />
                             </div>
                         </>

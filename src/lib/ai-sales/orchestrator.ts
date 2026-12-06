@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { COUNTRY_PLAYBOOKS, ensureAiSalesSeeded, resolveStrictBrandIdentity } from "./market-playbooks";
+import { buildProMarketingEmailHtml } from "./pro-html-email-template";
 import { runAgentLlm } from "./llm-router";
 import { getOutreachResendClient, pickRotatingOutreachSender } from "./outreach-sender";
 import {
@@ -8,98 +9,6 @@ import {
     auditAndEnrichCompany,
     extractCanonicalDomain,
 } from "./hunters-and-auditors";
-
-function buildBrandedHtmlEmail(params: {
-    brandName: string;
-    brandWebsite: string;
-    logoUrl: string;
-    bodyText: string;
-    videoTrackingUrl: string;
-    videoPosterUrl: string;
-    videoCtaLabel: string;
-    primaryButtonLabel: string;
-    footerTagline: string;
-    unsubscribeLabel: string;
-    unsubscribeUrl: string;
-    isRtl?: boolean;
-}): string {
-    const paragraphsHtml = params.bodyText
-        .split(/\n{2,}/)
-        .map((p) => p.trim())
-        .filter(Boolean)
-        .map(
-            (p) =>
-                `<p style="margin:0 0 16px 0;color:#334155;font-size:15px;line-height:1.68;">${p
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/\n/g, "<br/>")}</p>`
-        )
-        .join("\n");
-
-    return `<!DOCTYPE html>
-<html lang="${params.isRtl ? "ar" : "fr"}" dir="${params.isRtl ? "rtl" : "ltr"}">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1F2D3D;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F1F5F9;padding:28px 10px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:10px;overflow:hidden;box-shadow:0 4px 12px rgba(15,23,42,0.08);">
-          <!-- Official Graphic Charter Header (#1F2D3D & #D59B2B Gold Bar) -->
-          <tr>
-            <td align="center" style="padding:22px 24px;background:#FFFFFF;border-bottom:3px solid #D59B2B;">
-              <a href="${params.videoTrackingUrl}" target="_blank" style="text-decoration:none;display:inline-block;">
-                <img src="${params.logoUrl}" alt="${params.brandName}" width="185" style="display:block;border:0;max-width:185px;height:auto;" />
-              </a>
-            </td>
-          </tr>
-
-          <!-- Main Body -->
-          <tr>
-            <td style="padding:32px 28px;text-align:${params.isRtl ? "right" : "left"};">
-              ${paragraphsHtml}
-
-              <!-- Clickable Multilingual Video Card (Opens Site + Video in Prospect Language) -->
-              <div style="margin:24px 0;border:2px solid #E2E8F0;border-radius:12px;overflow:hidden;background:#1F2D3D;text-align:center;box-shadow:0 8px 20px rgba(31,45,61,0.12);">
-                <a href="${params.videoTrackingUrl}" target="_blank" style="text-decoration:none;display:block;">
-                  <img src="${params.videoPosterUrl}" alt="${params.videoCtaLabel}" width="540" style="width:100%;max-width:540px;height:auto;display:block;border:0;" />
-                  <div style="padding:13px 16px;background:#1F2D3D;color:#FFFFFF;font-weight:700;font-size:14px;border-top:2px solid #D59B2B;">
-                    <span style="color:#D59B2B;">${params.videoCtaLabel}</span>
-                  </div>
-                </a>
-              </div>
-
-              <!-- Gold CTA Button (#D59B2B) -->
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;">
-                <tr>
-                  <td align="center">
-                    <a href="${params.videoTrackingUrl}" target="_blank" style="display:inline-block;padding:14px 26px;background-color:#D59B2B;color:#FFFFFF;font-weight:700;font-size:15px;text-decoration:none;border-radius:6px;">
-                      ${params.primaryButtonLabel}
-                    </a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Official Dark Blue Footer (#1F2D3D) -->
-          <tr>
-            <td style="padding:24px 28px;background-color:#1F2D3D;color:#FFFFFF;text-align:center;font-size:12px;line-height:1.6;">
-              <p style="margin:0 0 6px 0;color:#FFFFFF;font-weight:700;font-size:13px;">${params.brandName}</p>
-              <p style="margin:0 0 10px 0;color:#CBD5E1;">${params.footerTagline}</p>
-              <p style="margin:0;color:#94A3B8;font-size:11px;">
-                EXCEED DIGITAL SAS • <a href="${params.brandWebsite}" style="color:#D59B2B;text-decoration:none;">${params.brandWebsite}</a> •
-                <a href="${params.unsubscribeUrl}" style="color:#CBD5E1;text-decoration:underline;">${params.unsubscribeLabel}</a>
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-}
 
 /**
  * Runs a controlled batch of the 20-step Multi-Agent Pipeline for a Campaign.
@@ -571,20 +480,14 @@ Réponds UNIQUEMENT en JSON valide :
             const videoTrackingUrl = `https://www.gainable.fr/api/ai-sales/video-click?p=${encodeURIComponent(prospect.id)}&dest=${encodeURIComponent(targetLandingUrl)}`;
             const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(audit.email || "")}`;
 
-            const htmlOriginal = buildBrandedHtmlEmail({
-                brandName: strictIdentity.brandName,
-                brandWebsite: strictIdentity.siteUrl,
-                logoUrl: strictIdentity.logoUrl,
+            const htmlOriginal = buildProMarketingEmailHtml({
+                countryCode: campaign.countryCode,
+                lang: targetLang,
                 bodyText: cleanBodyOriginal,
+                useShort30s,
                 videoTrackingUrl,
-                videoPosterUrl: strictIdentity.posterUrl,
-                videoCtaLabel: targetCtaLabel,
-                primaryButtonLabel: strictIdentity.primaryButtonLabel,
-                footerTagline: strictIdentity.footerTagline,
-                unsubscribeLabel: strictIdentity.unsubscribeLabel,
                 unsubscribeUrl,
-                isRtl: targetLang === "ar",
-            });
+            }).html;
 
             // Germany UWG strict compliance always forces Human Approval (MODE_2)
             const forceHuman =
@@ -731,20 +634,14 @@ export async function approveAndSendDraft(params: {
     const videoTrackingUrl = `https://www.gainable.fr/api/ai-sales/video-click?p=${encodeURIComponent(draft.prospectId)}&dest=${encodeURIComponent(targetLandingUrl)}`;
     const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(company.email)}`;
 
-    const finalHtml = buildBrandedHtmlEmail({
-        brandName: strictIdentity.brandName,
-        brandWebsite: strictIdentity.siteUrl,
-        logoUrl: strictIdentity.logoUrl,
+    const finalHtml = buildProMarketingEmailHtml({
+        countryCode: draft.countryCode,
+        lang: draft.targetLanguage,
         bodyText: finalBody,
+        useShort30s: wantsShort,
         videoTrackingUrl,
-        videoPosterUrl: strictIdentity.posterUrl,
-        videoCtaLabel: targetCtaLabel,
-        primaryButtonLabel: strictIdentity.primaryButtonLabel,
-        footerTagline: strictIdentity.footerTagline,
-        unsubscribeLabel: strictIdentity.unsubscribeLabel,
         unsubscribeUrl,
-        isRtl: draft.targetLanguage === "ar",
-    });
+    }).html;
 
     const resend = getOutreachResendClient();
     const rotatingSender = await pickRotatingOutreachSender({
