@@ -52,21 +52,27 @@ export async function GET(request: NextRequest) {
     if (searchParams.get("stats") === "1") {
         try {
             await ensureClickTable();
-            const campaignFilter = searchParams.get("c") || "bet_lancement_100";
+            const campaignFilter = searchParams.get("c") || "ALL_BET";
+            const whereSql =
+                campaignFilter === "ALL_BET"
+                    ? `WHERE "campaign" LIKE 'bet_%' AND "isBot" = FALSE`
+                    : `WHERE "campaign" = $1 AND "isBot" = FALSE`;
+            const sqlArgs = campaignFilter === "ALL_BET" ? [] : [campaignFilter];
 
             const summaryRows = (await prisma.$queryRawUnsafe(
                 `
                 SELECT
+                    "campaign",
                     "targetKey",
                     "button",
                     COUNT(*)::int AS "totalClicks",
                     COUNT(DISTINCT "ipHash")::int AS "uniqueVisitors"
                 FROM "EmailCampaignClick"
-                WHERE "campaign" = $1 AND "isBot" = FALSE
-                GROUP BY "targetKey", "button"
+                ${whereSql}
+                GROUP BY "campaign", "targetKey", "button"
                 ORDER BY "totalClicks" DESC
                 `,
-                campaignFilter
+                ...sqlArgs
             )) as any[];
 
             const totalsRow = (await prisma.$queryRawUnsafe(
@@ -77,20 +83,20 @@ export async function GET(request: NextRequest) {
                     COUNT(*) FILTER (WHERE "targetKey" = 'inscription')::int AS "inscriptionClicks",
                     COUNT(DISTINCT "ipHash") FILTER (WHERE "targetKey" = 'inscription')::int AS "inscriptionUnique"
                 FROM "EmailCampaignClick"
-                WHERE "campaign" = $1 AND "isBot" = FALSE
+                ${whereSql}
                 `,
-                campaignFilter
+                ...sqlArgs
             )) as any[];
 
             const recentClicks = (await prisma.$queryRawUnsafe(
                 `
-                SELECT "id", "button", "targetKey", "recipientEmail", "ipHash", "userAgent", "createdAt"
+                SELECT "id", "campaign", "button", "targetKey", "recipientEmail", "ipHash", "userAgent", "createdAt"
                 FROM "EmailCampaignClick"
-                WHERE "campaign" = $1 AND "isBot" = FALSE
+                ${whereSql}
                 ORDER BY "createdAt" DESC
                 LIMIT 100
                 `,
-                campaignFilter
+                ...sqlArgs
             )) as any[];
 
             const unsubCount = await prisma.aiSalesSuppressionEntry.count({

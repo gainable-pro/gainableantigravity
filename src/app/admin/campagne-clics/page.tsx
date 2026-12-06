@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MousePointerClick, UserCheck, RefreshCw, ExternalLink, Ban, BarChart3 } from "lucide-react";
 
 export default function CampagneClicsDashboardPage() {
-    const [campaign, setCampaign] = useState("bet_lancement_100");
+    const [campaign, setCampaign] = useState("ALL_BET");
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
 
@@ -48,7 +48,19 @@ export default function CampagneClicsDashboardPage() {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <select
+                            value={campaign}
+                            onChange={(e) => setCampaign(e.target.value)}
+                            className="px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
+                        >
+                            <option value="ALL_BET">📊 Tous les 5 envois BET cumulés</option>
+                            <option value="bet_1_lundi_09h">1️⃣ Lundi 09h — Ouverture officielle</option>
+                            <option value="bet_2_lundi_17h">2️⃣ Lundi 17h — 120 Articles SEO</option>
+                            <option value="bet_3_mardi_10h">3️⃣ Mardi 10h — Donneurs d&apos;ordres</option>
+                            <option value="bet_4_jeudi_10h">4️⃣ Jeudi 10h — FR/BE/CH/CA &amp; DuctedExpert</option>
+                            <option value="bet_5_vendredi_08h">5️⃣ Vendredi 08h — Dernières places</option>
+                        </select>
                         <button
                             type="button"
                             onClick={() => loadStats(campaign)}
