@@ -103,7 +103,9 @@ export async function pickRotatingOutreachSender(params: {
     }
 
     const isDuctedBrand = params.brandSlug === "ductedexpert";
-    const ductedDomains = verifiedDomains.filter((d) => d.includes("ducted"));
+    const ductedDomains = verifiedDomains.filter(
+        (d) => d.includes("ducted") || d.includes("hvac") || !d.includes("gainable")
+    );
     const gainableDomains = verifiedDomains.filter((d) => d.includes("gainable"));
 
     let candidateDomains = isDuctedBrand
