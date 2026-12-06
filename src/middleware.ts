@@ -64,9 +64,19 @@ export function middleware(request: NextRequest) {
 
     const response = NextResponse.next();
 
-    // Propagate country via cookie based on Host or IP
+    // Propagate country via cookie based on explicit query param (?country=CH/BE/MA), Host, or IP
+    const queryCountry = request.nextUrl.searchParams.get('country')?.toUpperCase();
     const ipCountry = request.headers.get('x-vercel-ip-country');
-    const targetCountry = host.includes('gainable.ma') ? 'MA' : (host.includes('gainable.ch') ? 'CH' : (host.includes('gainable.be') ? 'BE' : ipCountry));
+    const targetCountry =
+        queryCountry === 'CH' || queryCountry === 'BE' || queryCountry === 'MA'
+            ? queryCountry
+            : host.includes('gainable.ma')
+              ? 'MA'
+              : host.includes('gainable.ch')
+                ? 'CH'
+                : host.includes('gainable.be')
+                  ? 'BE'
+                  : ipCountry;
 
     if (targetCountry && (targetCountry === 'CH' || targetCountry === 'MA' || targetCountry === 'BE')) {
         if (request.cookies.get('gainable_country')?.value !== targetCountry) {

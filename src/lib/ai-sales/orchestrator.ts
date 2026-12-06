@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { COUNTRY_PLAYBOOKS, ensureAiSalesSeeded } from "./market-playbooks";
+import { COUNTRY_PLAYBOOKS, ensureAiSalesSeeded, resolveStrictBrandIdentity } from "./market-playbooks";
 import { runAgentLlm } from "./llm-router";
 import { getOutreachResendClient, pickRotatingOutreachSender } from "./outreach-sender";
 import {
@@ -12,10 +12,14 @@ import {
 function buildBrandedHtmlEmail(params: {
     brandName: string;
     brandWebsite: string;
+    logoUrl: string;
     bodyText: string;
     videoTrackingUrl: string;
     videoPosterUrl: string;
     videoCtaLabel: string;
+    primaryButtonLabel: string;
+    footerTagline: string;
+    unsubscribeLabel: string;
     unsubscribeUrl: string;
     isRtl?: boolean;
 }): string {
@@ -25,7 +29,7 @@ function buildBrandedHtmlEmail(params: {
         .filter(Boolean)
         .map(
             (p) =>
-                `<p style="margin:0 0 14px 0;color:#1E293B;font-size:15px;line-height:1.65;">${p
+                `<p style="margin:0 0 16px 0;color:#334155;font-size:15px;line-height:1.68;">${p
                     .replace(/&/g, "&amp;")
                     .replace(/</g, "&lt;")
                     .replace(/>/g, "&gt;")
@@ -34,31 +38,58 @@ function buildBrandedHtmlEmail(params: {
         .join("\n");
 
     return `<!DOCTYPE html>
-<html lang="fr" dir="${params.isRtl ? "rtl" : "ltr"}">
+<html lang="${params.isRtl ? "ar" : "fr"}" dir="${params.isRtl ? "rtl" : "ltr"}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F8FAFC;padding:24px 12px;">
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1F2D3D;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F1F5F9;padding:28px 10px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:28px 26px;text-align:${params.isRtl ? "right" : "left"};">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:10px;overflow:hidden;box-shadow:0 4px 12px rgba(15,23,42,0.08);">
+          <!-- Official Graphic Charter Header (#1F2D3D & #D59B2B Gold Bar) -->
           <tr>
-            <td>
+            <td align="center" style="padding:22px 24px;background:#FFFFFF;border-bottom:3px solid #D59B2B;">
+              <a href="${params.videoTrackingUrl}" target="_blank" style="text-decoration:none;display:inline-block;">
+                <img src="${params.logoUrl}" alt="${params.brandName}" width="185" style="display:block;border:0;max-width:185px;height:auto;" />
+              </a>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding:32px 28px;text-align:${params.isRtl ? "right" : "left"};">
               ${paragraphsHtml}
 
-              <!-- Clickable Multilingual Presentation Video Card -->
-              <div style="margin:22px 0;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;background:#0F172A;text-align:center;">
+              <!-- Clickable Multilingual Video Card (Opens Site + Video in Prospect Language) -->
+              <div style="margin:24px 0;border:2px solid #E2E8F0;border-radius:12px;overflow:hidden;background:#1F2D3D;text-align:center;box-shadow:0 8px 20px rgba(31,45,61,0.12);">
                 <a href="${params.videoTrackingUrl}" target="_blank" style="text-decoration:none;display:block;">
-                  <img src="${params.videoPosterUrl}" alt="${params.videoCtaLabel}" width="528" style="width:100%;max-width:528px;height:auto;display:block;border:0;" />
-                  <div style="padding:12px 16px;background:#1F2D3D;color:#FFFFFF;font-weight:700;font-size:14px;">
+                  <img src="${params.videoPosterUrl}" alt="${params.videoCtaLabel}" width="540" style="width:100%;max-width:540px;height:auto;display:block;border:0;" />
+                  <div style="padding:13px 16px;background:#1F2D3D;color:#FFFFFF;font-weight:700;font-size:14px;border-top:2px solid #D59B2B;">
                     <span style="color:#D59B2B;">${params.videoCtaLabel}</span>
                   </div>
                 </a>
               </div>
 
-              <hr style="border:0;border-top:1px solid #F1F5F9;margin:22px 0 14px 0;" />
-              <p style="margin:0;font-size:11px;color:#94A3B8;line-height:1.5;">
-                ${params.brandName} • EXCEED DIGITAL SAS (3 rue du Pourra, 13140 Miramas, France) • <a href="${params.brandWebsite}" style="color:#64748B;">${params.brandWebsite}</a><br/>
-                Conformément à la réglementation B2B en vigueur, vous pouvez retirer votre adresse en 1 clic : <a href="${params.unsubscribeUrl}" style="color:#64748B;text-decoration:underline;">Se désinscrire</a>.
+              <!-- Gold CTA Button (#D59B2B) -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;">
+                <tr>
+                  <td align="center">
+                    <a href="${params.videoTrackingUrl}" target="_blank" style="display:inline-block;padding:14px 26px;background-color:#D59B2B;color:#FFFFFF;font-weight:700;font-size:15px;text-decoration:none;border-radius:6px;">
+                      ${params.primaryButtonLabel}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Official Dark Blue Footer (#1F2D3D) -->
+          <tr>
+            <td style="padding:24px 28px;background-color:#1F2D3D;color:#FFFFFF;text-align:center;font-size:12px;line-height:1.6;">
+              <p style="margin:0 0 6px 0;color:#FFFFFF;font-weight:700;font-size:13px;">${params.brandName}</p>
+              <p style="margin:0 0 10px 0;color:#CBD5E1;">${params.footerTagline}</p>
+              <p style="margin:0;color:#94A3B8;font-size:11px;">
+                EXCEED DIGITAL SAS • <a href="${params.brandWebsite}" style="color:#D59B2B;text-decoration:none;">${params.brandWebsite}</a> •
+                <a href="${params.unsubscribeUrl}" style="color:#CBD5E1;text-decoration:underline;">${params.unsubscribeLabel}</a>
               </p>
             </td>
           </tr>
@@ -425,20 +456,28 @@ Réponds UNIQUEMENT en JSON valide:
             channel === "LINKEDIN_DM" ? "agent_13_linkedin_writer" : "agent_12_email_writer";
 
         const targetLang =
-            campaign.countryCode === "CA_QC"
-                ? scoringCall.parsedJson?.detectedLanguage === "en"
-                    ? "en"
-                    : "fr"
-                : campaign.language || playbook.defaultLanguage;
+            ["FR", "BE", "CH"].includes(campaign.countryCode)
+                ? "fr"
+                : campaign.countryCode === "DE"
+                  ? "de"
+                  : campaign.countryCode === "FI"
+                    ? "fi"
+                    : campaign.countryCode === "ES"
+                      ? "es"
+                      : campaign.countryCode === "IT"
+                        ? "it"
+                        : campaign.language === "ar"
+                          ? "ar"
+                          : "en";
 
-        const supervisorCode =
-            campaign.brand.slug === "gainable-ma"
-                ? "sup_gainable_ma"
-                : campaign.brand.slug === "ductedexpert"
-                   ? "sup_ducted_intl"
-                   : "sup_gainable_fr";
+        const strictIdentity = resolveStrictBrandIdentity(campaign.countryCode, targetLang);
+        const useShort30s = processedCount % 2 === 0; // Alterne Short Acquisition 30s et Présentation 1min
 
-        // STEP 11..15: High-Converting Acquisition Copywriting (Sharp Hook + Direct Chantiers + 0% Commission + Video CTA) + Supervisor QA!
+        const supervisorCode = ["FR", "BE", "CH"].includes(campaign.countryCode)
+            ? "sup_gainable_fr"
+            : "sup_ducted_intl";
+
+        // STEP 11..15: High-Converting Acquisition Copywriting (Baisse d'activité + Visibilité 0% commission + Être LA référence locale + Vidéo 30s/1min)
         const writerCall = await runAgentLlm<{
             subjectOriginal: string;
             bodyOriginal: string;
@@ -450,41 +489,39 @@ Réponds UNIQUEMENT en JSON valide:
             agentCode: writerAgentCode,
             campaignId: campaign.id,
             companyName: cand.name,
-            brandSlug: campaign.brand.slug,
-            missionSummary: `Rédaction Acquisition ${channel} (${playbook.countryLabelFr} / ${targetLang.toUpperCase()}) + Contrôle Superviseur pour ${cand.name}`,
+            brandSlug: ["FR", "BE", "CH"].includes(campaign.countryCode) ? campaign.brand.slug : "ductedexpert",
+            missionSummary: `Rédaction Acquisition ${channel} (${strictIdentity.brandName} — ${playbook.countryLabelFr} / ${targetLang.toUpperCase()}) pour ${cand.name}`,
             jsonMode: true,
             toolsUsed: ["acquisition_hook_engine", "market_playbook", "mirror_translator", supervisorCode],
             sourcesConsulted: audit.evidences.map((e) => e.sourceUrl),
             executedOn,
-            systemPrompt: `Tu es un Directeur Acquisition B2B d'élite spécialisé dans le génie climatique (CVC). Tu rédiges un message d'acquisition ultra-percutant (${channel}) pour la marque "${campaign.brand.name}" (${campaign.brand.websiteUrl}) sur le marché ${playbook.countryLabelFr} (${playbook.flag}) en langue "${targetLang}".
+            systemPrompt: `Tu es un Directeur Acquisition B2B d'élite spécialisé dans le génie climatique (CVC / HVAC). Tu rédiges un email d'acquisition ultra-percutant pour la plateforme "${strictIdentity.brandName}" (${strictIdentity.siteUrl}) sur le marché ${playbook.countryLabelFr} (${playbook.flag}) STRICTEMENT en langue "${targetLang}".
 
-OBJECTIF UNIQUE : Donner envie au gérant de récupérer de NOUVEAUX CHANTIERS RENTABLES EN DIRECT (acquisition client pure), PAS vendre de la "visibilité vague".
+RÈGLE ABSOLUE DE MARQUE :
+- France = Gainable.fr | Suisse = Gainable.ch | Belgique = Gainable.be | Tous les autres pays = DuctedExpert.com. Utilise EXCLUSIVEMENT "${strictIdentity.brandName}".
+
+LES 3 LEVIERS PSYCHOLOGIQUES OBLIGATOIRES À INTÉGRER NATURELLEMENT :
+1. ANTICIPER LES BAISSES D'ACTIVITÉ & PÉRIODES CREUSES : Quand le bouche-à-oreille ralentit ou hors pic saisonnier, le téléphone sonne moins si on laisse toute la 1ère page Google aux concurrents ou aux vendeurs de leads.
+2. BOOSTER SA VISIBILITÉ EN DIRECT AVEC 0 % DE COMMISSION : Contrairement aux plateformes qui revendent le même devis à 5 entreprises en guerre de prix, ${strictIdentity.brandName} positionne leur propre vitrine vérifiée + leurs articles de chantiers sur Google avec 0 % de commission et 0 € par contact.
+3. ÊTRE LA RÉFÉRENCE LOCALE SUR SA VILLE (${cand.city || playbook.countryLabelFr}) : Se positionner comme l'installateur vérifié de référence sur son secteur avant que les places prioritaires de la zone ne soient prises.
 
 CONTEXTE MÉTIER DU PAYS (${playbook.countryLabelFr}) :
-- Vocabulaire technique natif à intégrer naturellement : ${playbook.hvacVocabulary.slice(0, 3).join(", ")}.
-- Douleur concurrentielle locale : ${playbook.localCompetitorPain}
+- Vocabulaire technique natif : ${playbook.hvacVocabulary.slice(0, 3).join(", ")}.
 - Règles du marché : ${playbook.salesAngleInstructions}
 
-STRUCTURE D'ACQUISITION OBLIGATOIRE EN 4 PARAGRAPHES COURTS (125 à 165 mots au total, séparés par \\n\\n) :
-1. OBJET PERCUTANT (4 à 7 mots) : Naturel, orienté chantiers/demandes clients sur leur ville (ex: "Nouveaux chantiers clim gainable sur ${cand.city || playbook.countryLabelFr} ?" ou "Demandes clients climatisation - ${cand.name}"). INTERDICTION des mots publicitaires faibles ("Boostez", "Visibilité", "Opportunité", "Découvrez notre offre").
-2. PARAGRAPHE 1 — LE HOOK CHOC (Accroche d'acquisition immédiate) :
-   - INTERDICTION ABSOLUE de commencer par "Chez ${campaign.brand.name}..." ou "J'espère que vous allez bien".
-   - Commence par un constat terrain chirurgical basé sur les preuves vérifiées de "${cand.name}" à ${cand.city || playbook.countryLabelFr} :
-     • S'ils n'ont pas de site web ou seulement une page Facebook : attaque sur le fait qu'aujourd'hui, quand un propriétaire de villa, un commerce ou un architecte tape "installation climatisation gainable ${cand.city || ""}" sur Google, ${cand.name} n'apparaît pas et laisse ces chantiers chauds aux concurrents ou aux revendeurs de leads.
-     • S'ils ont déjà un site web (ou profil LinkedIn) : attaque sur le problème n°1 des installateurs CVC (les plateformes qui revendent le même devis à 5 entreprises en guerre de prix, ou la difficulté à capter les projets gainable / VRV à forte marge en direct sur toute leur zone).
-3. PARAGRAPHE 2 — L'OFFRE D'ACQUISITION IRRÉSISTIBLE :
-   - Explique concrètement comment ${campaign.brand.name} leur apporte des chantiers : nous positionnons leur vitrine dédiée d'Expert Vérifié + les articles SEO de leurs réalisations en tête sur Google et les moteurs IA sur ${cand.city || "leur secteur"} afin que les clients finaux les appellent et leur écrivent EN DIRECT.
-   - Martèle l'avantage financier décisif : 0 % de commission sur vos devis et vos chantiers (aucun intermédiaire, pas de lead partagé entre 5 concurrents, 100 % de la marge vous appartient).
-4. PARAGRAPHE 3 & 4 — PONT VIDÉO + QUESTION DE CLOSING (CTA FERMÉ) :
-   - Mentionne en 1 phrase fluide : "Je vous ai joint juste en dessous une courte vidéo d'1 minute qui montre concrètement comment les installateurs du réseau reçoivent leurs demandes de chantiers en direct."
-   - Termine par une question fermée orientée capacité de chantiers à laquelle un gérant répond facilement "Oui" : "Avez-vous encore de la disponibilité pour prendre de nouveaux chantiers d'installation sur ${cand.city || "votre secteur"} ce mois-ci si les clients vous contactent en direct ?"
-   - Signe sobrement : "L'équipe Partenaires ${campaign.brand.name}".
+STRUCTURE EN 4 PARAGRAPHES COURTS (120 à 155 mots au total, séparés par \\n\\n) :
+1. OBJET PERCUTANT (4 à 7 mots en langue "${targetLang}") : Naturel, orienté chantiers / référence locale sur ${cand.city || playbook.countryLabelFr}.
+2. PARAGRAPHE 1 — HOOK BAISSE D'ACTIVITÉ / CHANTIERS PERDUS SUR GOOGLE :
+   - Interdiction de commencer par "Chez ${strictIdentity.brandName}" ou "J'espère que vous allez bien".
+   - Attaque directe sur la réalité terrain de "${cand.name}" à ${cand.city || playbook.countryLabelFr} : dès que l'activité se calme un peu, ce sont les entreprises visibles en tête sur Google qui captent tous les projets rentables (${playbook.hvacVocabulary[0]}).
+3. PARAGRAPHE 2 — BOOSTER LA VISIBILITÉ SANS COMMISSION & ÊTRE LA RÉFÉRENCE :
+   - Explique comment ${strictIdentity.brandName} fait de ${cand.name} la référence vérifiée sur ${cand.city || "son secteur"} avec 0 % de commission sur les devis et chantiers (appels et demandes 100 % en direct, sans revente à 5 concurrents).
+4. PARAGRAPHE 3 & 4 — PONT VERS LA VIDÉO (${useShort30s ? "30 secondes" : "1 minute"}) SUR LE SITE + QUESTION FERMÉE :
+   - Mentionne la courte vidéo de ${useShort30s ? "30 secondes" : "1 minute"} jointe ci-dessous (en langue "${targetLang}" directement sur le site ${strictIdentity.brandName}).
+   - Termine par une question fermée simple : souhaitent-ils devenir l'installateur référent sur ${cand.city || "leur zone"} pour sécuriser de nouveaux chantiers en direct ?
+   - Signe sobrement avec "${strictIdentity.brandName}".
 
-INTERDICTIONS STRICTES :
-- N'écris JAMAIS de lien de désinscription ou d'opposition dans le texte ("Lien d'opposition...", "[ici](...)") car le pied de page HTML officiel le contient déjà !
-- Aucun Markdown (**gras**, [lien](url)) ni tiret cadratin (—).
-- Zéro fait inventé en dehors de "verifiedEvidences".
-- Si targetLanguage === "fr", "subjectFrenchMirror" et "bodyFrenchMirror" doivent être identiques à l'original. Sinon, fournis la traduction française fidèle.
+INTERDICTIONS : Aucun lien brut ni désinscription dans le texte (déjà dans le footer HTML), aucun Markdown (**gras**, [lien](url)), aucun tiret cadratin. Si targetLanguage === "fr", subjectFrenchMirror et bodyFrenchMirror sont identiques à l'original ; sinon, fournis la traduction française fidèle.
 
 Réponds UNIQUEMENT en JSON valide :
 {
@@ -493,7 +530,7 @@ Réponds UNIQUEMENT en JSON valide :
   "subjectFrenchMirror": "...",
   "bodyFrenchMirror": "...",
   "supervisorScore": 96,
-  "supervisorFeedbackFr": "Analyse du Superviseur sur la force du Hook d'acquisition et la conformité pays"
+  "supervisorFeedbackFr": "..."
 }`,
             userPrompt: JSON.stringify({
                 channel,
@@ -524,17 +561,26 @@ Réponds UNIQUEMENT en JSON valide :
                 .replace(/Lien d'opposition\s*:.*$/gim, "")
                 .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
                 .trim();
-            const appBase = campaign.brand.websiteUrl || "https://www.gainable.fr";
-            const videoTrackingUrl = `https://www.gainable.fr/api/ai-sales/video-click?p=${encodeURIComponent(prospect.id)}&dest=${encodeURIComponent(playbook.videoUrl)}`;
+            const targetLandingUrl = useShort30s
+                ? strictIdentity.shortVideoSiteUrl
+                : strictIdentity.fullVideoSiteUrl;
+            const targetCtaLabel = useShort30s
+                ? strictIdentity.shortCtaLabel
+                : strictIdentity.fullCtaLabel;
+            const videoTrackingUrl = `https://www.gainable.fr/api/ai-sales/video-click?p=${encodeURIComponent(prospect.id)}&dest=${encodeURIComponent(targetLandingUrl)}`;
             const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(audit.email || "")}`;
 
             const htmlOriginal = buildBrandedHtmlEmail({
-                brandName: campaign.brand.name,
-                brandWebsite: appBase,
+                brandName: strictIdentity.brandName,
+                brandWebsite: strictIdentity.siteUrl,
+                logoUrl: strictIdentity.logoUrl,
                 bodyText: cleanBodyOriginal,
                 videoTrackingUrl,
-                videoPosterUrl: playbook.videoPosterUrl,
-                videoCtaLabel: playbook.videoCtaLabel,
+                videoPosterUrl: strictIdentity.posterUrl,
+                videoCtaLabel: targetCtaLabel,
+                primaryButtonLabel: strictIdentity.primaryButtonLabel,
+                footerTagline: strictIdentity.footerTagline,
+                unsubscribeLabel: strictIdentity.unsubscribeLabel,
                 unsubscribeUrl,
                 isRtl: targetLang === "ar",
             });
@@ -673,24 +719,36 @@ export async function approveAndSendDraft(params: {
         );
     }
 
-    const videoTrackingUrl = `https://www.gainable.fr/api/ai-sales/video-click?p=${encodeURIComponent(draft.prospectId)}&dest=${encodeURIComponent(playbook.videoUrl)}`;
+    const strictIdentity = resolveStrictBrandIdentity(draft.countryCode, draft.targetLanguage);
+    const wantsShort = /30\s*(s|sec|sek)/i.test(finalBody);
+    const targetLandingUrl = wantsShort
+        ? strictIdentity.shortVideoSiteUrl
+        : strictIdentity.fullVideoSiteUrl;
+    const targetCtaLabel = wantsShort
+        ? strictIdentity.shortCtaLabel
+        : strictIdentity.fullCtaLabel;
+    const videoTrackingUrl = `https://www.gainable.fr/api/ai-sales/video-click?p=${encodeURIComponent(draft.prospectId)}&dest=${encodeURIComponent(targetLandingUrl)}`;
     const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(company.email)}`;
 
     const finalHtml = buildBrandedHtmlEmail({
-        brandName: brand.name,
-        brandWebsite: brand.websiteUrl,
+        brandName: strictIdentity.brandName,
+        brandWebsite: strictIdentity.siteUrl,
+        logoUrl: strictIdentity.logoUrl,
         bodyText: finalBody,
         videoTrackingUrl,
-        videoPosterUrl: playbook.videoPosterUrl,
-        videoCtaLabel: playbook.videoCtaLabel,
+        videoPosterUrl: strictIdentity.posterUrl,
+        videoCtaLabel: targetCtaLabel,
+        primaryButtonLabel: strictIdentity.primaryButtonLabel,
+        footerTagline: strictIdentity.footerTagline,
+        unsubscribeLabel: strictIdentity.unsubscribeLabel,
         unsubscribeUrl,
         isRtl: draft.targetLanguage === "ar",
     });
 
     const resend = getOutreachResendClient();
     const rotatingSender = await pickRotatingOutreachSender({
-        brandSlug: brand.slug,
-        brandFromName: brand.fromName,
+        brandSlug: ["FR", "BE", "CH"].includes(draft.countryCode) ? brand.slug : "ductedexpert",
+        brandFromName: strictIdentity.fromName,
         fallbackFromEmail: brand.fromEmail,
         defaultReplyTo: brand.replyToEmail,
         countryCode: draft.countryCode,
@@ -703,7 +761,7 @@ export async function approveAndSendDraft(params: {
         to: company.email,
         subject: finalSubject,
         html: finalHtml,
-        text: `${finalBody}\n\n${playbook.videoCtaLabel} : ${videoTrackingUrl}\n\nSe désinscrire : ${unsubscribeUrl}`,
+        text: `${finalBody}\n\n${targetCtaLabel} : ${videoTrackingUrl}\n\n${strictIdentity.unsubscribeLabel} : ${unsubscribeUrl}`,
         headers: {
             "List-Unsubscribe": `<${unsubscribeUrl}>`,
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

@@ -814,3 +814,163 @@ export async function ensureAiSalesSeeded(): Promise<void> {
         console.warn("[AiSales] Seed check warning:", err);
     }
 }
+
+export interface StrictBrandIdentity {
+    brandName: string;
+    fromName: string;
+    siteUrl: string;
+    logoUrl: string;
+    posterUrl: string;
+    shortVideoSiteUrl: string;
+    fullVideoSiteUrl: string;
+    shortCtaLabel: string;
+    fullCtaLabel: string;
+    primaryButtonLabel: string;
+    footerTagline: string;
+    unsubscribeLabel: string;
+}
+
+/**
+ * Règle stricte d'attribution des marques :
+ * - FR -> Gainable.fr
+ * - CH -> Gainable.ch
+ * - BE -> Gainable.be
+ * - TOUS LES AUTRES PAYS (DE, FI, ES, IT, GB, US, CA, CA_QC, MA, AE_QA) -> DuctedExpert.com dans leur langue !
+ */
+export function resolveStrictBrandIdentity(countryCode: string, lang?: string): StrictBrandIdentity {
+    const cc = (countryCode || "FR").toUpperCase();
+
+    if (cc === "FR") {
+        return {
+            brandName: "Gainable.fr",
+            fromName: "Gainable.fr — Réseau Experts CVC",
+            siteUrl: "https://www.gainable.fr",
+            logoUrl: "https://www.gainable.fr/gainable-fr-logo-officiel-climatisation.png",
+            posterUrl: "https://www.gainable.fr/images/thumbnail-video-play.jpg",
+            shortVideoSiteUrl: "https://www.gainable.fr/pourquoi-gainable?v=short",
+            fullVideoSiteUrl: "https://www.gainable.fr/pourquoi-gainable?v=presentation",
+            shortCtaLabel: "▶ Voir le format court Acquisition (30s) sur Gainable.fr",
+            fullCtaLabel: "▶ Regarder la présentation complète (1 min) sur Gainable.fr",
+            primaryButtonLabel: "Devenir l'Expert Référent de mon secteur (0% commission)",
+            footerTagline: "La plateforme française de mise en relation directe en climatisation & CVC — 0 % de commission",
+            unsubscribeLabel: "Se désinscrire en 1 clic",
+        };
+    }
+
+    if (cc === "CH") {
+        return {
+            brandName: "Gainable.ch",
+            fromName: "Gainable.ch — Réseau CVC Suisse",
+            siteUrl: "https://www.gainable.ch",
+            logoUrl: "https://www.gainable.fr/gainable-ch-logo-climatisation-suisse.png",
+            posterUrl: "https://www.gainable.fr/images/thumbnail-video-play.jpg",
+            shortVideoSiteUrl: "https://www.gainable.ch/pourquoi-gainable?country=CH&v=short",
+            fullVideoSiteUrl: "https://www.gainable.ch/pourquoi-gainable?country=CH&v=presentation",
+            shortCtaLabel: "▶ Voir la vidéo courte (30s) sur Gainable.ch",
+            fullCtaLabel: "▶ Regarder la présentation (1 min) sur Gainable.ch",
+            primaryButtonLabel: "Devenir l'entreprise CVC de référence dans mon canton",
+            footerTagline: "Gainable.ch — Réseau suisse des spécialistes CVC, PAC & climatisation — 0 % de commission",
+            unsubscribeLabel: "Retirer mon adresse en 1 clic",
+        };
+    }
+
+    if (cc === "BE") {
+        return {
+            brandName: "Gainable.be",
+            fromName: "Gainable.be — Réseau HVAC Belgique",
+            siteUrl: "https://www.gainable.be",
+            logoUrl: "https://www.gainable.fr/gainable-fr-logo-officiel-climatisation.png",
+            posterUrl: "https://www.gainable.fr/images/thumbnail-video-play.jpg",
+            shortVideoSiteUrl: "https://www.gainable.be/pourquoi-gainable?country=BE&v=short",
+            fullVideoSiteUrl: "https://www.gainable.be/pourquoi-gainable?country=BE&v=presentation",
+            shortCtaLabel: "▶ Voir la vidéo courte (30s) sur Gainable.be",
+            fullCtaLabel: "▶ Regarder la présentation (1 min) sur Gainable.be",
+            primaryButtonLabel: "Être la référence HVAC de ma province (0% commission)",
+            footerTagline: "Gainable.be — Plateforme belge de visibilité directe HVAC & Pompes à chaleur — 0 % de commission",
+            unsubscribeLabel: "Se désinscrire en 1 clic",
+        };
+    }
+
+    // TOUS LES AUTRES PAYS -> DUCTEDEXPERT.COM DANS LEUR LANGUE !
+    const effectiveLang = (
+        lang ||
+        (cc === "DE" ? "de" : cc === "FI" ? "fi" : cc === "ES" ? "es" : cc === "IT" ? "it" : cc === "AE_QA" ? "en" : "en")
+    ).toLowerCase();
+
+    const ductedByLang: Record<string, Omit<StrictBrandIdentity, "brandName" | "logoUrl" | "posterUrl">> = {
+        de: {
+            fromName: "DuctedExpert.com — Partnernetzwerk DACH",
+            siteUrl: "https://www.ductedexpert.com/de",
+            shortVideoSiteUrl: "https://www.ductedexpert.com/de/warum-ducted-expert?v=short",
+            fullVideoSiteUrl: "https://www.ductedexpert.com/de/warum-ducted-expert?v=presentation",
+            shortCtaLabel: "▶ 30-Sekunden-Kurzvideo auf DuctedExpert.com ansehen",
+            fullCtaLabel: "▶ 1-Minuten-Präsentation auf DuctedExpert.com ansehen",
+            primaryButtonLabel: "Plattform & Video auf Deutsch ansehen (0 % Provision)",
+            footerTagline: "DuctedExpert.com — Die Fachplattform für Klima- und Wärmepumpenbetriebe ohne Provision",
+            unsubscribeLabel: "Mit 1 Klick abmelden",
+        },
+        fi: {
+            fromName: "DuctedExpert.com — LVI-kumppaniverkosto",
+            siteUrl: "https://www.ductedexpert.com/fi",
+            shortVideoSiteUrl: "https://www.ductedexpert.com/fi/miksi-ducted-expert?v=short",
+            fullVideoSiteUrl: "https://www.ductedexpert.com/fi/miksi-ducted-expert?v=presentation",
+            shortCtaLabel: "▶ Katso 30 sekunnin esittely DuctedExpert.com-sivustolla",
+            fullCtaLabel: "▶ Katso 1 minuutin esittelyvideo suomeksi",
+            primaryButtonLabel: "Katso video & varaa alueesi (0 % komissio)",
+            footerTagline: "DuctedExpert.com — Suorat tarjouspyynnöt LVI- ja lämpöpumppuyrityksille ilman komissiota",
+            unsubscribeLabel: "Poistu listalta yhdellä klikkauksella",
+        },
+        es: {
+            fromName: "DuctedExpert.com — Red de Instaladores",
+            siteUrl: "https://www.ductedexpert.com/es",
+            shortVideoSiteUrl: "https://www.ductedexpert.com/es/por-que-ducted-expert?v=short",
+            fullVideoSiteUrl: "https://www.ductedexpert.com/es/por-que-ducted-expert?v=presentation",
+            shortCtaLabel: "▶ Ver vídeo corto (30s) en DuctedExpert.com",
+            fullCtaLabel: "▶ Ver presentación completa (1 min) en español",
+            primaryButtonLabel: "Ver vídeo y reservar mi zona (0 % comisión)",
+            footerTagline: "DuctedExpert.com — Visibilidad directa en Google para instaladores de climatización y aerotermia",
+            unsubscribeLabel: "Darse de baja en 1 clic",
+        },
+        it: {
+            fromName: "DuctedExpert.com — Rete Installatori Certificati",
+            siteUrl: "https://www.ductedexpert.com/it",
+            shortVideoSiteUrl: "https://www.ductedexpert.com/it/perche-ducted-expert?v=short",
+            fullVideoSiteUrl: "https://www.ductedexpert.com/it/perche-ducted-expert?v=presentation",
+            shortCtaLabel: "▶ Guarda il video breve (30s) su DuctedExpert.com",
+            fullCtaLabel: "▶ Guarda la presentazione (1 min) in italiano",
+            primaryButtonLabel: "Guarda il video e diventa il riferimento nella tua città",
+            footerTagline: "DuctedExpert.com — Richieste dirette per installatori HVAC e pompe di calore — 0% commissioni",
+            unsubscribeLabel: "Disiscriviti con 1 clic",
+        },
+        ar: {
+            fromName: "DuctedExpert.com — شبكة خبراء التكييف",
+            siteUrl: "https://www.ductedexpert.com/ar",
+            shortVideoSiteUrl: "https://www.ductedexpert.com/ar/why-ducted-expert?v=short",
+            fullVideoSiteUrl: "https://www.ductedexpert.com/ar/why-ducted-expert?v=presentation",
+            shortCtaLabel: "▶ شاهد الفيديو القصير (30 ثانية) على الموقع",
+            fullCtaLabel: "▶ شاهد العرض الكامل (دقيقة واحدة) باللغة العربية",
+            primaryButtonLabel: "اكتشف المنصة واحجز منطقتك (0% عمولة)",
+            footerTagline: "DuctedExpert.com — منصة التواصل المباشر لخبراء التكييف بدون عمولة",
+            unsubscribeLabel: "إلغاء الاشتراك بنقرة واحدة",
+        },
+        en: {
+            fromName: "DuctedExpert.com — Verified HVAC Network",
+            siteUrl: "https://www.ductedexpert.com/en",
+            shortVideoSiteUrl: "https://www.ductedexpert.com/en/why-ducted-expert?v=short",
+            fullVideoSiteUrl: "https://www.ductedexpert.com/en/why-ducted-expert?v=presentation",
+            shortCtaLabel: "▶ Watch the 30-second Acquisition Short on DuctedExpert.com",
+            fullCtaLabel: "▶ Watch the 1-minute Full Presentation on DuctedExpert.com",
+            primaryButtonLabel: "Watch Video & Become the Go-To HVAC Expert in Your Area",
+            footerTagline: "DuctedExpert.com — Direct HVAC & Air Conditioning Enquiries — 0% Commission, Zero Shared Leads",
+            unsubscribeLabel: "Unsubscribe in 1 click",
+        },
+    };
+
+    const chosen = ductedByLang[effectiveLang] || ductedByLang.en;
+    return {
+        brandName: "DuctedExpert.com",
+        logoUrl: "https://www.ductedexpert.com/ductedexpert-logo.png",
+        posterUrl: "https://www.ductedexpert.com/videos/ductedexpert-presentation-poster.jpg",
+        ...chosen,
+    };
+}

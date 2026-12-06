@@ -51,7 +51,24 @@ export async function generateMetadata(): Promise<Metadata> {
 import { DemoModal } from "@/components/features/demo/DemoModal";
 import { PourquoiGainableVideoPlayer } from "@/components/features/video/PourquoiGainableVideoPlayer";
 
-export default function PourquoiGainablePage() {
+export default async function PourquoiGainablePage({
+    searchParams,
+}: {
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+    const resolved = searchParams ? await searchParams : {};
+    const headerList = await headers();
+    const host = (headerList.get("host") || "").toLowerCase();
+    const paramCountry = String(resolved?.country || "").toUpperCase();
+    const brandDisplay =
+        host.includes("gainable.ch") || paramCountry === "CH"
+            ? "Gainable.ch"
+            : host.includes("gainable.be") || paramCountry === "BE"
+              ? "Gainable.be"
+              : host.includes("gainable.ma") || paramCountry === "MA"
+                ? "Gainable.ma"
+                : "Gainable.fr";
+
     // JSON-LD for SEO
     const jsonLd = {
         "@context": "https://schema.org",
@@ -79,7 +96,7 @@ export default function PourquoiGainablePage() {
             <section className="relative pt-16 md:pt-20 pb-16 px-6 overflow-hidden bg-slate-50">
                 <div className="max-w-5xl mx-auto text-center relative z-10">
                     <h1 className="text-4xl md:text-6xl font-extrabold text-[#1F2D3D] mb-4 leading-tight">
-                        Pourquoi Gainable.fr existe
+                        Pourquoi {brandDisplay} existe
                     </h1>
                     <p className="text-xl md:text-2xl text-slate-600 mb-6 max-w-3xl mx-auto font-medium">
                         Le problème n’est pas le manque de professionnels.<br />
@@ -93,7 +110,7 @@ export default function PourquoiGainablePage() {
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                         <Button asChild className="bg-[#D59B2B] hover:bg-[#b88622] text-white text-lg px-8 py-6 rounded-xl font-bold shadow-lg transition-transform hover:scale-105">
-                            <Link href="/inscription">Rejoindre le réseau Gainable.fr</Link>
+                            <Link href="/inscription">Rejoindre le réseau {brandDisplay}</Link>
                         </Button>
                         <DemoModal
                             buttonText="Demander une démo"

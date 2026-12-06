@@ -22,13 +22,31 @@ function VideoPlayerInner() {
         return () => window.removeEventListener("resize", checkMobile);
     }, []);
 
-    // Vidéo spécifique :
-    // - Si on est sur le Maroc ET en Arabe -> Vidéo Gainable MA Morocco
-    // - Si on est en Français (que ce soit France ou Maroc FR) -> Vidéo French officielle
+    const [videoFormat, setVideoFormat] = useState<"presentation" | "short">(() =>
+        searchParams?.get("v") === "short" ? "short" : "presentation"
+    );
+
+    useEffect(() => {
+        if (searchParams?.get("v") === "short") {
+            setVideoFormat("short");
+        } else if (searchParams?.get("v") === "presentation") {
+            setVideoFormat("presentation");
+        }
+    }, [searchParams]);
+
+    // Vidéo spécifique (Short 30s Acquisition vs Présentation complète 1min) :
     let activeSrc = "/videos/gainable-lancement-motion.mp4?v=2";
     let activePoster = "/images/thumbnail-onboarding-frame.jpg";
 
-    if (isMaroc && language === "ar") {
+    if (videoFormat === "short") {
+        if (isMaroc && language === "ar") {
+            activeSrc = "/videos/gainable-expert-short-ma-darija.mp4";
+            activePoster = "/videos/gainable-expert-short-ma-darija-poster.jpg";
+        } else {
+            activeSrc = "/videos/gainable-expert-short-fr.mp4";
+            activePoster = "/images/thumbnail-video-play.jpg";
+        }
+    } else if (isMaroc && language === "ar") {
         activeSrc = "/videos/gainable-ma-morocco.mp4";
         activePoster = "/videos/gainable-ma-morocco-poster.jpg";
     } else if (isMobile) {
@@ -157,11 +175,35 @@ function VideoPlayerInner() {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(videoSchema) }}
             />
-            <div className="relative aspect-video w-full rounded-2xl overflow-hidden shadow-2xl bg-black border border-slate-200">
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+                <button
+                    type="button"
+                    onClick={() => setVideoFormat("short")}
+                    className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer border ${
+                        videoFormat === "short"
+                            ? "bg-[#D59B2B] text-white border-[#D59B2B] shadow-md"
+                            : "bg-white text-[#1F2D3D] border-slate-300 hover:border-[#D59B2B]"
+                    }`}
+                >
+                    ⚡ Vidéo Acquisition Rapide (30s)
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setVideoFormat("presentation")}
+                    className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer border ${
+                        videoFormat === "presentation"
+                            ? "bg-[#1F2D3D] text-white border-[#1F2D3D] shadow-md"
+                            : "bg-white text-[#1F2D3D] border-slate-300 hover:border-[#1F2D3D]"
+                    }`}
+                >
+                    🎬 Présentation Complète (1 min)
+                </button>
+            </div>
+            <div className={`relative ${videoFormat === "short" ? "max-w-sm mx-auto aspect-[9/16] max-h-[72vh]" : "aspect-video w-full"} rounded-2xl overflow-hidden shadow-2xl bg-black border border-slate-200`}>
                 <video
                     ref={videoRef}
                     key={activeSrc}
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full ${videoFormat === "short" ? "object-contain" : "object-cover"}`}
                     loop
                     playsInline
                     preload="auto"
