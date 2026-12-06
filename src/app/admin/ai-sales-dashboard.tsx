@@ -30,9 +30,8 @@ import {
     AlertTriangle,
     Flame,
 } from "lucide-react";
-import { AiSalesEmailProgramPanel } from "./ai-sales-email-program-panel";
 
-type SubTab = "dashboard" | "email_program" | "orgchart" | "logs" | "validation" | "crm" | "comms";
+type SubTab = "dashboard" | "orgchart" | "logs" | "validation" | "crm" | "comms";
 
 const DEFAULT_CITIES_BY_COUNTRY: Record<string, string> = {
     FR: "Marseille, Aix-en-Provence, Lyon, Bordeaux",
@@ -914,7 +913,6 @@ function AiSalesDashboardInner() {
             <div className="px-5 pt-3 pb-2 bg-slate-900/50 border-b border-slate-800 flex flex-wrap gap-2">
                 {[
                     { id: "dashboard", label: "1. Dashboard Général & Campagnes" },
-                    { id: "email_program", label: "📅 Emails HTML, Dates d'Envoi & Clics" },
                     { id: "orgchart", label: `2. Organigramme Interactif (${agents.length || 25} Agents)` },
                     { id: "logs", label: "3. Centre de Contrôle & Logs" },
                     {
@@ -946,8 +944,6 @@ function AiSalesDashboardInner() {
 
             {/* MAIN CONTENT BODY */}
             <div className="p-5 space-y-6">
-                {subTab === "email_program" && <AiSalesEmailProgramPanel />}
-
                 {/* =========================================================
                     1. DASHBOARD GÉNÉRAL & CAMPAGNES
                 ========================================================= */}

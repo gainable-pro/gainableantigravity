@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { insertDeliveryEvent } from "@/lib/email-tracking-db";
 
 export const dynamic = "force-dynamic";
 
@@ -52,11 +53,28 @@ export async function POST(req: Request) {
     }
 
     const eventType: string = payload?.type || "";
+    const rawFrom: string = String(payload?.data?.from || "");
+    const senderDomainMatch = rawFrom.match(/@([a-zA-Z0-9.-]+)/);
+    const senderDomain = senderDomainMatch ? senderDomainMatch[1].toLowerCase() : null;
+    const subjectLine: string = String(payload?.data?.subject || "");
     const toList: string[] = Array.isArray(payload?.data?.to)
         ? payload.data.to
         : typeof payload?.data?.to === "string"
           ? [payload.data.to]
           : [];
+
+    // Log every delivery / bounce / complaint / delay event in Supabase for the Full Tracking Center
+    for (const rawEmail of toList) {
+        const cleanEmail = String(rawEmail || "").trim().toLowerCase();
+        if (cleanEmail && cleanEmail.includes("@")) {
+            await insertDeliveryEvent({
+                eventType,
+                recipientEmail: cleanEmail,
+                senderDomain,
+                subject: subjectLine,
+            });
+        }
+    }
 
     if (eventType === "email.bounced" || eventType === "email.complained") {
         const reason =

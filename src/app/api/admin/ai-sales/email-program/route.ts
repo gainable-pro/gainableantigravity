@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
@@ -10,8 +12,144 @@ import {
 import { buildProMarketingEmailHtml } from "@/lib/ai-sales/pro-html-email-template";
 import { buildAll220ProgramMetadata, GeneratedProgramTemplateItem } from "@/lib/ai-sales/full-22-weeks-program";
 import { DIAG100_CAMPAIGNS, buildDiag100EmailHtml } from "@/lib/ai-sales/diag100-html-campaign";
+import { ensureEmailTrackingTables, detectDeviceLabel } from "@/lib/email-tracking-db";
 
 export const dynamic = "force-dynamic";
+
+interface MCampaignSpec {
+    id: string;
+    fileRelPath: string;
+    flag: string;
+    countryCode: "MCAMPAIGN_FR";
+    countryLabelFr: string;
+    scheduledDate: string;
+    phaseBadge: string;
+    recipientPoolCount: number;
+    subject: string;
+}
+
+const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
+    {
+        id: "bet_1_lundi_09h",
+        fileRelPath: "emails_marketing/campagne_bet_5_envois/01_lundi_09h_ouverture_officielle.html",
+        flag: "📐",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign BET",
+        scheduledDate: "Lundi 07 Décembre 2026 • 09h00",
+        phaseBadge: "mCampaign BET #1/5 • Ouverture 100 Premiers Bureaux d'Études",
+        recipientPoolCount: 224,
+        subject: "Gainable BET 1 — Ouverture officielle : adhésion offerte aux 100 premiers Bureaux d'Études CVC",
+    },
+    {
+        id: "cvc_1_video_pourquoi",
+        fileRelPath: "emails_marketing/campagne_cvc_fr_ch_be_5_envois/01_cvc_video_pourquoi_gainable.html",
+        flag: "📨",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign CVC",
+        scheduledDate: "Lundi 07 Décembre 2026 • 09h30",
+        phaseBadge: "mCampaign CVC #1/5 • Vidéo Pourquoi Gainable.fr (FR/CH/BE)",
+        recipientPoolCount: 7139,
+        subject: "Gainable CVC 1 — [Vidéo 1 min] Pourquoi Gainable.fr change les règles pour les pros CVC",
+    },
+    {
+        id: "bet_2_lundi_17h",
+        fileRelPath: "emails_marketing/campagne_bet_5_envois/02_lundi_17h_puissance_120_articles_seo.html",
+        flag: "📐",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign BET",
+        scheduledDate: "Lundi 07 Décembre 2026 • 17h00",
+        phaseBadge: "mCampaign BET #2/5 • Puissance 120 Articles SEO Ingénierie CVC",
+        recipientPoolCount: 224,
+        subject: "Gainable BET 2 — Jusqu'à 120 articles SEO Ingénierie CVC rattachés à votre bureau d'études",
+    },
+    {
+        id: "cvc_2_devis_gainable_vrv",
+        fileRelPath: "emails_marketing/campagne_cvc_fr_ch_be_5_envois/02_cvc_devis_gainable_vrv_monosplit.html",
+        flag: "📨",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign CVC",
+        scheduledDate: "Lundi 07 Décembre 2026 • 17h30",
+        phaseBadge: "mCampaign CVC #2/5 • Devis Gainable, VRV & Monosplit en direct",
+        recipientPoolCount: 7139,
+        subject: "Gainable CVC 2 — Devis Gainable, VRV & Monosplit en exclusivité directe (0 % commission)",
+    },
+    {
+        id: "bet_3_mardi_10h",
+        fileRelPath: "emails_marketing/campagne_bet_5_envois/03_mardi_10h_partenariat_notoriete_nationale.html",
+        flag: "📐",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign BET",
+        scheduledDate: "Mardi 08 Décembre 2026 • 10h00",
+        phaseBadge: "mCampaign BET #3/5 • Partenariat & Notoriété Nationale B2B",
+        recipientPoolCount: 224,
+        subject: "Gainable BET 3 — Nouez des partenariats B2B directs avec architectes & installateurs CVC",
+    },
+    {
+        id: "cvc_3_expert_verifie",
+        fileRelPath: "emails_marketing/campagne_cvc_fr_ch_be_5_envois/03_cvc_label_expert_verifie.html",
+        flag: "📨",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign CVC",
+        scheduledDate: "Mardi 08 Décembre 2026 • 10h30",
+        phaseBadge: "mCampaign CVC #3/5 • Label Expert Vérifié & Protection des marges",
+        recipientPoolCount: 7139,
+        subject: "Gainable CVC 3 — Label Expert Vérifié : valorisez votre savoir-faire CVC face au low-cost",
+    },
+    {
+        id: "bet_4_jeudi_10h",
+        fileRelPath: "emails_marketing/campagne_bet_5_envois/04_jeudi_10h_rayonnement_national_international.html",
+        flag: "📐",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign BET",
+        scheduledDate: "Jeudi 10 Décembre 2026 • 10h00",
+        phaseBadge: "mCampaign BET #4/5 • Visibilité Nationale & Internationale",
+        recipientPoolCount: 224,
+        subject: "Gainable BET 4 — Rayonnement national (FR/CH/BE) & international sur DuctedExpert.com",
+    },
+    {
+        id: "cvc_4_seo_120_articles",
+        fileRelPath: "emails_marketing/campagne_cvc_fr_ch_be_5_envois/04_cvc_visibilite_seo_120_articles_fr_ch_be.html",
+        flag: "📨",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign CVC",
+        scheduledDate: "Jeudi 10 Décembre 2026 • 10h30",
+        phaseBadge: "mCampaign CVC #4/5 • 120 Articles SEO locaux & Visibilité IA",
+        recipientPoolCount: 7139,
+        subject: "Gainable CVC 4 — Jusqu'à 120 articles SEO locaux pour dominer Google & les IA sur votre ville",
+    },
+    {
+        id: "bet_5_vendredi_08h",
+        fileRelPath: "emails_marketing/campagne_bet_5_envois/05_vendredi_08h_dernieres_places_100_premiers.html",
+        flag: "📐",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign BET",
+        scheduledDate: "Vendredi 11 Décembre 2026 • 08h00",
+        phaseBadge: "mCampaign BET #5/5 • Dernières Places Offre 100 Premiers BET",
+        recipientPoolCount: 224,
+        subject: "Gainable BET 5 — Dernières places : votre adhésion Bureau d'Études 100 % offerte (Sans CB)",
+    },
+    {
+        id: "cvc_5_cloture_demo",
+        fileRelPath: "emails_marketing/campagne_cvc_fr_ch_be_5_envois/05_cvc_transformation_prise_rdv_demo.html",
+        flag: "📨",
+        countryCode: "MCAMPAIGN_FR",
+        countryLabelFr: "mCampaign CVC",
+        scheduledDate: "Vendredi 11 Décembre 2026 • 08h30",
+        phaseBadge: "mCampaign CVC #5/5 • RDV Démo 15 min & Disponibilité Secteur",
+        recipientPoolCount: 7139,
+        subject: "Gainable CVC 5 — Réservez votre créneau démo de 15 min pour vérifier votre secteur",
+    },
+];
+
+function readMCampaignHtmlSafe(relPath: string): string {
+    try {
+        const abs = path.join(process.cwd(), relPath);
+        if (fs.existsSync(abs)) {
+            return fs.readFileSync(abs, "utf8");
+        }
+    } catch {}
+    return "<div style='padding:30px;font-family:sans-serif;'>Aperçu HTML mCampaign indisponible.</div>";
+}
 
 function renderBothHtmlVariants(tpl: GeneratedProgramTemplateItem) {
     const id = resolveStrictBrandIdentity(tpl.countryCode, tpl.lang);
@@ -62,9 +200,21 @@ export async function GET(req: NextRequest) {
     try {
         const all220 = buildAll220ProgramMetadata();
 
-        // Fast path: render 30s + 1min HTML on-demand for a single selected template (< 10ms)
+        // Fast path: render HTML on-demand for any single template (< 10ms)
         const onlyHtmlId = req.nextUrl.searchParams.get("onlyHtmlId");
         if (onlyHtmlId) {
+            const mcTarget = MCAMPAIGN_10_SENDS.find((m) => m.id === onlyHtmlId);
+            if (mcTarget) {
+                const rawHtml = readMCampaignHtmlSafe(mcTarget.fileRelPath);
+                return NextResponse.json({
+                    id: mcTarget.id,
+                    htmlShort30s: rawHtml,
+                    htmlFull1m: rawHtml,
+                    landingShortUrl: "https://www.gainable.fr/pourquoi-gainable",
+                    landingFullUrl: "https://www.gainable.fr/inscription",
+                });
+            }
+
             const diagTarget = DIAG100_CAMPAIGNS.find((d) => d.id === onlyHtmlId);
             if (diagTarget) {
                 const signupDest = "https://www.gainable.fr/inscription?type=diagnostiqueur&promo=DIAG100";
@@ -98,7 +248,7 @@ export async function GET(req: NextRequest) {
             });
         }
 
-        await ensureAiSalesSeeded();
+        await Promise.all([ensureAiSalesSeeded(), ensureEmailTrackingTables()]);
 
         const startOfToday = new Date();
         startOfToday.setHours(0, 0, 0, 0);
@@ -106,20 +256,25 @@ export async function GET(req: NextRequest) {
         const [
             draftsList,
             clickLogRuns,
-            clickRunsCountAll,
-            clickRunsTodayCount,
             hotCompanies,
             companyClickSumAgg,
             programSentGroups,
             programSentToday,
             autopilotEnabled,
             verifiedDomains,
-            diag100UsedCount,
+            diag100Subs,
+            recentExpertsSignups,
+            suppressionCounts,
+            sqlCampaignStats,
+            sqlButtonStats,
+            sqlRecentClicks,
+            sqlDeliveryStats,
+            sqlDomainStats,
         ] = await Promise.all([
             prisma.aiSalesOutreachDraft.findMany({
                 where: { channel: "EMAIL" },
                 orderBy: [{ sentAt: "desc" }, { createdAt: "desc" }],
-                take: 120,
+                take: 100,
                 include: {
                     prospect: {
                         include: {
@@ -128,6 +283,7 @@ export async function GET(req: NextRequest) {
                                     id: true,
                                     name: true,
                                     email: true,
+                                    phone: true,
                                     city: true,
                                     countryCode: true,
                                     videoClickCount: true,
@@ -144,25 +300,19 @@ export async function GET(req: NextRequest) {
                 orderBy: { createdAt: "desc" },
                 take: 80,
             }),
-            prisma.aiSalesAgentRun.count({
-                where: { toolsUsed: { has: "video_click_tracker" } },
-            }),
-            prisma.aiSalesAgentRun.count({
-                where: {
-                    toolsUsed: { has: "video_click_tracker" },
-                    createdAt: { gte: startOfToday },
-                },
-            }),
             prisma.aiSalesCompany.findMany({
                 where: { videoClickCount: { gt: 0 } },
                 orderBy: [{ videoClickedAt: "desc" }, { videoClickCount: "desc" }],
-                take: 60,
+                take: 150,
                 select: {
                     id: true,
                     name: true,
                     email: true,
+                    phone: true,
                     city: true,
                     countryCode: true,
+                    sector: true,
+                    websiteUrl: true,
                     videoClickCount: true,
                     videoClickedAt: true,
                 },
@@ -183,10 +333,144 @@ export async function GET(req: NextRequest) {
             }),
             isCloudAutopilotEnabled(),
             getVerifiedOutreachDomains(),
-            prisma.subscription.count({
+            prisma.subscription.findMany({
                 where: { planId: "PROMO_DIAG100_PREMIUM" },
+                orderBy: { createdAt: "desc" },
+                include: {
+                    expert: {
+                        select: {
+                            nom_entreprise: true,
+                            ville: true,
+                            code_postal: true,
+                            telephone: true,
+                            user: { select: { email: true } },
+                        },
+                    },
+                },
             }),
+            prisma.expert.findMany({
+                orderBy: { created_at: "desc" },
+                take: 25,
+                select: {
+                    id: true,
+                    nom_entreprise: true,
+                    ville: true,
+                    pays: true,
+                    expert_type: true,
+                    status: true,
+                    created_at: true,
+                    user: { select: { email: true } },
+                },
+            }),
+            prisma.aiSalesSuppressionEntry.groupBy({
+                by: ["reason"],
+                _count: { _all: true },
+            }),
+            prisma.$queryRawUnsafe(`
+                SELECT
+                    "campaign",
+                    COUNT(*) FILTER (WHERE "isBot" = FALSE)::int AS "humanClicks",
+                    COUNT(DISTINCT "ipHash") FILTER (WHERE "isBot" = FALSE)::int AS "uniqueVisitors",
+                    COUNT(*) FILTER (WHERE "isBot" = FALSE AND "targetKey" = 'inscription')::int AS "inscriptionClicks",
+                    COUNT(*) FILTER (WHERE "isBot" = FALSE AND "targetKey" = 'demo')::int AS "demoClicks",
+                    COUNT(*) FILTER (WHERE "isBot" = FALSE AND "targetKey" = 'pourquoi')::int AS "videoClicks",
+                    COUNT(*) FILTER (WHERE "isBot" = TRUE)::int AS "botClicks"
+                FROM "EmailCampaignClick"
+                GROUP BY "campaign"
+            `) as Promise<any[]>,
+            prisma.$queryRawUnsafe(`
+                SELECT
+                    "campaign",
+                    "button",
+                    "targetKey",
+                    COUNT(*) FILTER (WHERE "isBot" = FALSE)::int AS "humanClicks",
+                    COUNT(DISTINCT "ipHash") FILTER (WHERE "isBot" = FALSE)::int AS "uniqueVisitors"
+                FROM "EmailCampaignClick"
+                WHERE "isBot" = FALSE
+                GROUP BY "campaign", "button", "targetKey"
+                ORDER BY "humanClicks" DESC
+                LIMIT 40
+            `) as Promise<any[]>,
+            prisma.$queryRawUnsafe(`
+                SELECT
+                    "id",
+                    "campaign",
+                    "button",
+                    "targetKey",
+                    "destinationUrl",
+                    "recipientEmail",
+                    "ipHash",
+                    "userAgent",
+                    "isBot",
+                    "createdAt"
+                FROM "EmailCampaignClick"
+                ORDER BY "createdAt" DESC
+                LIMIT 150
+            `) as Promise<any[]>,
+            prisma.$queryRawUnsafe(`
+                SELECT
+                    "eventType",
+                    COUNT(*)::int AS "total"
+                FROM "EmailDeliveryEvent"
+                GROUP BY "eventType"
+            `) as Promise<any[]>,
+            prisma.$queryRawUnsafe(`
+                SELECT
+                    COALESCE("senderDomain", 'inconnu') AS "domain",
+                    COUNT(*) FILTER (WHERE "eventType" = 'email.delivered')::int AS "delivered",
+                    COUNT(*) FILTER (WHERE "eventType" = 'email.bounced')::int AS "bounced",
+                    COUNT(*) FILTER (WHERE "eventType" = 'email.complained')::int AS "complained"
+                FROM "EmailDeliveryEvent"
+                GROUP BY COALESCE("senderDomain", 'inconnu')
+                ORDER BY "delivered" DESC
+            `) as Promise<any[]>,
         ]);
+
+        // Map SQL clicks per campaign
+        const sqlByCampaign: Record<
+            string,
+            {
+                humanClicks: number;
+                uniqueVisitors: number;
+                inscriptionClicks: number;
+                demoClicks: number;
+                videoClicks: number;
+                botClicks: number;
+            }
+        > = {};
+        let totalSqlHumanClicks = 0;
+        let totalSqlUniqueVisitors = 0;
+        let totalSqlInscriptionClicks = 0;
+        let totalSqlDemoClicks = 0;
+        let totalSqlBotClicks = 0;
+
+        for (const row of sqlCampaignStats || []) {
+            const hc = Number(row.humanClicks || 0);
+            const uv = Number(row.uniqueVisitors || 0);
+            const ic = Number(row.inscriptionClicks || 0);
+            const dc = Number(row.demoClicks || 0);
+            const vc = Number(row.videoClicks || 0);
+            const bc = Number(row.botClicks || 0);
+            sqlByCampaign[row.campaign] = {
+                humanClicks: hc,
+                uniqueVisitors: uv,
+                inscriptionClicks: ic,
+                demoClicks: dc,
+                videoClicks: vc,
+                botClicks: bc,
+            };
+            totalSqlHumanClicks += hc;
+            totalSqlUniqueVisitors += uv;
+            totalSqlInscriptionClicks += ic;
+            totalSqlDemoClicks += dc;
+            totalSqlBotClicks += bc;
+        }
+
+        const legacyClicksBySrc: Record<string, number> = {};
+        for (const r of clickLogRuns) {
+            const k = r.brandSlug || "autre";
+            legacyClicksBySrc[k] = (legacyClicksBySrc[k] || 0) + 1;
+        }
 
         const sentByTemplate: Record<string, number> = {};
         let totalProgramSent = 0;
@@ -197,14 +481,41 @@ export async function GET(req: NextRequest) {
             }
         }
 
-        const clicksBySrc: Record<string, number> = {};
-        for (const r of clickLogRuns) {
-            const k = r.brandSlug || "autre";
-            clicksBySrc[k] = (clicksBySrc[k] || 0) + 1;
+        // Device breakdown & Today clicks from sqlRecentClicks
+        let mobileClicks = 0;
+        let desktopClicks = 0;
+        let tabletClicks = 0;
+        let clicksTodaySql = 0;
+        for (const c of sqlRecentClicks || []) {
+            if (c.isBot) continue;
+            const dev = detectDeviceLabel(c.userAgent || "");
+            if (dev === "MOBILE") mobileClicks++;
+            else if (dev === "TABLET") tabletClicks++;
+            else desktopClicks++;
+            if (new Date(c.createdAt) >= startOfToday) {
+                clicksTodaySql++;
+            }
+        }
+
+        // Delivery webhook counters
+        const deliveryMap: Record<string, number> = {};
+        for (const d of sqlDeliveryStats || []) {
+            deliveryMap[d.eventType] = Number(d.total || 0);
+        }
+
+        let unsubCount = 0;
+        let bounceSupCount = 0;
+        let spamSupCount = 0;
+        for (const s of suppressionCounts) {
+            const r = (s.reason || "").toUpperCase();
+            if (r.includes("UNSUBSCRIBE")) unsubCount += s._count._all;
+            else if (r.includes("BOUNCE") || r.includes("REBOND")) bounceSupCount += s._count._all;
+            else if (r.includes("PLAINTE") || r.includes("SPAM")) spamSupCount += s._count._all;
         }
 
         const initialActiveId = req.nextUrl.searchParams.get("activeId") || "diag_1_lundi";
 
+        // 1. DIAG100 (2 templates)
         const diagTemplates = DIAG100_CAMPAIGNS.map((d) => {
             const signupDest = "https://www.gainable.fr/inscription?type=diagnostiqueur&promo=DIAG100";
             const rubriqueDest = "https://www.gainable.fr/diagnostic-immobilier";
@@ -221,8 +532,11 @@ export async function GET(req: NextRequest) {
                       unsubscribeUrl: "https://www.gainable.fr/api/desinscription?email={EMAIL}",
                   })
                 : null;
-            const dClicks =
-                (clicksBySrc[`${d.id}_short`] || 0) + (clicksBySrc[`${d.id}_1min`] || 0);
+            const sqlStat = sqlByCampaign[d.id];
+            const dClicks = Math.max(
+                sqlStat?.humanClicks || 0,
+                (legacyClicksBySrc[`${d.id}_short`] || 0) + (legacyClicksBySrc[`${d.id}_1min`] || 0)
+            );
 
             return {
                 id: d.id,
@@ -248,15 +562,57 @@ export async function GET(req: NextRequest) {
                 htmlShort30s: diagHtml,
                 htmlFull1m: diagHtml,
                 clicksCount: dClicks,
+                uniqueClicks: sqlStat?.uniqueVisitors || 0,
+                inscriptionClicks: sqlStat?.inscriptionClicks || 0,
+                demoClicks: sqlStat?.demoClicks || 0,
                 sentCount: sentByTemplate[d.id] || 0,
+                channelSource: "CLOUD_RESEND",
             };
         });
 
+        // 2. mCampaign 10 Scheduled Sends (BET + CVC FR/CH/BE Dec 07 - Dec 11)
+        const mCampaignTemplates = MCAMPAIGN_10_SENDS.map((mc, idx) => {
+            const sqlStat = sqlByCampaign[mc.id];
+            const isPre = mc.id === initialActiveId;
+            const rawHtml = isPre ? readMCampaignHtmlSafe(mc.fileRelPath) : null;
+            return {
+                id: mc.id,
+                stepNum: idx + 1,
+                countryCode: mc.countryCode,
+                countryLabelFr: mc.countryLabelFr,
+                flag: mc.flag,
+                lang: "fr",
+                languageLabel: `Français — ${mc.countryLabelFr} (Gainable.fr)`,
+                brandName: "Gainable.fr (mCampaign)",
+                waveKey: "mcampaign_dec",
+                isoDate: "2026-12-07",
+                scheduledDate: mc.scheduledDate,
+                phaseBadge: mc.phaseBadge,
+                recipientPoolCount: mc.recipientPoolCount,
+                defaultVideo: "presentation" as const,
+                subject: mc.subject,
+                frenchMirror: null,
+                landingShortUrl: "https://www.gainable.fr/pourquoi-gainable",
+                landingFullUrl: "https://www.gainable.fr/inscription",
+                htmlShort30s: rawHtml,
+                htmlFull1m: rawHtml,
+                clicksCount: sqlStat?.humanClicks || 0,
+                uniqueClicks: sqlStat?.uniqueVisitors || 0,
+                inscriptionClicks: sqlStat?.inscriptionClicks || 0,
+                demoClicks: sqlStat?.demoClicks || 0,
+                sentCount: mc.recipientPoolCount,
+                channelSource: "MCAMPAIGN",
+            };
+        });
+
+        // 3. 220 Multi-Country Bi-Weekly CVC Program
         const hvacTemplates = all220.map((tpl) => {
             const strictId = resolveStrictBrandIdentity(tpl.countryCode, tpl.lang);
-            const templateClicks =
-                (clicksBySrc[`${tpl.id}_short`] || 0) + (clicksBySrc[`${tpl.id}_1min`] || 0);
-
+            const sqlStat = sqlByCampaign[tpl.id];
+            const templateClicks = Math.max(
+                sqlStat?.humanClicks || 0,
+                (legacyClicksBySrc[`${tpl.id}_short`] || 0) + (legacyClicksBySrc[`${tpl.id}_1min`] || 0)
+            );
             const preRendered = tpl.id === initialActiveId ? renderBothHtmlVariants(tpl) : null;
 
             return {
@@ -281,16 +637,28 @@ export async function GET(req: NextRequest) {
                 htmlShort30s: preRendered?.htmlShort30s || null,
                 htmlFull1m: preRendered?.htmlFull1m || null,
                 clicksCount: templateClicks,
+                uniqueClicks: sqlStat?.uniqueVisitors || 0,
+                inscriptionClicks: sqlStat?.inscriptionClicks || 0,
+                demoClicks: sqlStat?.demoClicks || 0,
                 sentCount: sentByTemplate[tpl.id] || 0,
+                channelSource: "CLOUD_RESEND",
             };
         });
 
-        const templates = [...diagTemplates, ...hvacTemplates];
+        const templates = [...diagTemplates, ...mCampaignTemplates, ...hvacTemplates];
 
         const totalCompanyClicks = companyClickSumAgg._sum.videoClickCount || 0;
-        const totalClicksCombined = Math.max(clickRunsCountAll, totalCompanyClicks);
+        const totalClicksCombined = Math.max(
+            totalSqlHumanClicks,
+            totalCompanyClicks,
+            clickLogRuns.length
+        );
         const sentOnly = draftsList.filter((d) => d.humanStatus === "SENT");
-        const totalSentCombined = sentOnly.length + totalProgramSent;
+        const totalSentCloudAndAi = sentOnly.length + totalProgramSent;
+        const deliveredResendCount = deliveryMap["email.delivered"] || 0;
+        const bouncedResendCount = Math.max(deliveryMap["email.bounced"] || 0, bounceSupCount);
+        const complainedResendCount = Math.max(deliveryMap["email.complained"] || 0, spamSupCount);
+
         const todayIso = new Date().toISOString().slice(0, 10);
         const warmupInfo = computeWarmupPerDomainCap(todayIso);
 
@@ -298,9 +666,18 @@ export async function GET(req: NextRequest) {
             diag100Promo: {
                 code: "DIAG100",
                 maxUses: 100,
-                usedCount: diag100UsedCount,
-                remaining: Math.max(0, 100 - diag100UsedCount),
+                usedCount: diag100Subs.length,
+                remaining: Math.max(0, 100 - diag100Subs.length),
                 signupUrl: "https://www.gainable.fr/inscription?type=diagnostiqueur&promo=DIAG100",
+                subscribers: diag100Subs.map((s) => ({
+                    id: s.id,
+                    createdAt: s.createdAt,
+                    companyName: s.expert?.nom_entreprise || "Diagnostiqueur",
+                    city: s.expert?.ville || "",
+                    postalCode: s.expert?.code_postal || "",
+                    phone: s.expert?.telephone || "",
+                    email: s.expert?.user?.email || "",
+                })),
             },
             cloudAutopilot: {
                 enabled: autopilotEnabled,
@@ -314,22 +691,56 @@ export async function GET(req: NextRequest) {
             templates,
             analytics: {
                 totalClicks: totalClicksCombined,
-                clicksToday: clickRunsTodayCount,
+                uniqueClickVisitors: totalSqlUniqueVisitors,
+                clicksToday: clicksTodaySql,
+                inscriptionClicks: totalSqlInscriptionClicks,
+                demoClicks: totalSqlDemoClicks,
+                botClicksFiltered: totalSqlBotClicks,
+                mobileClicks,
+                desktopClicks,
+                tabletClicks,
                 hotCompaniesCount: hotCompanies.length,
-                sentEmailsCount: totalSentCombined,
+                sentEmailsCount: totalSentCloudAndAi,
+                mCampaignScheduledTotal: 36815,
+                deliveredCount: deliveredResendCount,
+                bouncedCount: bouncedResendCount,
+                complainedCount: complainedResendCount,
+                unsubscribedCount: unsubCount,
+                deliveryRatePercent:
+                    totalSentCloudAndAi > 0 && deliveredResendCount > 0
+                        ? Number(
+                              Math.min(100, (deliveredResendCount / totalSentCloudAndAi) * 100).toFixed(1)
+                          )
+                        : 100,
                 draftsPreparedCount: draftsList.length,
                 ctrPercent:
-                    totalSentCombined > 0
-                        ? Number(((hotCompanies.length / totalSentCombined) * 100).toFixed(1))
+                    totalSentCloudAndAi > 0
+                        ? Number(((totalClicksCombined / totalSentCloudAndAi) * 100).toFixed(1))
                         : 0,
             },
+            byButton: sqlButtonStats || [],
+            byDomain: sqlDomainStats || [],
+            recentRegistrations: recentExpertsSignups.map((e) => ({
+                id: e.id,
+                companyName: e.nom_entreprise,
+                city: e.ville,
+                country: e.pays,
+                expertType: e.expert_type,
+                status: e.status,
+                email: e.user?.email || "",
+                createdAt: e.created_at,
+            })),
             hotCompanies,
-            recentClicks: clickLogRuns.map((r) => ({
-                id: r.id,
-                createdAt: r.createdAt,
-                source: r.brandSlug || "email",
-                who: r.companyName || "Visiteur email",
-                targetUrl: r.sourcesConsulted?.[0] || "",
+            recentClicks: (sqlRecentClicks || []).map((c: any) => ({
+                id: c.id,
+                createdAt: c.createdAt,
+                source: c.campaign,
+                button: c.button,
+                targetKey: c.targetKey,
+                who: c.recipientEmail || `Visiteur #${c.ipHash}`,
+                device: detectDeviceLabel(c.userAgent || ""),
+                isBot: Boolean(c.isBot),
+                targetUrl: c.destinationUrl,
             })),
             sentAndPreparedEmails: draftsList.map((d) => ({
                 id: d.id,
@@ -341,6 +752,7 @@ export async function GET(req: NextRequest) {
                 subject: d.subjectOriginal,
                 companyName: d.prospect?.company?.name || "Entreprise",
                 email: d.prospect?.company?.email || "",
+                phone: d.prospect?.company?.phone || "",
                 city: d.prospect?.company?.city || "",
                 campaignName: d.prospect?.campaign?.name || "",
                 clicks: d.prospect?.company?.videoClickCount || 0,

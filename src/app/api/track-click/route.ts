@@ -169,6 +169,22 @@ export async function GET(request: NextRequest) {
             ua.slice(0, 240),
             isBot
         );
+
+        if (recipientEmail && !isBot) {
+            const matchedCompany = await prisma.aiSalesCompany.findFirst({
+                where: { email: { equals: recipientEmail, mode: "insensitive" } },
+                select: { id: true },
+            });
+            if (matchedCompany) {
+                await prisma.aiSalesCompany.update({
+                    where: { id: matchedCompany.id },
+                    data: {
+                        videoClickedAt: new Date(),
+                        videoClickCount: { increment: 1 },
+                    },
+                });
+            }
+        }
     } catch (err) {
         console.warn("[TRACK_CLICK_ERR]", err);
     }

@@ -12,6 +12,7 @@ import { Search, Building, Trash2, Mail, ExternalLink, Loader2, Pencil, Eye, Fil
 import SeoDashboard from "./seo-dashboard";
 import CommercialDashboard from "./commercial-dashboard";
 import AiSalesDashboard from "./ai-sales-dashboard";
+import { AiSalesEmailProgramPanel } from "./ai-sales-email-program-panel";
 import { TrendingUp as TrendingUpIcon, Bot } from "lucide-react";
 
 interface User {
@@ -45,7 +46,7 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
     const [users, setUsers] = useState<User[]>(initialUsers);
     const [loadingMap, setLoadingMap] = useState<Record<string, string | null>>({});
     const [filterType, setFilterType] = useState<string>("all");
-    const [activeTab, setActiveTab] = useState<"users" | "commercials" | "ai_sales" | "seo">("users");
+    const [activeTab, setActiveTab] = useState<"users" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
     const router = useRouter();
 
     const filteredUsers = users.filter(user => {
@@ -138,7 +139,7 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
     return (
         <div className="space-y-6">
             {/* Tab navigation */}
-            <div className="flex border-b border-slate-200 mb-6 gap-6 select-none">
+            <div className="flex flex-wrap border-b border-slate-200 mb-6 gap-6 select-none">
                 <button
                     onClick={() => setActiveTab("users")}
                     className={`pb-3 text-sm font-semibold transition-all relative ${activeTab === "users" ? "text-slate-900 border-b-2 border-slate-900 font-bold" : "text-slate-400 hover:text-slate-600"}`}
@@ -152,6 +153,16 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
                     Suivi Commerciaux & Activité
                     <Badge className="bg-blue-600 text-white font-mono text-[10px] px-1.5 py-0">
                         {users.filter(u => u.role === 'commercial' || !!u.commercialProfile).length}
+                    </Badge>
+                </button>
+                <button
+                    onClick={() => setActiveTab("email_tracking")}
+                    className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "email_tracking" ? "text-emerald-700 border-b-2 border-emerald-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                    <Mail className="h-4 w-4 text-emerald-600" />
+                    Campagnes Emails & Tracking
+                    <Badge className="bg-emerald-600 text-white font-extrabold text-[10px] px-1.5 py-0">
+                        Live 232 HTML
                     </Badge>
                 </button>
                 <button
@@ -176,11 +187,13 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
                 <SeoDashboard experts={users.filter(u => u.expert).map(u => u.expert!)} />
             ) : activeTab === "commercials" ? (
                 <CommercialDashboard />
+            ) : activeTab === "email_tracking" ? (
+                <AiSalesEmailProgramPanel />
             ) : activeTab === "ai_sales" ? (
                 <AiSalesDashboard />
             ) : (
                 <>
-                    <div className="grid gap-4 md:grid-cols-5">
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                                 <CardTitle className="text-sm font-medium">Total Utilisateurs</CardTitle>
@@ -194,6 +207,23 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
                                     {users.filter(u => u.expert?.expert_type === 'bureau_detude').length} Étude •{" "}
                                     {users.filter(u => u.role === 'commercial' || !!u.commercialProfile).length} Commercial
                                 </p>
+                            </CardContent>
+                        </Card>
+
+                        <Card className="bg-emerald-950 text-white border-emerald-800 shadow-sm">
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <CardTitle className="text-sm font-medium text-emerald-100">Emails & Tracking</CardTitle>
+                                <Mail className="h-4 w-4 text-emerald-400" />
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-sm text-emerald-200 mb-4 font-light">232 HTML, dates d&apos;envoi, clics &amp; DIAG100</div>
+                                <Button
+                                    variant="secondary"
+                                    className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-none font-extrabold text-xs"
+                                    onClick={() => setActiveTab("email_tracking")}
+                                >
+                                    Ouvrir Tracking ➜
+                                </Button>
                             </CardContent>
                         </Card>
 
