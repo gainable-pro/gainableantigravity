@@ -54,12 +54,23 @@ export default function CampagneClicsDashboardPage() {
                             onChange={(e) => setCampaign(e.target.value)}
                             className="px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
                         >
-                            <option value="ALL_BET">📊 Tous les 5 envois BET cumulés</option>
-                            <option value="bet_1_lundi_09h">1️⃣ Lundi 09h — Ouverture officielle</option>
-                            <option value="bet_2_lundi_17h">2️⃣ Lundi 17h — 120 Articles SEO</option>
-                            <option value="bet_3_mardi_10h">3️⃣ Mardi 10h — Donneurs d&apos;ordres</option>
-                            <option value="bet_4_jeudi_10h">4️⃣ Jeudi 10h — FR/BE/CH/CA &amp; DuctedExpert</option>
-                            <option value="bet_5_vendredi_08h">5️⃣ Vendredi 08h — Dernières places</option>
+                            <option value="ALL_GLOBAL">🌍 Toutes les campagnes (BET + CVC)</option>
+                            <optgroup label="Campagne Acquisition CVC (FR + CH + BE)">
+                                <option value="ALL_CVC">🔥 Tous les 5 envois CVC (FR/CH/BE)</option>
+                                <option value="cvc_1_video_pourquoi">CVC #1 — Vidéo Pourquoi Gainable.fr</option>
+                                <option value="cvc_2_devis_gainable_vrv">CVC #2 — Devis Gainable, VRV &amp; Split</option>
+                                <option value="cvc_3_expert_verifie">CVC #3 — Label Expert Vérifié</option>
+                                <option value="cvc_4_seo_120_articles">CVC #4 — 120 Articles SEO &amp; FR/CH/BE</option>
+                                <option value="cvc_5_cloture_demo">CVC #5 — Transformation &amp; RDV Démo</option>
+                            </optgroup>
+                            <optgroup label="Campagne Bureaux d'Études CVC">
+                                <option value="ALL_BET">📐 Tous les 5 envois BET cumulés</option>
+                                <option value="bet_1_lundi_09h">BET #1 — Lundi 09h Ouverture</option>
+                                <option value="bet_2_lundi_17h">BET #2 — Lundi 17h 120 Articles SEO</option>
+                                <option value="bet_3_mardi_10h">BET #3 — Mardi 10h Partenariats</option>
+                                <option value="bet_4_jeudi_10h">BET #4 — Jeudi 10h National/Inter</option>
+                                <option value="bet_5_vendredi_08h">BET #5 — Vendredi 08h Dernières places</option>
+                            </optgroup>
                         </select>
                         <button
                             type="button"

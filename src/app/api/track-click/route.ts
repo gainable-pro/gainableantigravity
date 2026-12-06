@@ -5,10 +5,12 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_TARGETS: Record<string, string> = {
     inscription: "https://www.gainable.fr/inscription",
+    demo: "https://www.gainable.fr/demo",
+    pourquoi: "https://www.gainable.fr/pourquoi-gainable",
+    labels: "https://www.gainable.fr/labels",
     accueil: "https://www.gainable.fr",
     bureau_etude: "https://www.gainable.fr/bureau-etude",
     contact: "https://www.gainable.fr/contact",
-    pourquoi: "https://www.gainable.fr/pourquoi-gainable",
     ductedexpert: "https://www.ductedexpert.com",
 };
 
@@ -53,11 +55,18 @@ export async function GET(request: NextRequest) {
         try {
             await ensureClickTable();
             const campaignFilter = searchParams.get("c") || "ALL_BET";
-            const whereSql =
-                campaignFilter === "ALL_BET"
-                    ? `WHERE "campaign" LIKE 'bet_%' AND "isBot" = FALSE`
-                    : `WHERE "campaign" = $1 AND "isBot" = FALSE`;
-            const sqlArgs = campaignFilter === "ALL_BET" ? [] : [campaignFilter];
+            let whereSql = `WHERE "campaign" = $1 AND "isBot" = FALSE`;
+            let sqlArgs: any[] = [campaignFilter];
+            if (campaignFilter === "ALL_BET") {
+                whereSql = `WHERE "campaign" LIKE 'bet_%' AND "isBot" = FALSE`;
+                sqlArgs = [];
+            } else if (campaignFilter === "ALL_CVC") {
+                whereSql = `WHERE "campaign" LIKE 'cvc_%' AND "isBot" = FALSE`;
+                sqlArgs = [];
+            } else if (campaignFilter === "ALL_GLOBAL") {
+                whereSql = `WHERE "isBot" = FALSE`;
+                sqlArgs = [];
+            }
 
             const summaryRows = (await prisma.$queryRawUnsafe(
                 `
@@ -81,7 +90,10 @@ export async function GET(request: NextRequest) {
                     COUNT(*)::int AS "allClicks",
                     COUNT(DISTINCT "ipHash")::int AS "allUnique",
                     COUNT(*) FILTER (WHERE "targetKey" = 'inscription')::int AS "inscriptionClicks",
-                    COUNT(DISTINCT "ipHash") FILTER (WHERE "targetKey" = 'inscription')::int AS "inscriptionUnique"
+                    COUNT(DISTINCT "ipHash") FILTER (WHERE "targetKey" = 'inscription')::int AS "inscriptionUnique",
+                    COUNT(*) FILTER (WHERE "targetKey" = 'demo')::int AS "demoClicks",
+                    COUNT(DISTINCT "ipHash") FILTER (WHERE "targetKey" = 'demo')::int AS "demoUnique",
+                    COUNT(*) FILTER (WHERE "targetKey" = 'pourquoi')::int AS "videoClicks"
                 FROM "EmailCampaignClick"
                 ${whereSql}
                 `,
