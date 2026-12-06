@@ -167,7 +167,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Video &amp; Plattform auf Deutsch ansehen:</strong> direkt auf <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/de</a>`,
         step2Html: (contactEmail, siteUrl) =>
-            `<strong>2. Direkt online eintragen oder schreiben:</strong> auf <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/de/inscription</a>, über <a href="${siteUrl}/kontakt" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Kontakt</a> oder an <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+            `<strong>2. Direkt online eintragen oder schreiben:</strong> über die <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Online-Registrierung</a>, über <a href="${siteUrl}/kontakt" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Kontakt</a> oder an <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
         bottomSecondaryCta: "Meinen Fachbetrieb jetzt online registrieren →",
         legalNotice: () =>
             "Geschäftliche B2B-Information für Fachbetriebe der Kälte-, Klima- und Wärmepumpentechnik (DuctedExpert.com — EXCEED DIGITAL SAS).",
@@ -228,7 +228,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Katso video suomeksi:</strong> avaa esittely suoraan osoitteessa <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/fi</a>`,
         step2Html: (contactEmail, siteUrl) =>
-            `<strong>2. Liity suoraan verkossa tai ota yhteyttä:</strong> osoitteessa <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/fi/inscription</a>, <a href="${siteUrl}/yhteystiedot" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">yhteydenottolomakkeella</a> tai sähköpostitse <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+            `<strong>2. Liity suoraan verkossa tai ota yhteyttä:</strong> <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">verkkorekisteröitymisen kautta</a>, <a href="${siteUrl}/yhteystiedot" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">yhteydenottolomakkeella</a> tai sähköpostitse <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
         bottomSecondaryCta: "Rekisteröi yritykseni suoraan verkossa →",
         legalNotice: () =>
             "Yritysviestintä LVI-, ilmastointi- ja lämpöpumppualan ammattilaisille (DuctedExpert.com — EXCEED DIGITAL SAS).",
@@ -289,7 +289,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Ver el vídeo y la web en español:</strong> acceda directamente a <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/es</a>`,
         step2Html: (contactEmail, siteUrl) =>
-            `<strong>2. Alta directa online o consulta escrita:</strong> en <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/es/inscription</a>, en <a href="${siteUrl}/contacto" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contacto</a> o escribiendo a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+            `<strong>2. Alta directa online o consulta escrita:</strong> desde el <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">formulario de alta online</a>, en <a href="${siteUrl}/contacto" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contacto</a> o escribiendo a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
         bottomSecondaryCta: "Registrar mi empresa directamente online →",
         legalNotice: () =>
             "Comunicación profesional B2B dirigida a empresas instaladoras de climatización, HVAC y aerotermia (DuctedExpert.com — EXCEED DIGITAL SAS).",
@@ -350,7 +350,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Watch the video on the platform:</strong> see everything live on <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/en</a>`,
         step2Html: (contactEmail, siteUrl) =>
-            `<strong>2. Register online or write to our team:</strong> join directly at <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/en/inscription</a>, via <a href="${siteUrl}/contact" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contact</a>, or email <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+            `<strong>2. Register online or write to our team:</strong> join via <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Online Contractor Registration</a>, <a href="${siteUrl}/contact" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contact</a>, or email <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
         bottomSecondaryCta: "Register My HVAC Company Online →",
         legalNotice: () =>
             "Professional B2B communication addressed to licensed HVAC, air conditioning, and heat pump contractors (DuctedExpert.com — EXCEED DIGITAL SAS).",
@@ -411,7 +411,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Guarda il video in italiano:</strong> accedi direttamente a <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/it</a>`,
         step2Html: (contactEmail, siteUrl) =>
-            `<strong>2. Iscrizione diretta online o richiesta scritta:</strong> su <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/it/inscription</a>, tramite <a href="${siteUrl}/contatti" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contatti</a> o scrivendo a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+            `<strong>2. Iscrizione diretta online o richiesta scritta:</strong> tramite il <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">modulo di iscrizione online</a>, su <a href="${siteUrl}/contatti" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contatti</a> o scrivendo a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
         bottomSecondaryCta: "Registra la mia impresa direttamente online →",
         legalNotice: () =>
             "Comunicazione professionale B2B rivolta alle imprese di climatizzazione, termotecnica e HVAC (DuctedExpert.com — EXCEED DIGITAL SAS).",
