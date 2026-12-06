@@ -238,7 +238,7 @@ export async function GET(req: NextRequest) {
                 for (let j = 0; j < slice.length; j++) {
                     const comp = slice[j];
                     const cleanEmail = (comp.email || "").trim();
-                    const realCompany = comp.name || "Votre Cabinet Diagnostic";
+                    const realCompany = comp.name || "Votre Entreprise Diagnostic";
                     const realCity = comp.city || "votre secteur";
 
                     const personalizedSubject = diagWave.subject

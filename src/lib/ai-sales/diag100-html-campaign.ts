@@ -38,19 +38,19 @@ export const DIAG100_CAMPAIGNS: DiagCampaignItem[] = [
         phaseBadge: "Envoi #1/2 • Ouverture Officielle Diagnostic Immobilier (Code DIAG100)",
         recipientPoolCount: 1622,
         defaultVideo: "short",
-        heroBadge: "OUVERTURE OFFICIELLE • CODE PROMO DIAG100 (100 PREMIERS CABINETS)",
+        heroBadge: "OUVERTURE OFFICIELLE • CODE PROMO DIAG100 (100 PREMIÈRES ENTREPRISES)",
         heroLine1: "DIAGNOSTIQUEURS IMMOBILIERS & DPE",
         heroLine2: "ABONNEMENT PREMIUM 100 % OFFERT (SANS CB)",
         heroLead:
-            "Gainable.fr réunit sur une même plateforme de référence les Bureaux d'Études Thermiques, les Diagnostiqueurs Immobiliers et les Installateurs CVC. Valorisez gratuitement votre cabinet !",
+            "Gainable.fr réunit sur une même plateforme de référence les Bureaux d'Études Thermiques, les Diagnostiqueurs Immobiliers et les Installateurs CVC. Mettez votre expertise en Diagnostic Immobilier en avant gratuitement !",
         subject:
             "[Code DIAG100] Abonnement Premium 100 % Offert (Sans CB) aux 100 premiers Diagnostiqueurs sur {{Ville}}",
         sectionTitleHtml:
-            `Mettez <span style="color:#D59B2B;">votre cabinet de diagnostic</span> en avant sur la plateforme française de référence du bâtiment et de l&apos;énergie`,
+            `Mettez <span style="color:#D59B2B;">votre expertise en Diagnostic Immobilier</span> en avant sur la plateforme française des experts du bâtiment`,
         introParagraphs: [
             `Madame, Monsieur,\nÀ l'occasion de l'ouverture officielle du pôle Diagnostic Immobilier & Audit Énergétique sur Gainable.fr, nous offrons aux 100 premières entreprises de diagnostic un Abonnement Annuel Premium intégralement gratuit (0 € au lieu de 750 € HT/an — sans aucune Carte Bancaire demandée) grâce au code privilège DIAG100.`,
             `Pourquoi rejoindre Gainable.fr ? Parce que nous sommes la 1re plateforme française qui rassemble sous la même bannière les 3 métiers complémentaires de la performance énergétique et thermique du bâtiment : les Bureaux d'Études Thermiques, les Diagnostiqueurs Immobiliers (DPE, Audit énergétique, Amiante, Gaz, Électricité, Plomb, Carrez, Tertiaire) et les Installateurs CVC & Pompes à Chaleur.`,
-            `Lorsqu'un propriétaire vendeur, un bailleur, une agence immobilière, un syndic ou un notaire cherche un diagnostiqueur certifié sur {{Ville}} — ou doit enchaîner un DPE / Audit énergétique avec une étude thermique ou des travaux de climatisation et chauffage — votre cabinet apparaît en première ligne, avec vos coordonnées affichées en clair et 0 % de commission.`,
+            `Lorsqu'un propriétaire vendeur, un bailleur, une agence immobilière, un syndic ou un notaire cherche un diagnostiqueur certifié sur {{Ville}} — ou doit enchaîner un DPE / Audit énergétique avec une étude thermique ou des travaux de climatisation et chauffage — votre entreprise apparaît en première ligne, avec vos coordonnées affichées en clair et 0 % de commission.`,
         ],
     },
     {
@@ -69,10 +69,10 @@ export const DIAG100_CAMPAIGNS: DiagCampaignItem[] = [
         recipientPoolCount: 1622,
         defaultVideo: "presentation",
         heroBadge: "DERNIÈRES PLACES SUR LES 100 • CODE PRIVILÈGE DIAG100 (SANS CB)",
-        heroLine1: "METTEZ VOTRE CABINET EN AVANT",
+        heroLine1: "METTEZ VOTRE EXPERTISE DIAG IMMO EN AVANT",
         heroLine2: "TOUS LES AVANTAGES PREMIUM POUR 0 €",
         heroLead:
-            "Bureaux d'Études • Diagnostiqueurs Immobiliers • Installateurs CVC : prenez votre place gratuitement (sans CB) parmi les 100 premiers cabinets référencés.",
+            "Bureaux d'Études • Diagnostiqueurs Immobiliers • Installateurs CVC : prenez votre place gratuitement (sans CB) parmi les 100 premières entreprises référencées.",
         subject:
             "[Dernières places DIAG100] Votre Abonnement Premium Diagnostiqueur Offert (Sans CB) sur {{Ville}}",
         sectionTitleHtml:
@@ -80,7 +80,7 @@ export const DIAG100_CAMPAIGNS: DiagCampaignItem[] = [
         introParagraphs: [
             `Madame, Monsieur,\nSuite à l'ouverture cette semaine de notre rubrique dédiée aux Diagnostiqueurs Immobiliers & Auditeurs Énergétiques, les 100 accès offerts avec le code promo DIAG100 s'attribuent rapidement partout en France.`,
             `Pour rappel, ce code vous donne exactement les mêmes droits et la même puissance que notre Abonnement Premium payant (valeur 750 € HT/an), mais pour 0 € et sans aucune saisie de Carte Bancaire : fiche PRO active immédiatement, outil d'Audit SEO & analyse concurrentielle en direct, et création jusqu'à 10 articles SEO optimisés par mois (soit 120 articles/an) pour dominer Google et les Agents IA sur {{Ville}}.`,
-            `Fini les comparateurs qui revendent le même contact DPE à 5 cabinets pour tirer les prix vers le bas : sur Gainable.fr, particuliers, agences immobilières, notaires, bureaux d'études et pros du CVC voient votre téléphone en clair et vous sollicitent en exclusivité directe.`,
+            `Fini les comparateurs qui revendent le même contact DPE à 5 diagnostiqueurs pour tirer les prix vers le bas : sur Gainable.fr, particuliers, agences immobilières, notaires, bureaux d'études et pros du CVC voient votre téléphone en clair et vous sollicitent en exclusivité directe.`,
         ],
     },
 ];
@@ -402,7 +402,7 @@ export function buildDiag100EmailHtml(params: {
                                                 <td>
                                                     <div style="font-size:14px;font-weight:700;color:#1F2D3D;margin-bottom:4px;">0 % commission, coordonnées en clair &amp; missions illimitées</div>
                                                     <div style="font-size:13px;line-height:1.55;color:#64748B;">
-                                                        Page PRO dédiée + présence sur la carte interactive nationale : le client choisit votre cabinet et vous appelle directement sans aucun intermédiaire.
+                                                        Page PRO dédiée + présence sur la carte interactive nationale : le client choisit votre entreprise et vous appelle directement sans aucun intermédiaire.
                                                     </div>
                                                 </td>
                                             </tr>
@@ -480,7 +480,7 @@ export function buildDiag100EmailHtml(params: {
                                 <a href="mailto:contact@gainable.fr" style="color:#D59B2B;text-decoration:none;font-weight:700;">contact@gainable.fr</a>
                             </p>
                             <div style="border-top:1px solid #293849;padding-top:12px;margin-top:8px;font-size:11px;color:#94A3B8;">
-                                Communication professionnelle B2B adressée aux cabinets de diagnostic immobilier et d&apos;audit énergétique.<br/>
+                                Communication professionnelle B2B adressée aux professionnels et entreprises du diagnostic immobilier et de l&apos;audit énergétique.<br/>
                                 Conformément au RGPD, vous pouvez à tout moment <a href="${unsubscribeUrl}" target="_blank" style="color:#D59B2B;text-decoration:underline;font-weight:700;">vous désinscrire en 1 clic ici</a>.
                             </div>
                         </td>

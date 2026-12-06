@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
                 const trackedRubrique = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(`${diagTarget.id}_1min`)}&dest=${encodeURIComponent(rubriqueDest)}`;
                 const diagHtml = buildDiag100EmailHtml({
                     campaign: diagTarget,
-                    companyName: "Cabinet Diagnostic & DPE Conseil",
+                    companyName: "Diagnostic Immo & DPE Pro",
                     city: "Lyon",
                     trackedSignupUrl: trackedSignup,
                     trackedRubriqueUrl: trackedRubrique,
@@ -214,7 +214,7 @@ export async function GET(req: NextRequest) {
             const diagHtml = isPre
                 ? buildDiag100EmailHtml({
                       campaign: d,
-                      companyName: "Cabinet Diagnostic & DPE Conseil",
+                      companyName: "Diagnostic Immo & DPE Pro",
                       city: "Lyon",
                       trackedSignupUrl: trackedSignup,
                       trackedRubriqueUrl: trackedRubrique,
@@ -240,7 +240,7 @@ export async function GET(req: NextRequest) {
                 recipientPoolCount: d.recipientPoolCount,
                 defaultVideo: d.defaultVideo,
                 subject: d.subject
-                    .replace(/\{\{Nom_Societe\}\}/g, "Cabinet Diagnostic & DPE Conseil")
+                    .replace(/\{\{Nom_Societe\}\}/g, "Diagnostic Immo & DPE Pro")
                     .replace(/\{\{Ville\}\}/g, "Lyon"),
                 frenchMirror: null,
                 landingShortUrl: signupDest,
