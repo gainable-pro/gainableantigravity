@@ -42,15 +42,15 @@ export const DIAG100_CAMPAIGNS: DiagCampaignItem[] = [
         heroLine1: "DIAGNOSTIQUEURS IMMOBILIERS & DPE",
         heroLine2: "ABONNEMENT PREMIUM 100 % OFFERT (SANS CB)",
         heroLead:
-            "Gainable.fr réunit en un seul écosystème les Experts du Thermique : Bureaux d'Études • Diagnostiqueurs Immobiliers • Installateurs CVC. Mettez votre cabinet en avant gratuitement !",
+            "Gainable.fr réunit sur une même plateforme de référence les Bureaux d'Études Thermiques, les Diagnostiqueurs Immobiliers et les Installateurs CVC. Valorisez gratuitement votre cabinet !",
         subject:
             "[Code DIAG100] Abonnement Premium 100 % Offert (Sans CB) aux 100 premiers Diagnostiqueurs sur {{Ville}}",
         sectionTitleHtml:
-            `Mettez <span style="color:#D59B2B;">{{Nom_Societe}}</span> en avant sur la plateforme française des experts du thermique`,
+            `Mettez <span style="color:#D59B2B;">votre cabinet de diagnostic</span> en avant sur la plateforme française de référence du bâtiment et de l&apos;énergie`,
         introParagraphs: [
             `Madame, Monsieur,\nÀ l'occasion de l'ouverture officielle du pôle Diagnostic Immobilier & Audit Énergétique sur Gainable.fr, nous offrons aux 100 premières entreprises de diagnostic un Abonnement Annuel Premium intégralement gratuit (0 € au lieu de 750 € HT/an — sans aucune Carte Bancaire demandée) grâce au code privilège DIAG100.`,
-            `Pourquoi rejoindre Gainable.fr ? Parce que nous sommes la 1re plateforme française qui rassemble sous la même bannière les 3 métiers clés du thermique du bâtiment : les Bureaux d'Études Thermiques, les Diagnostiqueurs Immobiliers (DPE, Audit énergétique, Amiante, Gaz, Électricité, Plomb, Carrez, Tertiaire) et les Installateurs CVC & Pompes à Chaleur.`,
-            `Lorsqu'un propriétaire vendeur, un bailleur, une agence immobilière, un syndic ou un notaire cherche un diagnostiqueur certifié sur {{Ville}} — ou doit enchaîner un DPE / Audit énergétique avec une étude thermique ou des travaux CVC — votre entreprise {{Nom_Societe}} apparaît en première ligne, avec vos coordonnées affichées en clair et 0 % de commission.`,
+            `Pourquoi rejoindre Gainable.fr ? Parce que nous sommes la 1re plateforme française qui rassemble sous la même bannière les 3 métiers complémentaires de la performance énergétique et thermique du bâtiment : les Bureaux d'Études Thermiques, les Diagnostiqueurs Immobiliers (DPE, Audit énergétique, Amiante, Gaz, Électricité, Plomb, Carrez, Tertiaire) et les Installateurs CVC & Pompes à Chaleur.`,
+            `Lorsqu'un propriétaire vendeur, un bailleur, une agence immobilière, un syndic ou un notaire cherche un diagnostiqueur certifié sur {{Ville}} — ou doit enchaîner un DPE / Audit énergétique avec une étude thermique ou des travaux de climatisation et chauffage — votre cabinet apparaît en première ligne, avec vos coordonnées affichées en clair et 0 % de commission.`,
         ],
     },
     {
@@ -184,7 +184,7 @@ export function buildDiag100EmailHtml(params: {
                     <tr>
                         <td class="sec-pad" align="center" style="background-color:#1F2D3D;padding:34px 36px 38px 36px;text-align:center;">
                             <a href="${trackedSignupUrl}" target="_blank" style="text-decoration:none;display:inline-block;margin-bottom:20px;">
-                                <img src="https://www.gainable.fr/gainable-fr-logo-blanc-officiel-climatisation.png" alt="Gainable.fr — La plateforme des experts du thermique" width="190" style="width:190px;max-width:190px;height:auto;margin:0 auto;display:block;border:0;" />
+                                <img src="https://www.gainable.fr/gainable-fr-logo-blanc-officiel-climatisation.png" alt="Gainable.fr — La plateforme des experts" width="190" style="width:190px;max-width:190px;height:auto;margin:0 auto;display:block;border:0;" />
                             </a>
 
                             <div style="margin-bottom:14px;">
@@ -471,7 +471,7 @@ export function buildDiag100EmailHtml(params: {
                          ========================================================= -->
                     <tr>
                         <td align="center" style="background-color:#16202C;padding:24px 28px;color:#94A3B8;font-size:12px;line-height:1.6;">
-                            <p style="margin:0 0 6px 0;font-size:14px;font-weight:700;color:#FFFFFF;">Gainable.fr — La plateforme des experts du thermique (Bureau d&apos;étude • Diagnostic Immobilier • CVC)</p>
+                            <p style="margin:0 0 6px 0;font-size:14px;font-weight:700;color:#FFFFFF;">Gainable.fr — La plateforme des experts (Bureau d&apos;étude • Diagnostic Immobilier • Génie Climatique)</p>
                             <p style="margin:0 0 12px 0;">
                                 <a href="${trackedSignupUrl}" target="_blank" style="color:#D59B2B;text-decoration:none;font-weight:700;">Souscription Gratuite (DIAG100)</a>
                                 &nbsp;&bull;&nbsp;

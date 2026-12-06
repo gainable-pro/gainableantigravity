@@ -265,7 +265,7 @@ export async function GET(req: NextRequest) {
 
                     const sender = await pickRotatingOutreachSender({
                         brandSlug: "gainable-fr",
-                        brandFromName: "Gainable.fr — Pôle Diagnostic & Thermique",
+                        brandFromName: "Gainable.fr — Pôle Diagnostic Immobilier",
                         fallbackFromEmail: `contact@${verifiedDomains[0]}`,
                         defaultReplyTo: "contact@gainable.fr",
                         countryCode: "FR",
