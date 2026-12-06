@@ -9,6 +9,7 @@ import {
 } from "@/lib/ai-sales/outreach-sender";
 import { buildProMarketingEmailHtml } from "@/lib/ai-sales/pro-html-email-template";
 import { buildAll220ProgramMetadata, GeneratedProgramTemplateItem } from "@/lib/ai-sales/full-22-weeks-program";
+import { DIAG100_CAMPAIGNS, buildDiag100EmailHtml } from "@/lib/ai-sales/diag100-html-campaign";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,29 @@ export async function GET(req: NextRequest) {
         // Fast path: render 30s + 1min HTML on-demand for a single selected template (< 10ms)
         const onlyHtmlId = req.nextUrl.searchParams.get("onlyHtmlId");
         if (onlyHtmlId) {
+            const diagTarget = DIAG100_CAMPAIGNS.find((d) => d.id === onlyHtmlId);
+            if (diagTarget) {
+                const signupDest = "https://www.gainable.fr/inscription?type=diagnostiqueur&promo=DIAG100";
+                const rubriqueDest = "https://www.gainable.fr/diagnostic-immobilier";
+                const trackedSignup = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(`${diagTarget.id}_short`)}&dest=${encodeURIComponent(signupDest)}`;
+                const trackedRubrique = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(`${diagTarget.id}_1min`)}&dest=${encodeURIComponent(rubriqueDest)}`;
+                const diagHtml = buildDiag100EmailHtml({
+                    campaign: diagTarget,
+                    companyName: "Cabinet Diagnostic & DPE Conseil",
+                    city: "Lyon",
+                    trackedSignupUrl: trackedSignup,
+                    trackedRubriqueUrl: trackedRubrique,
+                    unsubscribeUrl: "https://www.gainable.fr/api/desinscription?email={EMAIL}",
+                });
+                return NextResponse.json({
+                    id: diagTarget.id,
+                    htmlShort30s: diagHtml,
+                    htmlFull1m: diagHtml,
+                    landingShortUrl: signupDest,
+                    landingFullUrl: rubriqueDest,
+                });
+            }
+
             const target = all220.find((t) => t.id === onlyHtmlId);
             if (!target) {
                 return NextResponse.json({ message: "Modèle introuvable" }, { status: 404 });
@@ -90,6 +114,7 @@ export async function GET(req: NextRequest) {
             programSentToday,
             autopilotEnabled,
             verifiedDomains,
+            diag100UsedCount,
         ] = await Promise.all([
             prisma.aiSalesOutreachDraft.findMany({
                 where: { channel: "EMAIL" },
@@ -158,6 +183,9 @@ export async function GET(req: NextRequest) {
             }),
             isCloudAutopilotEnabled(),
             getVerifiedOutreachDomains(),
+            prisma.subscription.count({
+                where: { planId: "PROMO_DIAG100_PREMIUM" },
+            }),
         ]);
 
         const sentByTemplate: Record<string, number> = {};
@@ -175,9 +203,56 @@ export async function GET(req: NextRequest) {
             clicksBySrc[k] = (clicksBySrc[k] || 0) + 1;
         }
 
-        const initialActiveId = req.nextUrl.searchParams.get("activeId") || all220[0].id;
+        const initialActiveId = req.nextUrl.searchParams.get("activeId") || "diag_1_lundi";
 
-        const templates = all220.map((tpl) => {
+        const diagTemplates = DIAG100_CAMPAIGNS.map((d) => {
+            const signupDest = "https://www.gainable.fr/inscription?type=diagnostiqueur&promo=DIAG100";
+            const rubriqueDest = "https://www.gainable.fr/diagnostic-immobilier";
+            const trackedSignup = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(`${d.id}_short`)}&dest=${encodeURIComponent(signupDest)}`;
+            const trackedRubrique = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(`${d.id}_1min`)}&dest=${encodeURIComponent(rubriqueDest)}`;
+            const isPre = d.id === initialActiveId;
+            const diagHtml = isPre
+                ? buildDiag100EmailHtml({
+                      campaign: d,
+                      companyName: "Cabinet Diagnostic & DPE Conseil",
+                      city: "Lyon",
+                      trackedSignupUrl: trackedSignup,
+                      trackedRubriqueUrl: trackedRubrique,
+                      unsubscribeUrl: "https://www.gainable.fr/api/desinscription?email={EMAIL}",
+                  })
+                : null;
+            const dClicks =
+                (clicksBySrc[`${d.id}_short`] || 0) + (clicksBySrc[`${d.id}_1min`] || 0);
+
+            return {
+                id: d.id,
+                stepNum: d.stepNum,
+                countryCode: d.countryCode,
+                countryLabelFr: d.countryLabelFr,
+                flag: d.flag,
+                lang: d.lang,
+                languageLabel: d.languageLabel,
+                brandName: d.brandName,
+                waveKey: d.waveKey,
+                isoDate: d.isoDate,
+                scheduledDate: d.scheduledDate,
+                phaseBadge: d.phaseBadge,
+                recipientPoolCount: d.recipientPoolCount,
+                defaultVideo: d.defaultVideo,
+                subject: d.subject
+                    .replace(/\{\{Nom_Societe\}\}/g, "Cabinet Diagnostic & DPE Conseil")
+                    .replace(/\{\{Ville\}\}/g, "Lyon"),
+                frenchMirror: null,
+                landingShortUrl: signupDest,
+                landingFullUrl: rubriqueDest,
+                htmlShort30s: diagHtml,
+                htmlFull1m: diagHtml,
+                clicksCount: dClicks,
+                sentCount: sentByTemplate[d.id] || 0,
+            };
+        });
+
+        const hvacTemplates = all220.map((tpl) => {
             const strictId = resolveStrictBrandIdentity(tpl.countryCode, tpl.lang);
             const templateClicks =
                 (clicksBySrc[`${tpl.id}_short`] || 0) + (clicksBySrc[`${tpl.id}_1min`] || 0);
@@ -210,6 +285,8 @@ export async function GET(req: NextRequest) {
             };
         });
 
+        const templates = [...diagTemplates, ...hvacTemplates];
+
         const totalCompanyClicks = companyClickSumAgg._sum.videoClickCount || 0;
         const totalClicksCombined = Math.max(clickRunsCountAll, totalCompanyClicks);
         const sentOnly = draftsList.filter((d) => d.humanStatus === "SENT");
@@ -218,6 +295,13 @@ export async function GET(req: NextRequest) {
         const warmupInfo = computeWarmupPerDomainCap(todayIso);
 
         return NextResponse.json({
+            diag100Promo: {
+                code: "DIAG100",
+                maxUses: 100,
+                usedCount: diag100UsedCount,
+                remaining: Math.max(0, 100 - diag100UsedCount),
+                signupUrl: "https://www.gainable.fr/inscription?type=diagnostiqueur&promo=DIAG100",
+            },
             cloudAutopilot: {
                 enabled: autopilotEnabled,
                 verifiedDomains,

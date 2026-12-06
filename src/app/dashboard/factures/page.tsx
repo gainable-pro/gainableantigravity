@@ -36,13 +36,14 @@ export default async function InvoicesPage({
     const sessionId = typeof resolvedParams?.session_id === 'string' ? resolvedParams.session_id : null;
     const isSuccess = resolvedParams?.success === 'true';
 
-    // 1. Get Expert
+    // 1. Get Expert (including local Subscription for DIAG100 / Promo offers without Stripe CB)
     let expert = await prisma.expert.findUnique({
         where: { user_id: userId },
         select: { 
             id: true, 
             stripeCustomerId: true,
             expert_type: true,
+            subscription: true,
             user: { select: { email: true } }
         }
     });
@@ -137,6 +138,18 @@ export default async function InvoicesPage({
         } catch (err) {
             console.error("Stripe fetch error:", err);
         }
+    }
+
+    // Fallback to active local promo subscription (e.g., PROMO_DIAG100_PREMIUM — 100% Offert sans CB)
+    if (!subscription && expert.subscription && expert.subscription.status === "active") {
+        subscription = {
+            id: expert.subscription.stripeId,
+            status: "active",
+            created: Math.floor(expert.subscription.createdAt.getTime() / 1000),
+            current_period_end: Math.floor(expert.subscription.currentPeriodEnd.getTime() / 1000),
+            cancel_at_period_end: false,
+            planId: expert.subscription.planId,
+        };
     }
 
     const hasActiveSub = subscription && (subscription.status === 'active' || subscription.status === 'trialing');

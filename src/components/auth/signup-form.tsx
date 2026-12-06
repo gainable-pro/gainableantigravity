@@ -23,7 +23,7 @@ import { useCountry } from "@/components/layout/country-provider";
 
 const VALID_APE_PREFIXES: Record<string, string[]> = {
     'bureau_etude': ['7112', '7490'],
-    'diagnostiqueur': ['7120', '6831'],
+    'diagnostiqueur': ['7120', '6831', '7112', '7490'],
     'societe': ['43', '412', '332'],
 };
 
@@ -85,6 +85,8 @@ export function SignUpForm() {
     const [isLoadingSiret, setIsLoadingSiret] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
+    const [isDiag100Success, setIsDiag100Success] = useState(false);
+    const [diag100Remaining, setDiag100Remaining] = useState<number>(100);
     const [showErrors, setShowErrors] = useState(false);
 
     // CONSTANTS Imported
@@ -96,17 +98,41 @@ export function SignUpForm() {
     const MARQUE_LIST = EXPERT_BRANDS.map(t => ({ id: t, label: t }));
     const CERT_LIST = EXPERT_CERTIFICATIONS.map(t => ({ id: t, label: t }));
 
-    // Scroll to form when plan selected & check URL referral params
+    // Check URL referral / promo / plan params on mount
     useEffect(() => {
-        if (selectedPlan && formRef.current) {
-            formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
         if (typeof window !== "undefined") {
             const params = new URLSearchParams(window.location.search);
-            const refParam = params.get("ref") || params.get("promo");
+            const refParam = (params.get("promo") || params.get("ref") || "").trim().toUpperCase();
+            const typeParam = (params.get("type") || params.get("plan") || "").trim().toLowerCase();
+
             if (refParam) {
-                setFormData(prev => ({ ...prev, promoCode: refParam.toUpperCase() }));
+                setFormData(prev => ({ ...prev, promoCode: refParam }));
             }
+            if (typeParam === "diagnostiqueur" || typeParam === "diag" || refParam === "DIAG100") {
+                setSelectedPlan("diagnostiqueur");
+            } else if (typeParam === "bureau_etude" || typeParam === "bet") {
+                setSelectedPlan("bureau_etude");
+            } else if (typeParam === "societe" || typeParam === "cvc") {
+                setSelectedPlan("societe");
+            }
+
+            fetch("/api/promo/diag100")
+                .then(r => (r.ok ? r.json() : null))
+                .then(j => {
+                    if (j && typeof j.remaining === "number") {
+                        setDiag100Remaining(j.remaining);
+                    }
+                })
+                .catch(() => {});
+        }
+    }, []);
+
+    // Scroll to form when plan selected
+    useEffect(() => {
+        if (selectedPlan && formRef.current) {
+            setTimeout(() => {
+                formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 120);
         }
     }, [selectedPlan]);
 
@@ -257,10 +283,11 @@ export function SignUpForm() {
                 return;
             }
 
-            const { expertId } = data;
+            const { expertId, freeActivated } = data;
 
-            // FREE PLAN -> Direct Success
-            if (selectedPlan === 'bureau_etude') {
+            // FREE PLAN OR DIAG100 PROMO -> Direct Success (Zero Credit Card!)
+            if (selectedPlan === 'bureau_etude' || freeActivated) {
+                if (freeActivated) setIsDiag100Success(true);
                 setIsSuccess(true);
                 setIsSubmitting(false);
                 return;
@@ -314,18 +341,28 @@ export function SignUpForm() {
                 <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
                     <CheckCircle2 className="w-10 h-10" />
                 </div>
-                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4">Inscription reçue !</h2>
+                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4">
+                    {isDiag100Success
+                        ? "Votre Abonnement Premium (Code DIAG100) est activé !"
+                        : "Inscription reçue !"}
+                </h2>
                 <p className="text-slate-600 mb-8 text-lg">
-                    Votre demande d'inscription a bien été enregistrée. Notre équipe va étudier votre dossier.
-                    Vous recevrez un email de confirmation d'ici 24h.
+                    {isDiag100Success
+                        ? "Félicitations ! Votre compte Diagnostiqueur Immobilier bénéficie gratuitement de l'intégralité des fonctionnalités Premium (0 € — sans Carte Bancaire) : fiche active, Audit SEO, jusqu'à 10 articles SEO IA / mois et contacts directs à 0 % commission."
+                        : "Votre demande d'inscription a bien été enregistrée. Notre équipe va étudier votre dossier. Vous recevrez un email de confirmation d'ici 24h."}
                 </p>
                 <div className="flex justify-center gap-4">
                     <Button variant="outline" onClick={() => window.location.href = '/'}>Retour à l'accueil</Button>
-                    <Button className="bg-[#1F2D3D] text-white" onClick={() => window.location.href = '/'}>Accéder à mon espace</Button>
+                    <Button className="bg-[#1F2D3D] text-white" onClick={() => window.location.href = '/auth/login'}>Se connecter à mon Espace Pro</Button>
                 </div>
             </div>
         );
     }
+
+    const isDiag100Active =
+        selectedPlan === 'diagnostiqueur' &&
+        formData.promoCode.trim().toUpperCase() === 'DIAG100' &&
+        diag100Remaining > 0;
 
     const [billingInterval, setBillingInterval] = useState<'yearly' | 'monthly'>('yearly');
 
@@ -346,6 +383,7 @@ export function SignUpForm() {
         }
         if (p === 'bureau_etude') return "Offert (100 premiers)";
         if (p === 'diagnostiqueur') {
+            if (isDiag100Active) return "0 € HT (Offert DIAG100)";
             return billingInterval === 'yearly' ? "750 € HT / an" : "90 € HT / mois";
         }
         return "";
@@ -363,6 +401,7 @@ export function SignUpForm() {
                 : { ht: "120 €", tva: "24 €", ttc: "144 €", period: "/mois" };
         }
         if (p === 'diagnostiqueur') {
+            if (isDiag100Active) return null;
             return billingInterval === 'yearly'
                 ? { ht: "750 €", tva: "150 €", ttc: "900 €", period: "/an" }
                 : { ht: "90 €", tva: "18 €", ttc: "108 €", period: "/mois" };
@@ -1010,6 +1049,17 @@ export function SignUpForm() {
                                                         <div className="font-bold text-xl">{getPlanPrice(selectedPlan)}</div>
                                                     </div>
                                                 </div>
+                                                {isDiag100Active && (
+                                                    <div className="bg-emerald-900/40 border border-emerald-400/50 rounded-xl p-4 text-sm space-y-1.5">
+                                                        <div className="font-extrabold text-emerald-300 flex items-center justify-between">
+                                                            <span>🎁 Offre DIAG100 Activée</span>
+                                                            <span className="line-through text-slate-400 text-xs">750 € HT/an</span>
+                                                        </div>
+                                                        <div className="text-xs text-emerald-100 leading-relaxed">
+                                                            Abonnement <strong>100 % Offert SANS Carte Bancaire</strong> avec l&apos;intégralité des fonctionnalités Premium ({diag100Remaining}/100 places disponibles).
+                                                        </div>
+                                                    </div>
+                                                )}
                                                 {/* TTC breakdown for paid plans */}
                                                 {getTTCPrice(selectedPlan) && (() => {
                                                     const prices = getTTCPrice(selectedPlan)!;
@@ -1053,7 +1103,7 @@ export function SignUpForm() {
                                                  <div className="flex gap-2">
                                                      <Input
                                                          name="promoCode"
-                                                         placeholder="Ex: EVANS, EMY, JEAN..."
+                                                         placeholder={selectedPlan === 'diagnostiqueur' ? "Ex: DIAG100" : "Ex: EVANS, EMY, JEAN..."}
                                                          value={formData.promoCode}
                                                          onChange={(e) => setFormData(prev => ({ ...prev, promoCode: e.target.value.toUpperCase() }))}
                                                          className="bg-slate-800 border-slate-600 text-white font-mono text-sm uppercase tracking-wider"
@@ -1061,7 +1111,10 @@ export function SignUpForm() {
                                                  </div>
                                                  {formData.promoCode && (
                                                      <div className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
-                                                         <CheckCircle2 className="w-3.5 h-3.5" /> Code partenaire appliqué ({formData.promoCode})
+                                                         <CheckCircle2 className="w-3.5 h-3.5" />{" "}
+                                                         {isDiag100Active
+                                                             ? `Code DIAG100 validé — Abonnement Premium 100 % Offert sans CB (${diag100Remaining}/100 places)`
+                                                             : `Code partenaire appliqué (${formData.promoCode})`}
                                                      </div>
                                                  )}
                                              </div>
@@ -1074,13 +1127,18 @@ export function SignUpForm() {
                                                 >
                                                     {isSubmitting ? "Chargement..." : (
                                                         <span className="flex items-center gap-2">
-                                                            {selectedPlan === 'bureau_etude' ? 'Valider l\'inscription' : 'Payer et Valider'}
+                                                            {(selectedPlan === 'bureau_etude' || isDiag100Active)
+                                                                ? 'Valider mon abonnement offert (Sans CB)'
+                                                                : 'Payer et Valider'}
                                                             <ArrowRight className="w-5 h-5" />
                                                         </span>
                                                     )}
                                                 </Button>
                                                 <p className="text-center text-xs text-slate-400 mt-4 flex items-center justify-center gap-2">
-                                                    <Lock className="w-3 h-3" /> Paiement sécurisé via Stripe
+                                                    <Lock className="w-3 h-3" />{" "}
+                                                    {(selectedPlan === 'bureau_etude' || isDiag100Active)
+                                                        ? "Aucune Carte Bancaire demandée • Activation immédiate"
+                                                        : "Paiement sécurisé via Stripe"}
                                                 </p>
                                             </div>
                                         </div>

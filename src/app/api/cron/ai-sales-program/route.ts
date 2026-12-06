@@ -10,12 +10,18 @@ import {
 } from "@/lib/ai-sales/outreach-sender";
 import { buildProMarketingEmailHtml } from "@/lib/ai-sales/pro-html-email-template";
 import { buildAll220ProgramMetadata, TEN_MARKETS } from "@/lib/ai-sales/full-22-weeks-program";
+import {
+    DIAG100_CAMPAIGNS,
+    buildDiag100EmailHtml,
+    isBlockedLitigationEntity,
+} from "@/lib/ai-sales/diag100-html-campaign";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+const DIAG_REGEX = /diagnost|dpe|amiante|inspection immobili|audit.{0,10}[eé]nerg|expertise immobili/i;
+
 function getParisIsoDate(now = new Date()): string {
-    // Format YYYY-MM-DD in Europe/Paris timezone
     const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Europe/Paris",
         year: "numeric",
@@ -60,7 +66,7 @@ export async function GET(req: NextRequest) {
 
         const autopilotOn = await isCloudAutopilotEnabled();
         const forceTemplateId = req.nextUrl.searchParams.get("forceTemplateId");
-        const forceLimit = Math.min(Math.max(Number(req.nextUrl.searchParams.get("limit") || "0"), 0), 200);
+        const forceLimit = Math.min(Math.max(Number(req.nextUrl.searchParams.get("limit") || "0"), 0), 350);
 
         if (!autopilotOn && !forceTemplateId) {
             return NextResponse.json({
@@ -75,7 +81,6 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({
                 ok: false,
                 reason: "NO_VERIFIED_OUTREACH_DOMAINS",
-                message: "Aucun domaine secondaire vérifié trouvé sur le compte Resend Outreach.",
             });
         }
 
@@ -96,7 +101,7 @@ export async function GET(req: NextRequest) {
         });
 
         const remainingToday = Math.max(0, dailyTotalCap - sentTodayCount);
-        const runBudget = Math.min(perRunSlotCap, remainingToday);
+        let runBudget = Math.min(perRunSlotCap, remainingToday);
 
         if (runBudget <= 0) {
             return NextResponse.json({
@@ -110,31 +115,12 @@ export async function GET(req: NextRequest) {
             });
         }
 
-        const all220 = buildAll220ProgramMetadata();
-        // Active waves: either explicitly forced by admin OR scheduled for today / yesterday (2-day smooth delivery window)
-        const activeWaves = forceTemplateId
-            ? all220.filter((t) => t.id === forceTemplateId)
-            : all220.filter((t) => {
-                  const diff = daysBetweenIso(t.isoDate, todayParis);
-                  return diff >= 0 && diff <= 1;
-              });
-
-        if (activeWaves.length === 0) {
-            return NextResponse.json({
-                ok: true,
-                skipped: true,
-                reason: "NO_WAVE_SCHEDULED_TODAY",
-                todayParis,
-                nextWaveDate: all220.find((t) => t.isoDate > todayParis)?.isoDate || null,
-                dailyTotalCap,
-                verifiedDomains,
-            });
-        }
-
-        // Load suppression list & agent reference for logging
-        const [suppressedRows, senderAgent] = await Promise.all([
+        // Load suppression list, already-registered Expert emails, and agent reference
+        const [suppressedRows, existingUsers, senderAgent] = await Promise.all([
             prisma.aiSalesSuppressionEntry.findMany({
-                where: { email: { not: null } },
+                select: { email: true, domain: true },
+            }),
+            prisma.user.findMany({
                 select: { email: true },
             }),
             prisma.aiSalesAgentConfig.findFirst({
@@ -147,135 +133,142 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ ok: false, reason: "NO_AGENT_CONFIG" });
         }
 
-        const suppressedSet = new Set(
+        const suppressedEmailSet = new Set(
             suppressedRows.map((s) => (s.email || "").trim().toLowerCase()).filter(Boolean)
         );
+        const suppressedDomainSet = new Set(
+            suppressedRows.map((s) => (s.domain || "").trim().toLowerCase()).filter(Boolean)
+        );
+        const registeredUserEmails = new Set(
+            existingUsers.map((u) => (u.email || "").trim().toLowerCase()).filter(Boolean)
+        );
 
-        const perWaveQuota = Math.max(1, Math.ceil(runBudget / activeWaves.length));
         let totalDispatchedThisRun = 0;
         const perWaveReport: Array<{ templateId: string; country: string; sent: number }> = [];
 
-        for (const tpl of activeWaves) {
+        // =====================================================================
+        // PART A: DIAGNOSTIQUEURS IMMOBILIERS CAMPAIGN (DIAG100 — Lun 07/12 & Ven 11/12)
+        // =====================================================================
+        const activeDiagWaves = forceTemplateId
+            ? DIAG100_CAMPAIGNS.filter((d) => d.id === forceTemplateId)
+            : DIAG100_CAMPAIGNS.filter((d) => {
+                  const diff = daysBetweenIso(d.isoDate, todayParis);
+                  return diff >= 0 && diff <= 1;
+              });
+
+        for (const diagWave of activeDiagWaves) {
             if (totalDispatchedThisRun >= runBudget) break;
-            const waveAllowance = Math.min(perWaveQuota, runBudget - totalDispatchedThisRun);
+            const waveAllowance = runBudget - totalDispatchedThisRun;
 
-            const marketSpec = TEN_MARKETS.find((m) => m.countryCode === tpl.countryCode);
-            const strictId = resolveStrictBrandIdentity(tpl.countryCode, tpl.lang);
+            // Check if all 100 DIAG100 spots have been redeemed before sending
+            const diag100UsedCount = await prisma.subscription.count({
+                where: { planId: "PROMO_DIAG100_PREMIUM" },
+            });
+            if (diag100UsedCount >= 100) {
+                perWaveReport.push({ templateId: diagWave.id, country: "DIAG_FR_100_FULL", sent: 0 });
+                continue;
+            }
 
-            // Exclude companies already sent THIS specific template step
             const alreadySentRuns = await prisma.aiSalesAgentRun.findMany({
-                where: {
-                    toolsUsed: { has: tpl.id },
-                },
+                where: { toolsUsed: { has: diagWave.id } },
                 select: { companyName: true },
             });
             const alreadySentEmails = new Set(
                 alreadySentRuns.map((r) => (r.companyName || "").trim().toLowerCase()).filter(Boolean)
             );
 
-            // Fetch pure HVAC installer candidates for this country (excluding Bureaux d'études & Diagnostiqueurs DPE)
-            const countryWhere =
-                tpl.countryCode === "CA"
-                    ? { in: ["CA", "CA_QC"] }
-                    : tpl.countryCode;
-
-            const candidates = await prisma.aiSalesCompany.findMany({
+            const allFrRows = await prisma.aiSalesCompany.findMany({
                 where: {
-                    countryCode: countryWhere as any,
+                    countryCode: "FR",
                     doNotContact: false,
                     email: { not: null },
                     emailVerified: true,
-                    NOT: [
-                        { sector: { contains: "bureau", mode: "insensitive" } },
-                        { sector: { contains: "diagnostiqueur", mode: "insensitive" } },
-                        { sector: { contains: "engineering", mode: "insensitive" } },
-                    ],
                 },
                 orderBy: [{ googleReviewsCount: "desc" }, { id: "asc" }],
-                take: waveAllowance + alreadySentEmails.size + 40,
                 select: {
                     id: true,
                     name: true,
+                    sector: true,
                     email: true,
                     city: true,
-                    countryCode: true,
+                    websiteUrl: true,
+                    canonicalDomain: true,
                 },
             });
 
-            const eligible = candidates
-                .filter((c) => {
-                    const em = (c.email || "").trim().toLowerCase();
-                    return (
-                        em.includes("@") &&
-                        !suppressedSet.has(em) &&
-                        !alreadySentEmails.has(em)
-                    );
-                })
-                .slice(0, waveAllowance);
+            // Filter strictly Diagnostiqueurs + deduplicate unique emails + HARD BLOCK EKIHOM!
+            const seenBatchEmails = new Set<string>();
+            const eligibleDiag = [];
 
-            if (eligible.length === 0) {
-                perWaveReport.push({ templateId: tpl.id, country: tpl.countryCode, sent: 0 });
-                continue;
+            for (const c of allFrRows) {
+                if (eligibleDiag.length >= waveAllowance) break;
+                const isDiag = DIAG_REGEX.test(c.sector || "") || DIAG_REGEX.test(c.name || "");
+                if (!isDiag) continue;
+
+                // STRICT LITIGATION SHIELD: NEVER CONTACT EKIHOM
+                if (isBlockedLitigationEntity(c)) continue;
+
+                const em = (c.email || "").trim().toLowerCase();
+                if (!em || !em.includes("@")) continue;
+                const emailDom = em.split("@")[1] || "";
+
+                if (
+                    suppressedEmailSet.has(em) ||
+                    suppressedDomainSet.has(emailDom) ||
+                    registeredUserEmails.has(em) ||
+                    alreadySentEmails.has(em) ||
+                    seenBatchEmails.has(em)
+                ) {
+                    continue;
+                }
+
+                seenBatchEmails.add(em);
+                eligibleDiag.push(c);
             }
 
-            const useShort30s = tpl.defaultVideo === "short";
-            const landingUrl = useShort30s ? strictId.shortVideoSiteUrl : strictId.fullVideoSiteUrl;
-            const videoCtaLabel = useShort30s ? strictId.shortCtaLabel : strictId.fullCtaLabel;
-            const srcTag = `${tpl.id}_${useShort30s ? "short" : "1min"}`;
-            const isFrancophoneBrand = ["FR", "CH", "BE"].includes(tpl.countryCode);
-
-            // Prepare personalized batch payloads (chunks of 50 for Resend /emails/batch)
+            let sentForDiag = 0;
             const CHUNK_SIZE = 50;
-            let sentForWave = 0;
+            const signupDest = "https://www.gainable.fr/inscription?type=diagnostiqueur&promo=DIAG100";
+            const rubriqueDest = "https://www.gainable.fr/diagnostic-immobilier";
 
-            for (let i = 0; i < eligible.length; i += CHUNK_SIZE) {
-                const slice = eligible.slice(i, i + CHUNK_SIZE);
+            for (let i = 0; i < eligibleDiag.length; i += CHUNK_SIZE) {
+                const slice = eligibleDiag.slice(i, i + CHUNK_SIZE);
                 const batchPayload = [];
 
                 for (let j = 0; j < slice.length; j++) {
                     const comp = slice[j];
                     const cleanEmail = (comp.email || "").trim();
-                    const realCompany = comp.name || marketSpec?.sampleCompany || "Pro HVAC";
-                    const realCity = comp.city || marketSpec?.sampleCity || tpl.countryLabelFr;
+                    const realCompany = comp.name || "Votre Cabinet Diagnostic";
+                    const realCity = comp.city || "votre secteur";
 
-                    // Replace sample company & sample city with the real prospect's company & city!
-                    const personalizedSubject = marketSpec
-                        ? tpl.subject
-                              .split(marketSpec.sampleCompany)
-                              .join(realCompany)
-                              .split(marketSpec.sampleCity)
-                              .join(realCity)
-                        : tpl.subject;
+                    const personalizedSubject = diagWave.subject
+                        .replace(/\{\{Nom_Societe\}\}/g, realCompany)
+                        .replace(/\{\{Ville\}\}/g, realCity);
 
-                    const personalizedBody = marketSpec
-                        ? tpl.body
-                              .split(marketSpec.sampleCompany)
-                              .join(realCompany)
-                              .split(marketSpec.sampleCity)
-                              .join(realCity)
-                        : tpl.body;
-
-                    const trackedUrl = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(srcTag)}&email=${encodeURIComponent(cleanEmail)}&dest=${encodeURIComponent(landingUrl)}`;
+                    const trackedSignupUrl = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(`${diagWave.id}_short`)}&email=${encodeURIComponent(cleanEmail)}&dest=${encodeURIComponent(signupDest)}`;
+                    const trackedRubriqueUrl = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(`${diagWave.id}_1min`)}&email=${encodeURIComponent(cleanEmail)}&dest=${encodeURIComponent(rubriqueDest)}`;
                     const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(cleanEmail)}`;
 
-                    const html = buildProMarketingEmailHtml({
-                        countryCode: tpl.countryCode,
-                        lang: tpl.lang,
-                        bodyText: personalizedBody,
-                        useShort30s,
-                        videoTrackingUrl: trackedUrl,
+                    const html = buildDiag100EmailHtml({
+                        campaign: diagWave,
+                        companyName: realCompany,
+                        city: realCity,
+                        trackedSignupUrl,
+                        trackedRubriqueUrl,
                         unsubscribeUrl,
-                        heroBadgeOverride: tpl.heroBadge,
-                        heroTitleLine1Override: tpl.heroLine1,
-                        heroTitleLine2Override: tpl.heroLine2,
-                    }).html;
+                    });
+
+                    const plainText = `${diagWave.introParagraphs
+                        .join("\n\n")
+                        .replace(/\{\{Nom_Societe\}\}/g, realCompany)
+                        .replace(/\{\{Ville\}\}/g, realCity)}\n\nCode promo (100 premiers, sans CB) : DIAG100\nActiver votre Abonnement Premium Offert : ${trackedSignupUrl}\n\nSe désinscrire en 1 clic : ${unsubscribeUrl}`;
 
                     const sender = await pickRotatingOutreachSender({
-                        brandSlug: isFrancophoneBrand ? `gainable-${tpl.countryCode.toLowerCase()}` : "ductedexpert",
-                        brandFromName: strictId.fromName,
+                        brandSlug: "gainable-fr",
+                        brandFromName: "Gainable.fr — Pôle Diagnostic & Thermique",
                         fallbackFromEmail: `contact@${verifiedDomains[0]}`,
-                        defaultReplyTo: isFrancophoneBrand ? "contact@gainable.fr" : "contact@ductedexpert.com",
-                        countryCode: tpl.countryCode,
+                        defaultReplyTo: "contact@gainable.fr",
+                        countryCode: "FR",
                         rotationIndex: sentTodayCount + totalDispatchedThisRun + j,
                     });
 
@@ -285,7 +278,7 @@ export async function GET(req: NextRequest) {
                         to: [cleanEmail],
                         subject: personalizedSubject,
                         html,
-                        text: `${personalizedBody}\n\n${videoCtaLabel} : ${trackedUrl}\n\n${strictId.unsubscribeLabel} : ${unsubscribeUrl}`,
+                        text: plainText,
                         headers: {
                             "List-Unsubscribe": `<${unsubscribeUrl}>`,
                             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -303,33 +296,246 @@ export async function GET(req: NextRequest) {
                 });
 
                 if (batchRes.ok) {
-                    // Record every dispatched recipient permanently in Supabase to guarantee zero duplicate sends
                     await prisma.aiSalesAgentRun.createMany({
                         data: slice.map((comp) => ({
                             agentId: senderAgent.id,
                             companyName: (comp.email || "").trim().toLowerCase(),
-                            brandSlug: tpl.id,
-                            missionSummary: `Envoi Cloud Programmé ${tpl.id} (${tpl.countryCode}) -> ${comp.name}`,
+                            brandSlug: diagWave.id,
+                            missionSummary: `Envoi Cloud DIAG100 (${diagWave.id}) -> ${comp.name}`,
                             status: "SUCCEEDED",
-                            toolsUsed: ["cloud_email_program", tpl.id],
+                            toolsUsed: ["cloud_email_program", diagWave.id],
                             sourcesConsulted: [comp.name || "", comp.city || ""],
                             executedOn: "CLOUD",
                         })),
                     });
 
-                    sentForWave += slice.length;
+                    sentForDiag += slice.length;
                     totalDispatchedThisRun += slice.length;
                 } else {
                     const errTxt = await batchRes.text().catch(() => "");
-                    console.error(`[Cloud Email Program] Resend batch error (${tpl.id}):`, errTxt);
+                    console.error(`[Cloud DIAG100] Resend batch error (${diagWave.id}):`, errTxt);
                     break;
                 }
             }
 
             perWaveReport.push({
-                templateId: tpl.id,
-                country: tpl.countryCode,
-                sent: sentForWave,
+                templateId: diagWave.id,
+                country: "DIAG_FR",
+                sent: sentForDiag,
+            });
+        }
+
+        // =====================================================================
+        // PART B: 220-EMAIL HVAC INSTALLERS PROGRAM (10 COUNTRIES, STARTING DEC 15)
+        // =====================================================================
+        const all220 = buildAll220ProgramMetadata();
+        const activeHvacWaves = forceTemplateId
+            ? all220.filter((t) => t.id === forceTemplateId)
+            : all220.filter((t) => {
+                  const diff = daysBetweenIso(t.isoDate, todayParis);
+                  return diff >= 0 && diff <= 1;
+              });
+
+        const remainingForHvac = Math.max(0, runBudget - totalDispatchedThisRun);
+        if (activeHvacWaves.length > 0 && remainingForHvac > 0) {
+            const perWaveQuota = Math.max(1, Math.ceil(remainingForHvac / activeHvacWaves.length));
+
+            for (const tpl of activeHvacWaves) {
+                if (totalDispatchedThisRun >= runBudget) break;
+                const waveAllowance = Math.min(perWaveQuota, runBudget - totalDispatchedThisRun);
+
+                const marketSpec = TEN_MARKETS.find((m) => m.countryCode === tpl.countryCode);
+                const strictId = resolveStrictBrandIdentity(tpl.countryCode, tpl.lang);
+
+                const alreadySentRuns = await prisma.aiSalesAgentRun.findMany({
+                    where: { toolsUsed: { has: tpl.id } },
+                    select: { companyName: true },
+                });
+                const alreadySentEmails = new Set(
+                    alreadySentRuns.map((r) => (r.companyName || "").trim().toLowerCase()).filter(Boolean)
+                );
+
+                const countryWhere =
+                    tpl.countryCode === "CA" ? { in: ["CA", "CA_QC"] } : tpl.countryCode;
+
+                const candidates = await prisma.aiSalesCompany.findMany({
+                    where: {
+                        countryCode: countryWhere as any,
+                        doNotContact: false,
+                        email: { not: null },
+                        emailVerified: true,
+                        NOT: [
+                            { sector: { contains: "bureau", mode: "insensitive" } },
+                            { sector: { contains: "diagnost", mode: "insensitive" } },
+                            { sector: { contains: "dpe", mode: "insensitive" } },
+                            { sector: { contains: "immobili", mode: "insensitive" } },
+                            { sector: { contains: "engineering", mode: "insensitive" } },
+                        ],
+                    },
+                    orderBy: [{ googleReviewsCount: "desc" }, { id: "asc" }],
+                    take: waveAllowance + alreadySentEmails.size + 60,
+                    select: {
+                        id: true,
+                        name: true,
+                        sector: true,
+                        email: true,
+                        city: true,
+                        websiteUrl: true,
+                        canonicalDomain: true,
+                        countryCode: true,
+                    },
+                });
+
+                const seenHvacBatch = new Set<string>();
+                const eligible = [];
+                for (const c of candidates) {
+                    if (eligible.length >= waveAllowance) break;
+                    if (DIAG_REGEX.test(c.name || "") || DIAG_REGEX.test(c.sector || "")) continue;
+                    if (isBlockedLitigationEntity(c)) continue;
+
+                    const em = (c.email || "").trim().toLowerCase();
+                    if (!em || !em.includes("@")) continue;
+                    const emailDom = em.split("@")[1] || "";
+
+                    if (
+                        suppressedEmailSet.has(em) ||
+                        suppressedDomainSet.has(emailDom) ||
+                        registeredUserEmails.has(em) ||
+                        alreadySentEmails.has(em) ||
+                        seenHvacBatch.has(em)
+                    ) {
+                        continue;
+                    }
+                    seenHvacBatch.add(em);
+                    eligible.push(c);
+                }
+
+                if (eligible.length === 0) {
+                    perWaveReport.push({ templateId: tpl.id, country: tpl.countryCode, sent: 0 });
+                    continue;
+                }
+
+                const useShort30s = tpl.defaultVideo === "short";
+                const landingUrl = useShort30s ? strictId.shortVideoSiteUrl : strictId.fullVideoSiteUrl;
+                const videoCtaLabel = useShort30s ? strictId.shortCtaLabel : strictId.fullCtaLabel;
+                const srcTag = `${tpl.id}_${useShort30s ? "short" : "1min"}`;
+                const isFrancophoneBrand = ["FR", "CH", "BE"].includes(tpl.countryCode);
+
+                const CHUNK_SIZE = 50;
+                let sentForWave = 0;
+
+                for (let i = 0; i < eligible.length; i += CHUNK_SIZE) {
+                    const slice = eligible.slice(i, i + CHUNK_SIZE);
+                    const batchPayload = [];
+
+                    for (let j = 0; j < slice.length; j++) {
+                        const comp = slice[j];
+                        const cleanEmail = (comp.email || "").trim();
+                        const realCompany = comp.name || marketSpec?.sampleCompany || "Pro HVAC";
+                        const realCity = comp.city || marketSpec?.sampleCity || tpl.countryLabelFr;
+
+                        const personalizedSubject = marketSpec
+                            ? tpl.subject
+                                  .split(marketSpec.sampleCompany)
+                                  .join(realCompany)
+                                  .split(marketSpec.sampleCity)
+                                  .join(realCity)
+                            : tpl.subject;
+
+                        const personalizedBody = marketSpec
+                            ? tpl.body
+                                  .split(marketSpec.sampleCompany)
+                                  .join(realCompany)
+                                  .split(marketSpec.sampleCity)
+                                  .join(realCity)
+                            : tpl.body;
+
+                        const trackedUrl = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(srcTag)}&email=${encodeURIComponent(cleanEmail)}&dest=${encodeURIComponent(landingUrl)}`;
+                        const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(cleanEmail)}`;
+
+                        const html = buildProMarketingEmailHtml({
+                            countryCode: tpl.countryCode,
+                            lang: tpl.lang,
+                            bodyText: personalizedBody,
+                            useShort30s,
+                            videoTrackingUrl: trackedUrl,
+                            unsubscribeUrl,
+                            heroBadgeOverride: tpl.heroBadge,
+                            heroTitleLine1Override: tpl.heroLine1,
+                            heroTitleLine2Override: tpl.heroLine2,
+                        }).html;
+
+                        const sender = await pickRotatingOutreachSender({
+                            brandSlug: isFrancophoneBrand ? `gainable-${tpl.countryCode.toLowerCase()}` : "ductedexpert",
+                            brandFromName: strictId.fromName,
+                            fallbackFromEmail: `contact@${verifiedDomains[0]}`,
+                            defaultReplyTo: isFrancophoneBrand ? "contact@gainable.fr" : "contact@ductedexpert.com",
+                            countryCode: tpl.countryCode,
+                            rotationIndex: sentTodayCount + totalDispatchedThisRun + j,
+                        });
+
+                        batchPayload.push({
+                            from: sender.fromHeader,
+                            reply_to: sender.replyTo,
+                            to: [cleanEmail],
+                            subject: personalizedSubject,
+                            html,
+                            text: `${personalizedBody}\n\n${videoCtaLabel} : ${trackedUrl}\n\n${strictId.unsubscribeLabel} : ${unsubscribeUrl}`,
+                            headers: {
+                                "List-Unsubscribe": `<${unsubscribeUrl}>`,
+                                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                            },
+                        });
+                    }
+
+                    const batchRes = await fetch("https://api.resend.com/emails/batch", {
+                        method: "POST",
+                        headers: {
+                            Authorization: `Bearer ${outreachApiKey}`,
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify(batchPayload),
+                    });
+
+                    if (batchRes.ok) {
+                        await prisma.aiSalesAgentRun.createMany({
+                            data: slice.map((comp) => ({
+                                agentId: senderAgent.id,
+                                companyName: (comp.email || "").trim().toLowerCase(),
+                                brandSlug: tpl.id,
+                                missionSummary: `Envoi Cloud Programmé ${tpl.id} (${tpl.countryCode}) -> ${comp.name}`,
+                                status: "SUCCEEDED",
+                                toolsUsed: ["cloud_email_program", tpl.id],
+                                sourcesConsulted: [comp.name || "", comp.city || ""],
+                                executedOn: "CLOUD",
+                            })),
+                        });
+
+                        sentForWave += slice.length;
+                        totalDispatchedThisRun += slice.length;
+                    } else {
+                        const errTxt = await batchRes.text().catch(() => "");
+                        console.error(`[Cloud Email Program] Resend batch error (${tpl.id}):`, errTxt);
+                        break;
+                    }
+                }
+
+                perWaveReport.push({
+                    templateId: tpl.id,
+                    country: tpl.countryCode,
+                    sent: sentForWave,
+                });
+            }
+        }
+
+        if (activeDiagWaves.length === 0 && activeHvacWaves.length === 0) {
+            return NextResponse.json({
+                ok: true,
+                skipped: true,
+                reason: "NO_WAVE_SCHEDULED_TODAY",
+                todayParis,
+                dailyTotalCap,
+                verifiedDomains,
             });
         }
 

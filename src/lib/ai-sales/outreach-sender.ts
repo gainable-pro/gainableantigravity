@@ -6,16 +6,13 @@ export function computeWarmupPerDomainCap(isoDate: string): {
     phaseLabel: string;
 } {
     if (isoDate <= "2026-12-20") {
-        return { perDomainDaily: 220, phaseLabel: "Chauffage Semaine 1 (220/domaine/jour)" };
+        return { perDomainDaily: 560, phaseLabel: "Chauffage Étape 1 — 6 vagues/j (560/domaine/jour)" };
     }
     if (isoDate <= "2026-12-27") {
-        return { perDomainDaily: 380, phaseLabel: "Chauffage Semaine 2 (380/domaine/jour)" };
+        return { perDomainDaily: 700, phaseLabel: "Chauffage Étape 2 — 6 vagues/j (700/domaine/jour)" };
     }
     if (isoDate <= "2027-01-04") {
-        return { perDomainDaily: 550, phaseLabel: "Chauffage Semaine 3 (550/domaine/jour)" };
-    }
-    if (isoDate <= "2027-01-18") {
-        return { perDomainDaily: 850, phaseLabel: "Montée en puissance Janvier (850/domaine/jour)" };
+        return { perDomainDaily: 900, phaseLabel: "Chauffage Étape 3 — 6 vagues/j (900/domaine/jour)" };
     }
     return { perDomainDaily: 1250, phaseLabel: "Pleine cadence Hiver (1 250/domaine/jour)" };
 }

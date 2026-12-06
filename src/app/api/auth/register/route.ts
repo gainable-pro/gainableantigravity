@@ -22,8 +22,12 @@ export async function POST(req: Request) {
             website, linkedin, telephone,
             adresse, ville, codePostal, pays, siret, tvaNumber, codeApe,
             technologies, interventionsClim, interventionsEtude,
-            interventionsDiag, batiments, marques, attestationCapacite
+            interventionsDiag, batiments, marques, attestationCapacite,
+            promoCode
         } = body;
+
+        const normalizedPromo = String(promoCode || "").trim().toUpperCase();
+        const isDiag100Promo = expertType === 'diagnostiqueur' && normalizedPromo === 'DIAG100';
 
         // --- SERVER-SIDE VALIDATION ---
         // 1. Anti-gruge / Anti-fraude : Sécurisation exclusive de Gainable.ma pour les entreprises marocaines
@@ -44,7 +48,7 @@ export async function POST(req: Request) {
 
         const VALID_APE_PREFIXES: Record<string, string[]> = {
             'bureau_etude': ['71.12', '74.90'],
-            'diagnostiqueur': ['71.20', '68.31'],
+            'diagnostiqueur': ['71.20', '68.31', '71.12', '74.90'],
             'societe': ['43.', '41.2', '33.2'],
         };
 
@@ -94,6 +98,17 @@ export async function POST(req: Request) {
         // 3. Create User and Expert in a transaction
         // We use a transaction to ensure both records are created or neither
         const result = await prisma.$transaction(async (tx) => {
+            let remainingDiag100: number | null = null;
+            if (isDiag100Promo) {
+                const usedCount = await tx.subscription.count({
+                    where: { planId: "PROMO_DIAG100_PREMIUM" },
+                });
+                if (usedCount >= 100) {
+                    throw new Error("DIAG100_EXHAUSTED");
+                }
+                remainingDiag100 = 100 - (usedCount + 1);
+            }
+
             // Create User
             const user = await tx.user.create({
                 data: {
@@ -152,9 +167,21 @@ export async function POST(req: Request) {
                     metaDesc: generateExpertMetaDescription({ nomEntreprise, ville, codePostal, description }),
                     // Default values
                     slug: finalSlug,
-                    status: 'pending_validation', // Forced for manual validation (Stripe Bypass)
+                    status: isDiag100Promo ? 'active' : 'pending_validation',
                 },
             });
+
+            if (isDiag100Promo) {
+                await tx.subscription.create({
+                    data: {
+                        expertId: expert.id,
+                        stripeId: `promo_diag100_${expert.id}`,
+                        status: "active",
+                        planId: "PROMO_DIAG100_PREMIUM",
+                        currentPeriodEnd: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+                    },
+                });
+            }
 
             // 4. Create Related Records based on Type
 
@@ -212,7 +239,7 @@ export async function POST(req: Request) {
                 });
             }
 
-            return { user, expert };
+            return { user, expert, freeActivated: isDiag100Promo, remainingDiag100 };
         });
 
         // 5. Send Welcome Email (Async - don't block response too long, or await if critical)
@@ -305,11 +332,24 @@ export async function POST(req: Request) {
         }
 
         return NextResponse.json(
-            { message: "Compte créé avec succès", userId: result.user.id, expertId: result.expert.id },
+            {
+                message: "Compte créé avec succès",
+                userId: result.user.id,
+                expertId: result.expert.id,
+                freeActivated: result.freeActivated,
+                promoApplied: result.freeActivated ? "DIAG100" : null,
+                remainingSpots: result.remainingDiag100,
+            },
             { status: 201 }
         );
 
     } catch (error: any) {
+        if (error?.message === "DIAG100_EXHAUSTED") {
+            return NextResponse.json(
+                { message: "Les 100 places offertes du code promo DIAG100 ont toutes été attribuées." },
+                { status: 400 }
+            );
+        }
         console.error("Registration Error:", error);
         return NextResponse.json(
             { message: "Erreur technique: " + (error.message || error) },

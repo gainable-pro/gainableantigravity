@@ -21,7 +21,7 @@ export function AiSalesEmailProgramPanel() {
     const [data, setData] = useState<any>(null);
     const [countryFilter, setCountryFilter] = useState<string>("ALL");
     const [waveFilter, setWaveFilter] = useState<string>("ALL");
-    const [selectedTemplateId, setSelectedTemplateId] = useState<string>("fr_s01");
+    const [selectedTemplateId, setSelectedTemplateId] = useState<string>("diag_1_lundi");
     const [videoMode, setVideoMode] = useState<"short" | "presentation">("short");
     const [htmlCache, setHtmlCache] = useState<Record<string, { htmlShort30s: string; htmlFull1m: string }>>({});
     const [loadingHtml, setLoadingHtml] = useState(false);
@@ -220,10 +220,10 @@ export function AiSalesEmailProgramPanel() {
                         Programme Déc. → Fin Février
                     </div>
                     <div className="text-2xl font-extrabold text-white mt-1">
-                        {templates.length || 220} envois HTML
+                        {templates.length || 222} envois HTML
                     </div>
                     <div className="text-[11px] text-amber-300 mt-1">
-                        22 envois/pays (2/semaine) × 10 pays (FR, CH, BE, UK, CA, US, DE, ES, IT, FI)
+                        2 Diag Immo (DIAG100 : {data?.diag100Promo?.usedCount || 0}/100 utilisés) + 220 CVC (10 pays)
                     </div>
                 </div>
 
@@ -276,8 +276,9 @@ export function AiSalesEmailProgramPanel() {
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold text-slate-300 mr-1">Pays / Marque :</span>
                         {[
-                            { code: "ALL", label: "🌍 Tous (220)" },
-                            { code: "FR", label: "🇫🇷 France (22)" },
+                            { code: "ALL", label: "🌍 Tous (222)" },
+                            { code: "DIAG_FR", label: "🏠 Diag Immo — Code DIAG100 (2)" },
+                            { code: "FR", label: "🇫🇷 France CVC (22)" },
                             { code: "CH", label: "🇨🇭 Suisse (22)" },
                             { code: "BE", label: "🇧🇪 Belgique (22)" },
                             { code: "GB", label: "🇬🇧 Angleterre (22)" },
@@ -326,7 +327,8 @@ export function AiSalesEmailProgramPanel() {
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
                     <span className="text-xs font-bold text-slate-300 mr-1">Période (2 envois / semaine) :</span>
                     {[
-                        { key: "ALL", label: "📅 Toutes les dates (220)" },
+                        { key: "ALL", label: "📅 Toutes les dates (222)" },
+                        { key: "diag_launch", label: "🏠 Lancement Diag Immo : Lun 07 & Ven 11 Déc. (2)" },
                         { key: "dec_mid", label: "❄️ Sem. 15–17 Décembre (20)" },
                         { key: "dec_w3", label: "🎄 Sem. 22–23 Décembre (20)" },
                         { key: "dec_w4", label: "✨ Sem. 29–30 Décembre (20)" },

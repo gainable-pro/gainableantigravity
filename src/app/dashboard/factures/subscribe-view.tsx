@@ -30,6 +30,30 @@ export function SubscribeView({ expertId, email, defaultPlanType, isSuccess }: S
     const [interval, setInterval] = useState<'yearly' | 'monthly'>('yearly');
     const [isLoading, setIsLoading] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [promoInput, setPromoInput] = useState("");
+    const [redeemingPromo, setRedeemingPromo] = useState(false);
+
+    const handleRedeemDiag100 = async () => {
+        if (!promoInput.trim()) return;
+        setRedeemingPromo(true);
+        setErrorMsg(null);
+        try {
+            const res = await fetch("/api/promo/diag100", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ promoCode: promoInput.trim().toUpperCase(), expertId }),
+            });
+            const data = await res.json();
+            if (!res.ok || data.error) {
+                throw new Error(data.error || "Code promo non valide.");
+            }
+            window.location.reload();
+        } catch (err: any) {
+            setErrorMsg(err.message || "Erreur lors de l'activation du code promo.");
+        } finally {
+            setRedeemingPromo(false);
+        }
+    };
 
     const handleSubscribe = async () => {
         setIsLoading(true);
@@ -252,6 +276,33 @@ export function SubscribeView({ expertId, email, defaultPlanType, isSuccess }: S
                 </Card>
 
             </div>
+
+            {selectedPlan === 'diag' && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="text-xs text-emerald-900">
+                        <strong className="font-bold">🎁 Vous disposez d&apos;un code privilège lancement (ex: DIAG100) ?</strong>{" "}
+                        Activez votre Abonnement Premium Diagnostiqueur gratuitement sans Carte Bancaire :
+                    </div>
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <input
+                            type="text"
+                            placeholder="Code DIAG100"
+                            value={promoInput}
+                            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                            className="px-3 py-2 rounded-lg border border-emerald-300 bg-white text-slate-900 font-mono text-xs uppercase w-full sm:w-36"
+                        />
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={redeemingPromo || !promoInput.trim()}
+                            onClick={handleRedeemDiag100}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0"
+                        >
+                            {redeemingPromo ? "Activation..." : "Activer sans CB"}
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             {/* ACTION FOOTER */}
             <div className="bg-slate-900 text-white p-6 rounded-xl flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg">

@@ -54,7 +54,14 @@ export async function POST(req: Request) {
         // Fetch Expert Context for Personalization
         const expert = await prisma.expert.findUnique({
             where: { user_id: userId },
-            select: { id: true, nom_entreprise: true, ville: true, description: true, expert_type: true }
+            select: {
+                id: true,
+                nom_entreprise: true,
+                ville: true,
+                description: true,
+                expert_type: true,
+                subscription: { select: { status: true, planId: true } }
+            }
         });
 
         if (!expert) {
@@ -62,8 +69,13 @@ export async function POST(req: Request) {
         }
 
         // --- LIMIT CHECK ---
-        // Only "Air G Energie" is unlimited. Others = 3 articles/month.
+        // "Air G Energie" is unlimited. Active Premium / DIAG100 / Bureau d'étude = 10 articles/month (120/year). Others = 3/month.
         const isUnlimited = expert.nom_entreprise.toLowerCase().includes("air g energie");
+        const hasPremiumAllowance =
+            expert.subscription?.status === "active" ||
+            expert.expert_type === "bureau_detude";
+        const monthlyQuota = hasPremiumAllowance ? 10 : 3;
+
         if (!isUnlimited) {
             const now = new Date();
             const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -75,9 +87,9 @@ export async function POST(req: Request) {
                 }
             });
 
-            if (count >= 3) {
+            if (count >= monthlyQuota) {
                 return NextResponse.json({
-                    error: "Limite mensuelle atteinte (3 articles ce mois-ci). Revenez le 1er du mois prochain !"
+                    error: `Limite mensuelle atteinte (${monthlyQuota} articles ce mois-ci). Revenez le 1er du mois prochain !`
                 }, { status: 403 });
             }
         }
