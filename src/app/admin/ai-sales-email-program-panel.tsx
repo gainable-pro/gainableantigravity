@@ -20,7 +20,8 @@ export function AiSalesEmailProgramPanel() {
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState<any>(null);
     const [countryFilter, setCountryFilter] = useState<string>("ALL");
-    const [selectedTemplateId, setSelectedTemplateId] = useState<string>("fr_dec_fetes");
+    const [waveFilter, setWaveFilter] = useState<string>("ALL");
+    const [selectedTemplateId, setSelectedTemplateId] = useState<string>("fr_dec_22");
     const [videoMode, setVideoMode] = useState<"short" | "presentation">("short");
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [modalHtmlEmail, setModalHtmlEmail] = useState<{
@@ -51,10 +52,11 @@ export function AiSalesEmailProgramPanel() {
     }, [loadProgramData]);
 
     const templates: any[] = data?.templates || [];
-    const filteredTemplates =
-        countryFilter === "ALL"
-            ? templates
-            : templates.filter((t) => t.countryCode === countryFilter);
+    const filteredTemplates = templates.filter((t) => {
+        const matchCountry = countryFilter === "ALL" || t.countryCode === countryFilter;
+        const matchWave = waveFilter === "ALL" || t.waveKey === waveFilter;
+        return matchCountry && matchWave;
+    });
 
     const activeTemplate =
         filteredTemplates.find((t) => t.id === selectedTemplateId) ||
@@ -101,10 +103,10 @@ export function AiSalesEmailProgramPanel() {
                         Programme Déc. → Fin Février
                     </div>
                     <div className="text-2xl font-extrabold text-white mt-1">
-                        {templates.length || 11} modèles HTML
+                        {templates.length || 32} modèles HTML
                     </div>
                     <div className="text-[11px] text-amber-300 mt-1">
-                        Gainable (.fr/.ch/.be) &amp; DuctedExpert (DE/FI/ES/EN/IT)
+                        4 vagues × 8 marchés (incl. 22-23 Déc. &amp; 29-30 Déc.)
                     </div>
                 </div>
 
@@ -151,53 +153,90 @@ export function AiSalesEmailProgramPanel() {
                 </div>
             </div>
 
-            {/* FILTER BAR */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-slate-300 mr-1">Filtrer par Pays / Marque :</span>
+            {/* FILTER BAR (COUNTRY + WAVE / DECEMBER WEEKS) */}
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-slate-300 mr-1">Pays / Marque :</span>
+                        {[
+                            { code: "ALL", label: "🌍 Tous (32)" },
+                            { code: "FR", label: "🇫🇷 France (4)" },
+                            { code: "CH", label: "🇨🇭 Suisse (4)" },
+                            { code: "BE", label: "🇧🇪 Belgique (4)" },
+                            { code: "DE", label: "🇩🇪 Allemagne (4)" },
+                            { code: "FI", label: "🇫🇮 Finlande (4)" },
+                            { code: "ES", label: "🇪🇸 Espagne (4)" },
+                            { code: "GB", label: "🇬🇧🇺🇸🇨🇦 Anglais (4)" },
+                            { code: "IT", label: "🇮🇹 Italie (4)" },
+                        ].map((f) => (
+                            <button
+                                key={f.code}
+                                onClick={() => {
+                                    setCountryFilter(f.code);
+                                    const first = templates.find(
+                                        (t) =>
+                                            (f.code === "ALL" || t.countryCode === f.code) &&
+                                            (waveFilter === "ALL" || t.waveKey === waveFilter)
+                                    );
+                                    if (first) {
+                                        setSelectedTemplateId(first.id);
+                                        setVideoMode(first.defaultVideo || "short");
+                                    }
+                                }}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                                    countryFilter === f.code
+                                        ? "bg-amber-500 text-slate-950 font-bold"
+                                        : "bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800"
+                                }`}
+                            >
+                                {f.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <Button
+                        size="sm"
+                        onClick={loadProgramData}
+                        className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+                        Actualiser les clics
+                    </Button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+                    <span className="text-xs font-bold text-slate-300 mr-1">Période d&apos;envoi :</span>
                     {[
-                        { code: "ALL", label: "🌍 Tous (11)" },
-                        { code: "FR", label: "🇫🇷 France (Gainable.fr)" },
-                        { code: "CH", label: "🇨🇭 Suisse (Gainable.ch)" },
-                        { code: "BE", label: "🇧🇪 Belgique (Gainable.be)" },
-                        { code: "DE", label: "🇩🇪 Allemagne (DE)" },
-                        { code: "FI", label: "🇫🇮 Finlande (FI)" },
-                        { code: "ES", label: "🇪🇸 Espagne (ES)" },
-                        { code: "GB", label: "🇬🇧🇺🇸 Anglais (EN)" },
-                        { code: "IT", label: "🇮🇹 Italie (IT)" },
-                    ].map((f) => (
+                        { key: "ALL", label: "📅 Toutes les périodes (32)" },
+                        { key: "dec_w3", label: "🎄 Semaine 22–23 Décembre (Tous pays : 8)" },
+                        { key: "dec_w4", label: "✨ Semaine 29–30 Décembre (Tous pays : 8)" },
+                        { key: "jan", label: "🥂 Janvier 2027 (Tous pays : 8)" },
+                        { key: "feb", label: "🚀 Février 2027 (Tous pays : 8)" },
+                    ].map((w) => (
                         <button
-                            key={f.code}
+                            key={w.key}
                             onClick={() => {
-                                setCountryFilter(f.code);
-                                const first =
-                                    f.code === "ALL"
-                                        ? templates[0]
-                                        : templates.find((t) => t.countryCode === f.code);
+                                setWaveFilter(w.key);
+                                const first = templates.find(
+                                    (t) =>
+                                        (countryFilter === "ALL" || t.countryCode === countryFilter) &&
+                                        (w.key === "ALL" || t.waveKey === w.key)
+                                );
                                 if (first) {
                                     setSelectedTemplateId(first.id);
                                     setVideoMode(first.defaultVideo || "short");
                                 }
                             }}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                                countryFilter === f.code
-                                    ? "bg-amber-500 text-slate-950 font-bold"
+                                waveFilter === w.key
+                                    ? "bg-sky-500 text-slate-950 font-bold"
                                     : "bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800"
                             }`}
                         >
-                            {f.label}
+                            {w.label}
                         </button>
                     ))}
                 </div>
-
-                <Button
-                    size="sm"
-                    onClick={loadProgramData}
-                    className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs"
-                >
-                    <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-                    Actualiser les clics
-                </Button>
             </div>
 
             {/* SPLIT VIEW: SCHEDULED TEMPLATES LIST (LEFT) + LIVE HTML IFRAME PREVIEW (RIGHT) */}
@@ -237,7 +276,14 @@ export function AiSalesEmailProgramPanel() {
                                     <span>{tpl.scheduledDate}</span>
                                 </div>
 
-                                <div className="text-[11px] text-slate-400">{tpl.phaseBadge}</div>
+                                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                                    <span>{tpl.phaseBadge}</span>
+                                    {tpl.recipientPoolCount ? (
+                                        <span className="text-amber-300/90 font-semibold">
+                                            {Number(tpl.recipientPoolCount).toLocaleString("fr-FR")} pros
+                                        </span>
+                                    ) : null}
+                                </div>
                             </div>
                         );
                     })}
