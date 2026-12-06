@@ -21,15 +21,30 @@ import {
     Gift,
     Activity,
     CheckCircle2,
-    AlertTriangle,
+    Send,
+    Clock,
 } from "lucide-react";
 
-type TrackingViewTab = "html_library" | "funnel" | "live_clicks" | "deliverability";
+type TrackingViewTab =
+    | "send_progress"
+    | "funnel"
+    | "html_library"
+    | "live_clicks"
+    | "deliverability";
+
+function formatCountdownFr(minutes: number): string {
+    if (!minutes || minutes <= 0) return "imminent";
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    if (h === 0) return `dans ${m} min`;
+    return `dans ${h}h${String(m).padStart(2, "0")}`;
+}
 
 export function AiSalesEmailProgramPanel() {
     const [loading, setLoading] = useState(true);
+    const [autoRefresh, setAutoRefresh] = useState(true);
     const [data, setData] = useState<any>(null);
-    const [viewTab, setViewTab] = useState<TrackingViewTab>("funnel");
+    const [viewTab, setViewTab] = useState<TrackingViewTab>("send_progress");
     const [countryFilter, setCountryFilter] = useState<string>("ALL");
     const [waveFilter, setWaveFilter] = useState<string>("ALL");
     const [selectedTemplateId, setSelectedTemplateId] = useState<string>("diag_1_lundi");
@@ -45,8 +60,8 @@ export function AiSalesEmailProgramPanel() {
         html: string;
     } | null>(null);
 
-    const loadProgramData = useCallback(async () => {
-        setLoading(true);
+    const loadProgramData = useCallback(async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const res = await fetch("/api/admin/ai-sales/email-program");
             if (res.ok) {
@@ -68,13 +83,21 @@ export function AiSalesEmailProgramPanel() {
         } catch (err) {
             console.error("[EmailProgramPanel]", err);
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        loadProgramData();
+        loadProgramData(false);
     }, [loadProgramData]);
+
+    useEffect(() => {
+        if (!autoRefresh) return;
+        const timer = setInterval(() => {
+            loadProgramData(true);
+        }, 20000);
+        return () => clearInterval(timer);
+    }, [autoRefresh, loadProgramData]);
 
     const templates: any[] = data?.templates || [];
     const filteredTemplates = templates.filter((t) => {
@@ -302,11 +325,23 @@ export function AiSalesEmailProgramPanel() {
 
                     <Button
                         size="sm"
-                        onClick={loadProgramData}
+                        onClick={() => setAutoRefresh((v) => !v)}
+                        className={
+                            autoRefresh
+                                ? "bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold text-xs"
+                                : "bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-700 text-xs"
+                        }
+                    >
+                        {autoRefresh ? "🟢 Suivi Live Auto (20s)" : "⚪ Suivi Auto Désactivé"}
+                    </Button>
+
+                    <Button
+                        size="sm"
+                        onClick={() => loadProgramData(false)}
                         className="bg-slate-800 hover:bg-slate-700 text-white text-xs"
                     >
                         <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-                        Actualiser en direct
+                        Actualiser
                     </Button>
                 </div>
             </div>
@@ -392,20 +427,144 @@ export function AiSalesEmailProgramPanel() {
                 </div>
             </div>
 
-            {/* 4 SUB-TABS INSIDE THE TRACKING COMMAND CENTER */}
+            {/* PERMANENT LIVE SEND PROGRESS STRIP (TODAY'S QUOTA + 6 CRON SLOTS) */}
+            <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/30 border border-emerald-500/30 rounded-xl p-4 space-y-3.5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-extrabold text-white flex items-center gap-1.5">
+                                <Send className="h-4 w-4 text-emerald-400" />
+                                Avancement des Envois Automatisés Aujourd&apos;hui
+                            </span>
+                            {data?.serverParisTime && (
+                                <Badge className="bg-slate-800 text-sky-300 border border-sky-500/30 text-[10.5px]">
+                                    🕒 Heure Paris : {data.serverParisTime}
+                                </Badge>
+                            )}
+                            <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10.5px]">
+                                ⚡ Prochain lot Cloud : {cloudAutopilot.nextSlotLabel || "08h15"} (
+                                {formatCountdownFr(cloudAutopilot.minutesUntilNextSlot || 0)})
+                            </Badge>
+                        </div>
+                        <p className="text-[11.5px] text-slate-300 mt-1">
+                            Quota anti-spam du jour sur vos <strong>{(cloudAutopilot.verifiedDomains || []).length || 5} domaines vérifiés</strong> :{" "}
+                            <strong className="text-emerald-400">
+                                {Number(cloudAutopilot.sentToday || 0).toLocaleString("fr-FR")} envoyés
+                            </strong>{" "}
+                            sur{" "}
+                            <strong>
+                                {Number(cloudAutopilot.dailyTotalCap || 2800).toLocaleString("fr-FR")} max/jour
+                            </strong>{" "}
+                            • Restants possibles aujourd&apos;hui :{" "}
+                            <strong className="text-sky-300">
+                                {Number(
+                                    cloudAutopilot.remainingTodayCap ??
+                                        Math.max(
+                                            0,
+                                            (cloudAutopilot.dailyTotalCap || 2800) -
+                                                (cloudAutopilot.sentToday || 0)
+                                        )
+                                ).toLocaleString("fr-FR")}
+                            </strong>
+                            {cloudAutopilot.lastDispatchedAt && (
+                                <>
+                                    {" "}
+                                    • Dernier email parti :{" "}
+                                    <strong className="text-amber-300">
+                                        {new Date(cloudAutopilot.lastDispatchedAt).toLocaleString(
+                                            "fr-FR",
+                                            {
+                                                day: "2-digit",
+                                                month: "2-digit",
+                                                hour: "2-digit",
+                                                minute: "2-digit",
+                                            }
+                                        )}
+                                    </strong>
+                                </>
+                            )}
+                        </p>
+                    </div>
+
+                    <div className="min-w-[220px] text-right">
+                        <div className="flex items-center justify-between text-xs font-bold mb-1">
+                            <span className="text-slate-300">Progression Quota Jour</span>
+                            <span className="text-emerald-400">
+                                {cloudAutopilot.todayProgressPercent || 0}%
+                            </span>
+                        </div>
+                        <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                            <div
+                                className="h-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-500"
+                                style={{
+                                    width: `${Math.max(
+                                        cloudAutopilot.sentToday > 0 ? 4 : 0,
+                                        cloudAutopilot.todayProgressPercent || 0
+                                    )}%`,
+                                }}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                {/* 6 DAILY CRON SLOTS TIMELINE */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
+                    {(
+                        cloudAutopilot.todayCronSlots || [
+                            { slotLabel: "08h15", sentCount: 0, status: "NEXT" },
+                            { slotLabel: "10h15", sentCount: 0, status: "UPCOMING" },
+                            { slotLabel: "12h15", sentCount: 0, status: "UPCOMING" },
+                            { slotLabel: "14h15", sentCount: 0, status: "UPCOMING" },
+                            { slotLabel: "16h15", sentCount: 0, status: "UPCOMING" },
+                            { slotLabel: "18h15", sentCount: 0, status: "UPCOMING" },
+                        ]
+                    ).map((slot: any) => (
+                        <div
+                            key={slot.slotLabel}
+                            className={`rounded-lg px-3 py-2 border text-xs flex items-center justify-between ${
+                                slot.status === "DONE" && slot.sentCount > 0
+                                    ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
+                                    : slot.status === "NEXT"
+                                      ? "bg-amber-950/40 border-amber-500/50 text-amber-200"
+                                      : "bg-slate-950/70 border-slate-800 text-slate-400"
+                            }`}
+                        >
+                            <div className="flex items-center gap-1.5 font-bold">
+                                <Clock className="h-3.5 w-3.5 shrink-0" />
+                                <span>{slot.slotLabel}</span>
+                            </div>
+                            <span className="text-[11px] font-extrabold">
+                                {slot.sentCount > 0
+                                    ? `✅ ${slot.sentCount}`
+                                    : slot.status === "NEXT"
+                                      ? "⚡ Prochain"
+                                      : slot.status === "DONE"
+                                        ? "☑️ Passé"
+                                        : "À venir"}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* 5 SUB-TABS INSIDE THE TRACKING COMMAND CENTER */}
             <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
                 {[
                     {
+                        id: "send_progress" as const,
+                        label: "🚀 Avancement des Envois en Direct",
+                    },
+                    {
                         id: "funnel" as const,
-                        label: "📊 Tableau de Bord & Tracking par Campagne",
+                        label: "📊 Performance & Clics par Campagne",
                     },
                     {
                         id: "html_library" as const,
-                        label: `🎨 Tous les Emails HTML & Dates d'Envoi (${templates.length || 232})`,
+                        label: `🎨 Tous les Emails HTML & Dates (${templates.length || 232})`,
                     },
                     {
                         id: "live_clicks" as const,
-                        label: `🔥 Journal des Clics en Direct & Prospects Chauds (${(data?.recentClicks || []).length})`,
+                        label: `🔥 Prospects Chauds & Clics Live (${(data?.recentClicks || []).length})`,
                     },
                     {
                         id: "deliverability" as const,
@@ -425,6 +584,318 @@ export function AiSalesEmailProgramPanel() {
                     </button>
                 ))}
             </div>
+
+            {/* =====================================================================
+                VIEW 0 (DEFAULT): LIVE SEND PROGRESS & REAL-TIME DISPATCH FEED
+               ===================================================================== */}
+            {viewTab === "send_progress" && (
+                <div className="space-y-6">
+                    {/* PRIORITY QUEUE: THIS WEEK'S CAMPAIGNS (DIAG100 + mCAMPAIGN + ACTIVE WAVES) */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 className="text-sm font-extrabold text-white">
+                                    🚀 File d&apos;Envoi Active &amp; Campagnes de la Semaine (Envoyés vs Restants)
+                                </h3>
+                                <p className="text-xs text-slate-400">
+                                    Suivez l&apos;avancement exact de chaque vague d&apos;envoi (Cloud Resend &amp; mCampaign) : nombre d&apos;emails partis, restants à expédier et pourcentage d&apos;avancement.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                            {(data?.sendProgressOverview?.priorityTemplates || templates.slice(0, 12)).map(
+                                (tpl: any) => {
+                                    const pct = Number(tpl.progressPercent || 0);
+                                    const isSending = tpl.sendStatus === "SENDING";
+                                    const isCompleted = tpl.sendStatus === "COMPLETED";
+                                    const isToday = tpl.sendStatus === "TODAY_WAITING";
+
+                                    return (
+                                        <div
+                                            key={tpl.id}
+                                            className={`rounded-xl p-4 border space-y-2.5 ${
+                                                isSending
+                                                    ? "bg-emerald-950/25 border-emerald-500/50"
+                                                    : isToday
+                                                      ? "bg-amber-950/20 border-amber-500/40"
+                                                      : isCompleted
+                                                        ? "bg-slate-950/80 border-emerald-500/30"
+                                                        : "bg-slate-950/70 border-slate-800"
+                                            }`}
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <div className="text-xs font-extrabold text-white">
+                                                        {tpl.flag} {tpl.countryLabelFr}
+                                                    </div>
+                                                    <div className="text-[11px] text-amber-300 font-semibold">
+                                                        {tpl.scheduledDate}
+                                                    </div>
+                                                </div>
+                                                <Badge
+                                                    className={
+                                                        isCompleted
+                                                            ? "bg-emerald-500 text-slate-950 font-bold text-[10px]"
+                                                            : isSending
+                                                              ? "bg-sky-400 text-slate-950 font-bold text-[10px]"
+                                                              : isToday
+                                                                ? "bg-amber-400 text-slate-950 font-bold text-[10px]"
+                                                                : "bg-slate-800 text-slate-300 text-[10px]"
+                                                    }
+                                                >
+                                                    {tpl.sendStatusLabelFr || "Programmé"}
+                                                </Badge>
+                                            </div>
+
+                                            <div className="text-xs text-slate-300 line-clamp-1 font-medium">
+                                                {tpl.subject}
+                                            </div>
+
+                                            {/* PROGRESS BAR */}
+                                            <div className="space-y-1">
+                                                <div className="flex items-center justify-between text-[11px]">
+                                                    <span className="font-bold text-emerald-400">
+                                                        ✉️{" "}
+                                                        {Number(tpl.sentCount || 0).toLocaleString(
+                                                            "fr-FR"
+                                                        )}{" "}
+                                                        envoyés
+                                                    </span>
+                                                    <span className="text-slate-300 font-semibold">
+                                                        sur{" "}
+                                                        {Number(
+                                                            tpl.recipientPoolCount || 0
+                                                        ).toLocaleString("fr-FR")}{" "}
+                                                        ({pct}%)
+                                                    </span>
+                                                </div>
+                                                <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                                                    <div
+                                                        className={`h-full transition-all duration-500 ${
+                                                            isCompleted
+                                                                ? "bg-emerald-500"
+                                                                : isSending
+                                                                  ? "bg-gradient-to-r from-sky-400 to-emerald-400"
+                                                                  : "bg-amber-500"
+                                                        }`}
+                                                        style={{
+                                                            width: `${Math.max(
+                                                                tpl.sentCount > 0 ? 4 : 0,
+                                                                pct
+                                                            )}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                                <div className="flex items-center justify-between text-[10.5px] text-slate-400 pt-0.5">
+                                                    <span>
+                                                        Restants :{" "}
+                                                        <strong className="text-slate-200">
+                                                            {Number(
+                                                                tpl.remainingCount ??
+                                                                    tpl.recipientPoolCount ??
+                                                                    0
+                                                            ).toLocaleString("fr-FR")}
+                                                        </strong>
+                                                    </span>
+                                                    <span>
+                                                        🖱️{" "}
+                                                        <strong className="text-emerald-400">
+                                                            {tpl.clicksCount || 0} clic(s)
+                                                        </strong>
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
+                                                <span className="text-[10px] text-slate-400">
+                                                    Canal :{" "}
+                                                    <strong className="text-slate-200">
+                                                        {tpl.channelSource === "MCAMPAIGN"
+                                                            ? "mCampaign"
+                                                            : "Cloud Resend"}
+                                                    </strong>
+                                                </span>
+                                                <button
+                                                    onClick={() => {
+                                                        setCountryFilter("ALL");
+                                                        setWaveFilter("ALL");
+                                                        setSelectedTemplateId(tpl.id);
+                                                        setVideoMode(tpl.defaultVideo || "short");
+                                                        setViewTab("html_library");
+                                                    }}
+                                                    className="text-[11px] font-bold text-amber-300 hover:underline flex items-center gap-1"
+                                                >
+                                                    <Eye className="h-3 w-3" /> Aperçu HTML
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                }
+                            )}
+                        </div>
+                    </div>
+
+                    {/* TWO COLUMNS: PROGRESS BY COUNTRY/SEGMENT + REAL-TIME DISPATCHED EMAILS LOG */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        {/* LEFT: PROGRESS BY SEGMENT / COUNTRY (13 SEGMENTS) */}
+                        <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+                            <h3 className="text-sm font-extrabold text-amber-300">
+                                🌍 Avancement Global par Métier &amp; Pays (13 Segments)
+                            </h3>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs text-left">
+                                    <thead className="text-slate-400 border-b border-slate-800">
+                                        <tr>
+                                            <th className="py-2 pr-2">Segment / Pays</th>
+                                            <th className="py-2 pr-2 text-center">Vagues</th>
+                                            <th className="py-2 pr-2">Avancement Vague Active</th>
+                                            <th className="py-2 pr-2 text-right">Total Envoyés</th>
+                                            <th className="py-2 text-right">Clics</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-800/60">
+                                        {(data?.sendProgressOverview?.bySegmentProgress || []).map(
+                                            (seg: any) => (
+                                                <tr key={seg.code} className="hover:bg-slate-800/40">
+                                                    <td className="py-2.5 pr-2">
+                                                        <div className="font-bold text-white">
+                                                            {seg.flag} {seg.label}
+                                                        </div>
+                                                        <div className="text-[10.5px] text-slate-400">
+                                                            Base :{" "}
+                                                            {Number(seg.poolPerWave || 0).toLocaleString(
+                                                                "fr-FR"
+                                                            )}{" "}
+                                                            pros • {seg.nextOrActiveStatus}
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-2.5 pr-2 text-center font-bold text-sky-300 whitespace-nowrap">
+                                                        {seg.completedWaves} / {seg.totalWaves}
+                                                    </td>
+                                                    <td className="py-2.5 pr-2 min-w-[150px]">
+                                                        <div className="flex items-center justify-between text-[10.5px] mb-1">
+                                                            <span className="text-slate-300">
+                                                                {Number(
+                                                                    seg.activeWaveSent || 0
+                                                                ).toLocaleString("fr-FR")}{" "}
+                                                                /{" "}
+                                                                {Number(
+                                                                    seg.poolPerWave || 0
+                                                                ).toLocaleString("fr-FR")}
+                                                            </span>
+                                                            <span className="font-bold text-emerald-400">
+                                                                {seg.activeWaveProgressPct || 0}%
+                                                            </span>
+                                                        </div>
+                                                        <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                                                            <div
+                                                                className="h-full bg-emerald-500"
+                                                                style={{
+                                                                    width: `${Math.max(
+                                                                        seg.activeWaveSent > 0 ? 4 : 0,
+                                                                        seg.activeWaveProgressPct || 0
+                                                                    )}%`,
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-2.5 pr-2 text-right font-bold text-white">
+                                                        {Number(seg.totalSent || 0).toLocaleString(
+                                                            "fr-FR"
+                                                        )}
+                                                    </td>
+                                                    <td className="py-2.5 text-right font-extrabold text-emerald-400">
+                                                        {seg.totalClicks || 0}
+                                                    </td>
+                                                </tr>
+                                            )
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        {/* RIGHT: LIVE LOG OF LAST 120 DISPATCHED EMAILS */}
+                        <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-extrabold text-emerald-400 flex items-center gap-1.5">
+                                    <Send className="h-4 w-4" />
+                                    Journal d&apos;Expédition Cloud en Direct
+                                </h3>
+                                <Badge className="bg-slate-800 text-slate-300 text-[10px]">
+                                    {(data?.recentDispatchedEmails || []).length} derniers envois
+                                </Badge>
+                            </div>
+
+                            {(data?.recentDispatchedEmails || []).length === 0 ? (
+                                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-1.5">
+                                    <div className="font-bold text-amber-300">
+                                        ⏳ Prêt pour le premier lot automatique à 08h15
+                                    </div>
+                                    <p className="text-slate-400 leading-relaxed">
+                                        Dès <strong>08h15</strong> (campagne Diagnostiqueurs Immo{" "}
+                                        <strong>DIAG100</strong> sur vos 1 622 emails vérifiés, hors Ekihom), chaque email expédié par Resend s&apos;affichera ici en direct avec l&apos;heure exacte, l&apos;entreprise destinataire et la confirmation de délivrance.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="overflow-y-auto max-h-[520px] divide-y divide-slate-800/70">
+                                    {(data?.recentDispatchedEmails || []).map((item: any) => (
+                                        <div
+                                            key={item.id}
+                                            className="py-2.5 flex items-start justify-between gap-2 text-xs"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="font-bold text-white truncate">
+                                                    {item.companyName}
+                                                    {item.city ? (
+                                                        <span className="text-slate-400 font-normal">
+                                                            {" "}
+                                                            • {item.city}
+                                                        </span>
+                                                    ) : null}
+                                                </div>
+                                                <div className="text-[11px] text-slate-400 truncate">
+                                                    {item.recipientEmail}
+                                                </div>
+                                                <div className="text-[10.5px] text-sky-300 mt-0.5">
+                                                    {item.campaignId} •{" "}
+                                                    {new Date(item.sentAt).toLocaleString("fr-FR", {
+                                                        day: "2-digit",
+                                                        month: "2-digit",
+                                                        hour: "2-digit",
+                                                        minute: "2-digit",
+                                                        second: "2-digit",
+                                                    })}
+                                                </div>
+                                            </div>
+                                            <div className="shrink-0">
+                                                {item.deliveryState === "CLICKED" ? (
+                                                    <Badge className="bg-orange-500 text-slate-950 font-extrabold text-[10px]">
+                                                        🔥 A cliqué
+                                                    </Badge>
+                                                ) : item.deliveryState === "DELIVERED" ? (
+                                                    <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]">
+                                                        ✅ Délivré
+                                                    </Badge>
+                                                ) : item.deliveryState === "BOUNCED" ? (
+                                                    <Badge className="bg-red-500/20 text-red-300 border border-red-500/40 text-[10px]">
+                                                        ⚠️ Rebond
+                                                    </Badge>
+                                                ) : (
+                                                    <Badge className="bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px]">
+                                                        📤 Expédié
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* =====================================================================
                 VIEW 1: FUNNEL & CAMPAIGN PERFORMANCE TABLE
@@ -487,16 +958,28 @@ export function AiSalesEmailProgramPanel() {
                                                         : "Cloud Resend"}
                                                 </Badge>
                                             </td>
-                                            <td className="py-2.5 pr-3 text-right font-semibold text-slate-200">
-                                                {tpl.sentCount > 0 ? (
-                                                    <span className="text-sky-300">
-                                                        {Number(tpl.sentCount).toLocaleString("fr-FR")}
+                                            <td className="py-2.5 pr-3 text-right font-semibold text-slate-200 min-w-[160px]">
+                                                <div className="text-[11px] font-bold text-sky-300">
+                                                    {Number(tpl.sentCount || 0).toLocaleString("fr-FR")} /{" "}
+                                                    {Number(tpl.recipientPoolCount || 0).toLocaleString("fr-FR")}{" "}
+                                                    <span className="text-emerald-400">
+                                                        ({tpl.progressPercent || 0}%)
                                                     </span>
-                                                ) : (
-                                                    <span className="text-slate-500">
-                                                        0 / {Number(tpl.recipientPoolCount || 0).toLocaleString("fr-FR")}
-                                                    </span>
-                                                )}
+                                                </div>
+                                                <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden mt-1 border border-slate-800">
+                                                    <div
+                                                        className="h-full bg-emerald-500"
+                                                        style={{
+                                                            width: `${Math.max(
+                                                                tpl.sentCount > 0 ? 4 : 0,
+                                                                tpl.progressPercent || 0
+                                                            )}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                                <div className="text-[10px] text-slate-400 mt-0.5">
+                                                    {tpl.sendStatusLabelFr || "Programmé"}
+                                                </div>
                                             </td>
                                             <td className="py-2.5 pr-3 text-right font-extrabold text-emerald-400">
                                                 {tpl.clicksCount || 0}
@@ -767,12 +1250,26 @@ export function AiSalesEmailProgramPanel() {
                                         </div>
 
                                         <div className="flex items-center justify-between text-[11px] text-slate-400">
-                                            <span>{tpl.phaseBadge}</span>
+                                            <span>{tpl.sendStatusLabelFr || tpl.phaseBadge}</span>
                                             {tpl.recipientPoolCount ? (
                                                 <span className="text-amber-300/90 font-semibold">
-                                                    {Number(tpl.recipientPoolCount).toLocaleString("fr-FR")} pros
+                                                    {Number(tpl.sentCount || 0).toLocaleString("fr-FR")} /{" "}
+                                                    {Number(tpl.recipientPoolCount).toLocaleString("fr-FR")} (
+                                                    {tpl.progressPercent || 0}%)
                                                 </span>
                                             ) : null}
+                                        </div>
+
+                                        <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                                            <div
+                                                className="h-full bg-emerald-500 transition-all"
+                                                style={{
+                                                    width: `${Math.max(
+                                                        tpl.sentCount > 0 ? 4 : 0,
+                                                        tpl.progressPercent || 0
+                                                    )}%`,
+                                                }}
+                                            />
                                         </div>
                                     </div>
                                 );

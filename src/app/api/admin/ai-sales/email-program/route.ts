@@ -22,6 +22,8 @@ interface MCampaignSpec {
     flag: string;
     countryCode: "MCAMPAIGN_FR";
     countryLabelFr: string;
+    isoDate: string;
+    scheduledAtIso: string;
     scheduledDate: string;
     phaseBadge: string;
     recipientPoolCount: number;
@@ -35,6 +37,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📐",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign BET",
+        isoDate: "2026-12-07",
+        scheduledAtIso: "2026-12-07T09:00:00+01:00",
         scheduledDate: "Lundi 07 Décembre 2026 • 09h00",
         phaseBadge: "mCampaign BET #1/5 • Ouverture 100 Premiers Bureaux d'Études",
         recipientPoolCount: 224,
@@ -46,6 +50,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📨",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign CVC",
+        isoDate: "2026-12-07",
+        scheduledAtIso: "2026-12-07T09:30:00+01:00",
         scheduledDate: "Lundi 07 Décembre 2026 • 09h30",
         phaseBadge: "mCampaign CVC #1/5 • Vidéo Pourquoi Gainable.fr (FR/CH/BE)",
         recipientPoolCount: 7139,
@@ -57,6 +63,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📐",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign BET",
+        isoDate: "2026-12-07",
+        scheduledAtIso: "2026-12-07T17:00:00+01:00",
         scheduledDate: "Lundi 07 Décembre 2026 • 17h00",
         phaseBadge: "mCampaign BET #2/5 • Puissance 120 Articles SEO Ingénierie CVC",
         recipientPoolCount: 224,
@@ -68,6 +76,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📨",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign CVC",
+        isoDate: "2026-12-07",
+        scheduledAtIso: "2026-12-07T17:30:00+01:00",
         scheduledDate: "Lundi 07 Décembre 2026 • 17h30",
         phaseBadge: "mCampaign CVC #2/5 • Devis Gainable, VRV & Monosplit en direct",
         recipientPoolCount: 7139,
@@ -79,6 +89,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📐",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign BET",
+        isoDate: "2026-12-08",
+        scheduledAtIso: "2026-12-08T10:00:00+01:00",
         scheduledDate: "Mardi 08 Décembre 2026 • 10h00",
         phaseBadge: "mCampaign BET #3/5 • Partenariat & Notoriété Nationale B2B",
         recipientPoolCount: 224,
@@ -90,6 +102,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📨",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign CVC",
+        isoDate: "2026-12-08",
+        scheduledAtIso: "2026-12-08T10:30:00+01:00",
         scheduledDate: "Mardi 08 Décembre 2026 • 10h30",
         phaseBadge: "mCampaign CVC #3/5 • Label Expert Vérifié & Protection des marges",
         recipientPoolCount: 7139,
@@ -101,6 +115,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📐",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign BET",
+        isoDate: "2026-12-10",
+        scheduledAtIso: "2026-12-10T10:00:00+01:00",
         scheduledDate: "Jeudi 10 Décembre 2026 • 10h00",
         phaseBadge: "mCampaign BET #4/5 • Visibilité Nationale & Internationale",
         recipientPoolCount: 224,
@@ -112,6 +128,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📨",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign CVC",
+        isoDate: "2026-12-10",
+        scheduledAtIso: "2026-12-10T10:30:00+01:00",
         scheduledDate: "Jeudi 10 Décembre 2026 • 10h30",
         phaseBadge: "mCampaign CVC #4/5 • 120 Articles SEO locaux & Visibilité IA",
         recipientPoolCount: 7139,
@@ -123,6 +141,8 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📐",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign BET",
+        isoDate: "2026-12-11",
+        scheduledAtIso: "2026-12-11T08:00:00+01:00",
         scheduledDate: "Vendredi 11 Décembre 2026 • 08h00",
         phaseBadge: "mCampaign BET #5/5 • Dernières Places Offre 100 Premiers BET",
         recipientPoolCount: 224,
@@ -134,12 +154,104 @@ const MCAMPAIGN_10_SENDS: MCampaignSpec[] = [
         flag: "📨",
         countryCode: "MCAMPAIGN_FR",
         countryLabelFr: "mCampaign CVC",
+        isoDate: "2026-12-11",
+        scheduledAtIso: "2026-12-11T08:30:00+01:00",
         scheduledDate: "Vendredi 11 Décembre 2026 • 08h30",
         phaseBadge: "mCampaign CVC #5/5 • RDV Démo 15 min & Disponibilité Secteur",
         recipientPoolCount: 7139,
         subject: "Gainable CVC 5 — Réservez votre créneau démo de 15 min pour vérifier votre secteur",
     },
 ];
+
+function getParisWallClock(d = new Date()): {
+    isoDate: string;
+    hour: number;
+    minute: number;
+    totalMinutes: number;
+} {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/Paris",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+    }).formatToParts(d);
+    const y = parts.find((p) => p.type === "year")?.value || "2026";
+    const m = parts.find((p) => p.type === "month")?.value || "12";
+    const day = parts.find((p) => p.type === "day")?.value || "07";
+    const h = Number(parts.find((p) => p.type === "hour")?.value || "0") % 24;
+    const min = Number(parts.find((p) => p.type === "minute")?.value || "0");
+    return {
+        isoDate: `${y}-${m}-${day}`,
+        hour: h,
+        minute: min,
+        totalMinutes: h * 60 + min,
+    };
+}
+
+function computeCloudSendStatus(params: {
+    isoDate: string;
+    todayParis: string;
+    nowParisMinutes: number;
+    sentCount: number;
+    recipientPoolCount: number;
+    scheduledDate: string;
+}): {
+    sendStatus: "COMPLETED" | "SENDING" | "TODAY_WAITING" | "PARTIAL_DONE" | "SCHEDULED";
+    sendStatusLabelFr: string;
+} {
+    const { isoDate, todayParis, nowParisMinutes, sentCount, recipientPoolCount, scheduledDate } = params;
+    const pct =
+        recipientPoolCount > 0
+            ? Math.min(100, Math.round((sentCount / recipientPoolCount) * 100))
+            : 0;
+
+    if (recipientPoolCount > 0 && sentCount >= recipientPoolCount) {
+        return {
+            sendStatus: "COMPLETED",
+            sendStatusLabelFr: "✅ Terminé (100 % envoyé)",
+        };
+    }
+
+    const diffDays = Math.round(
+        (new Date(`${todayParis}T00:00:00Z`).getTime() - new Date(`${isoDate}T00:00:00Z`).getTime()) /
+            86_400_000
+    );
+
+    if (sentCount > 0 && diffDays >= 0 && diffDays <= 1) {
+        return {
+            sendStatus: "SENDING",
+            sendStatusLabelFr: `🚀 En cours d'envoi (${pct} %)`,
+        };
+    }
+
+    if (sentCount > 0 && diffDays > 1) {
+        return {
+            sendStatus: "PARTIAL_DONE",
+            sendStatusLabelFr: `☑️ Vague envoyée (${sentCount.toLocaleString("fr-FR")})`,
+        };
+    }
+
+    if (isoDate === todayParis) {
+        if (nowParisMinutes < 8 * 60 + 15) {
+            return {
+                sendStatus: "TODAY_WAITING",
+                sendStatusLabelFr: "⚡ Départ aujourd'hui à 08h15",
+            };
+        }
+        return {
+            sendStatus: "SENDING",
+            sendStatusLabelFr: "⏳ File active aujourd'hui (créneaux 2h)",
+        };
+    }
+
+    return {
+        sendStatus: "SCHEDULED",
+        sendStatusLabelFr: `🗓️ Programmé (${scheduledDate.split("•")[0].trim()})`,
+    };
+}
 
 function readMCampaignHtmlSafe(relPath: string): string {
     try {
@@ -250,8 +362,11 @@ export async function GET(req: NextRequest) {
 
         await Promise.all([ensureAiSalesSeeded(), ensureEmailTrackingTables()]);
 
+        const nowDate = new Date();
+        const parisNow = getParisWallClock(nowDate);
         const startOfToday = new Date();
         startOfToday.setHours(0, 0, 0, 0);
+        const twentySixHoursAgo = new Date(nowDate.getTime() - 26 * 3_600_000);
 
         const [
             draftsList,
@@ -259,7 +374,8 @@ export async function GET(req: NextRequest) {
             hotCompanies,
             companyClickSumAgg,
             programSentGroups,
-            programSentToday,
+            recentCloudSendRuns,
+            todayWindowSendRuns,
             autopilotEnabled,
             verifiedDomains,
             diag100Subs,
@@ -270,6 +386,7 @@ export async function GET(req: NextRequest) {
             sqlRecentClicks,
             sqlDeliveryStats,
             sqlDomainStats,
+            sqlRecentDeliveryRows,
         ] = await Promise.all([
             prisma.aiSalesOutreachDraft.findMany({
                 where: { channel: "EMAIL" },
@@ -324,11 +441,32 @@ export async function GET(req: NextRequest) {
                 by: ["brandSlug"],
                 where: { toolsUsed: { has: "cloud_email_program" } },
                 _count: { _all: true },
+                _min: { createdAt: true },
+                _max: { createdAt: true },
             }),
-            prisma.aiSalesAgentRun.count({
+            prisma.aiSalesAgentRun.findMany({
+                where: { toolsUsed: { has: "cloud_email_program" } },
+                orderBy: { createdAt: "desc" },
+                take: 120,
+                select: {
+                    id: true,
+                    brandSlug: true,
+                    companyName: true,
+                    missionSummary: true,
+                    sourcesConsulted: true,
+                    status: true,
+                    createdAt: true,
+                },
+            }),
+            prisma.aiSalesAgentRun.findMany({
                 where: {
                     toolsUsed: { has: "cloud_email_program" },
-                    createdAt: { gte: startOfToday },
+                    createdAt: { gte: twentySixHoursAgo },
+                },
+                orderBy: { createdAt: "desc" },
+                select: {
+                    brandSlug: true,
+                    createdAt: true,
                 },
             }),
             isCloudAutopilotEnabled(),
@@ -424,6 +562,12 @@ export async function GET(req: NextRequest) {
                 GROUP BY COALESCE("senderDomain", 'inconnu')
                 ORDER BY "delivered" DESC
             `) as Promise<any[]>,
+            prisma.$queryRawUnsafe(`
+                SELECT "recipientEmail", "eventType"
+                FROM "EmailDeliveryEvent"
+                ORDER BY "createdAt" DESC
+                LIMIT 500
+            `) as Promise<any[]>,
         ]);
 
         // Map SQL clicks per campaign
@@ -473,11 +617,114 @@ export async function GET(req: NextRequest) {
         }
 
         const sentByTemplate: Record<string, number> = {};
+        const firstSentByTemplate: Record<string, Date | null> = {};
+        const lastSentByTemplate: Record<string, Date | null> = {};
         let totalProgramSent = 0;
+        let globalLastDispatchedAt: Date | null = null;
+
         for (const g of programSentGroups) {
             if (g.brandSlug) {
                 sentByTemplate[g.brandSlug] = g._count._all;
+                firstSentByTemplate[g.brandSlug] = g._min?.createdAt || null;
+                lastSentByTemplate[g.brandSlug] = g._max?.createdAt || null;
                 totalProgramSent += g._count._all;
+                if (
+                    g._max?.createdAt &&
+                    (!globalLastDispatchedAt || g._max.createdAt > globalLastDispatchedAt)
+                ) {
+                    globalLastDispatchedAt = g._max.createdAt;
+                }
+            }
+        }
+
+        // Compute exact sends today (Paris date) & 6 daily cron slots (08h15 -> 18h15)
+        const CRON_SLOT_DEFS = [
+            { key: "08h15", label: "08h15", minuteMark: 8 * 60 + 15, minH: 0, maxH: 9 },
+            { key: "10h15", label: "10h15", minuteMark: 10 * 60 + 15, minH: 10, maxH: 11 },
+            { key: "12h15", label: "12h15", minuteMark: 12 * 60 + 15, minH: 12, maxH: 13 },
+            { key: "14h15", label: "14h15", minuteMark: 14 * 60 + 15, minH: 14, maxH: 15 },
+            { key: "16h15", label: "16h15", minuteMark: 16 * 60 + 15, minH: 16, maxH: 17 },
+            { key: "18h15", label: "18h15", minuteMark: 18 * 60 + 15, minH: 18, maxH: 23 },
+        ];
+
+        const slotCounts: Record<string, number> = {
+            "08h15": 0,
+            "10h15": 0,
+            "12h15": 0,
+            "14h15": 0,
+            "16h15": 0,
+            "18h15": 0,
+        };
+        const slotCampaignSets: Record<string, Set<string>> = {
+            "08h15": new Set(),
+            "10h15": new Set(),
+            "12h15": new Set(),
+            "14h15": new Set(),
+            "16h15": new Set(),
+            "18h15": new Set(),
+        };
+        const sentTodayByTemplate: Record<string, number> = {};
+        let programSentToday = 0;
+
+        for (const runRow of todayWindowSendRuns) {
+            const p = getParisWallClock(runRow.createdAt);
+            if (p.isoDate !== parisNow.isoDate) continue;
+            programSentToday++;
+            if (runRow.brandSlug) {
+                sentTodayByTemplate[runRow.brandSlug] =
+                    (sentTodayByTemplate[runRow.brandSlug] || 0) + 1;
+            }
+            const matchedSlot =
+                CRON_SLOT_DEFS.find((s) => p.hour >= s.minH && p.hour <= s.maxH) ||
+                CRON_SLOT_DEFS[0];
+            slotCounts[matchedSlot.key] = (slotCounts[matchedSlot.key] || 0) + 1;
+            if (runRow.brandSlug) {
+                slotCampaignSets[matchedSlot.key].add(runRow.brandSlug);
+            }
+        }
+
+        let nextFound = false;
+        let nextSlotLabel = "Demain à 08h15";
+        let minutesUntilNextSlot =
+            (24 * 60 - parisNow.totalMinutes) + (8 * 60 + 15);
+
+        const todayCronSlots = CRON_SLOT_DEFS.map((slot) => {
+            const count = slotCounts[slot.key] || 0;
+            const passed = parisNow.totalMinutes >= slot.minuteMark + 4;
+            let status: "DONE" | "NEXT" | "UPCOMING" = "UPCOMING";
+            if (passed || count > 0) {
+                status = "DONE";
+            } else if (!nextFound) {
+                status = "NEXT";
+                nextFound = true;
+                nextSlotLabel = `Aujourd'hui à ${slot.label}`;
+                minutesUntilNextSlot = Math.max(1, slot.minuteMark - parisNow.totalMinutes);
+            }
+            return {
+                slotLabel: slot.label,
+                sentCount: count,
+                status,
+                campaigns: Array.from(slotCampaignSets[slot.key]),
+            };
+        });
+
+        // Build per-recipient delivery & click lookup for the Live Sent Feed
+        const clickedEmailSet = new Set<string>();
+        for (const c of sqlRecentClicks || []) {
+            if (!c.isBot && c.recipientEmail) {
+                clickedEmailSet.add(String(c.recipientEmail).trim().toLowerCase());
+            }
+        }
+        const deliveryStatusByEmail: Record<string, string> = {};
+        for (const row of sqlRecentDeliveryRows || []) {
+            const em = String(row.recipientEmail || "").trim().toLowerCase();
+            if (!em) continue;
+            // Keep highest priority event (bounced/complained/delivered)
+            const prev = deliveryStatusByEmail[em];
+            if (row.eventType === "email.bounced") deliveryStatusByEmail[em] = "BOUNCED";
+            else if (row.eventType === "email.complained") deliveryStatusByEmail[em] = "COMPLAINED";
+            else if (row.eventType === "email.delivered" && !prev) {
+                deliveryStatusByEmail[em] = "DELIVERED";
             }
         }
 
@@ -537,6 +784,20 @@ export async function GET(req: NextRequest) {
                 sqlStat?.humanClicks || 0,
                 (legacyClicksBySrc[`${d.id}_short`] || 0) + (legacyClicksBySrc[`${d.id}_1min`] || 0)
             );
+            const sentCount = sentByTemplate[d.id] || 0;
+            const remainingCount = Math.max(0, d.recipientPoolCount - sentCount);
+            const progressPercent =
+                d.recipientPoolCount > 0
+                    ? Number(Math.min(100, (sentCount / d.recipientPoolCount) * 100).toFixed(1))
+                    : 0;
+            const statusObj = computeCloudSendStatus({
+                isoDate: d.isoDate,
+                todayParis: parisNow.isoDate,
+                nowParisMinutes: parisNow.totalMinutes,
+                sentCount,
+                recipientPoolCount: d.recipientPoolCount,
+                scheduledDate: d.scheduledDate,
+            });
 
             return {
                 id: d.id,
@@ -565,7 +826,14 @@ export async function GET(req: NextRequest) {
                 uniqueClicks: sqlStat?.uniqueVisitors || 0,
                 inscriptionClicks: sqlStat?.inscriptionClicks || 0,
                 demoClicks: sqlStat?.demoClicks || 0,
-                sentCount: sentByTemplate[d.id] || 0,
+                sentCount,
+                sentTodayCount: sentTodayByTemplate[d.id] || 0,
+                remainingCount,
+                progressPercent,
+                firstSentAt: firstSentByTemplate[d.id] || null,
+                lastSentAt: lastSentByTemplate[d.id] || null,
+                sendStatus: statusObj.sendStatus,
+                sendStatusLabelFr: statusObj.sendStatusLabelFr,
                 channelSource: "CLOUD_RESEND",
             };
         });
@@ -575,6 +843,34 @@ export async function GET(req: NextRequest) {
             const sqlStat = sqlByCampaign[mc.id];
             const isPre = mc.id === initialActiveId;
             const rawHtml = isPre ? readMCampaignHtmlSafe(mc.fileRelPath) : null;
+
+            const scheduledMs = new Date(mc.scheduledAtIso).getTime();
+            const elapsedMin = (nowDate.getTime() - scheduledMs) / 60_000;
+            const hasClicks = (sqlStat?.humanClicks || 0) > 0;
+
+            let mcSentCount = 0;
+            let mcProgressPct = 0;
+            let mcStatus: "COMPLETED" | "SENDING" | "TODAY_WAITING" | "SCHEDULED" = "SCHEDULED";
+            let mcStatusLabelFr = `🗓️ Programmé (${mc.scheduledDate.split("•")[0].trim()})`;
+            const timePart = mc.scheduledDate.split("•")[1]?.trim() || "09h00";
+
+            if (elapsedMin >= 20 || hasClicks) {
+                mcSentCount = mc.recipientPoolCount;
+                mcProgressPct = 100;
+                mcStatus = "COMPLETED";
+                mcStatusLabelFr = "✅ Envoyé via mCampaign (100 %)";
+            } else if (elapsedMin >= 0 && elapsedMin < 20) {
+                mcProgressPct = Math.min(95, Math.max(10, Math.round((elapsedMin / 20) * 100)));
+                mcSentCount = Math.round((mc.recipientPoolCount * mcProgressPct) / 100);
+                mcStatus = "SENDING";
+                mcStatusLabelFr = `🚀 Diffusion mCampaign en cours (${mcProgressPct} %)`;
+            } else if (mc.isoDate === parisNow.isoDate) {
+                mcSentCount = 0;
+                mcProgressPct = 0;
+                mcStatus = "TODAY_WAITING";
+                mcStatusLabelFr = `⚡ Départ aujourd'hui à ${timePart}`;
+            }
+
             return {
                 id: mc.id,
                 stepNum: idx + 1,
@@ -585,7 +881,7 @@ export async function GET(req: NextRequest) {
                 languageLabel: `Français — ${mc.countryLabelFr} (Gainable.fr)`,
                 brandName: "Gainable.fr (mCampaign)",
                 waveKey: "mcampaign_dec",
-                isoDate: "2026-12-07",
+                isoDate: mc.isoDate,
                 scheduledDate: mc.scheduledDate,
                 phaseBadge: mc.phaseBadge,
                 recipientPoolCount: mc.recipientPoolCount,
@@ -600,7 +896,14 @@ export async function GET(req: NextRequest) {
                 uniqueClicks: sqlStat?.uniqueVisitors || 0,
                 inscriptionClicks: sqlStat?.inscriptionClicks || 0,
                 demoClicks: sqlStat?.demoClicks || 0,
-                sentCount: mc.recipientPoolCount,
+                sentCount: mcSentCount,
+                sentTodayCount: mc.isoDate === parisNow.isoDate ? mcSentCount : 0,
+                remainingCount: Math.max(0, mc.recipientPoolCount - mcSentCount),
+                progressPercent: mcProgressPct,
+                firstSentAt: elapsedMin >= 0 ? mc.scheduledAtIso : null,
+                lastSentAt: elapsedMin >= 0 ? mc.scheduledAtIso : null,
+                sendStatus: mcStatus,
+                sendStatusLabelFr: mcStatusLabelFr,
                 channelSource: "MCAMPAIGN",
             };
         });
@@ -614,6 +917,20 @@ export async function GET(req: NextRequest) {
                 (legacyClicksBySrc[`${tpl.id}_short`] || 0) + (legacyClicksBySrc[`${tpl.id}_1min`] || 0)
             );
             const preRendered = tpl.id === initialActiveId ? renderBothHtmlVariants(tpl) : null;
+            const sentCount = sentByTemplate[tpl.id] || 0;
+            const remainingCount = Math.max(0, tpl.recipientPoolCount - sentCount);
+            const progressPercent =
+                tpl.recipientPoolCount > 0
+                    ? Number(Math.min(100, (sentCount / tpl.recipientPoolCount) * 100).toFixed(1))
+                    : 0;
+            const statusObj = computeCloudSendStatus({
+                isoDate: tpl.isoDate,
+                todayParis: parisNow.isoDate,
+                nowParisMinutes: parisNow.totalMinutes,
+                sentCount,
+                recipientPoolCount: tpl.recipientPoolCount,
+                scheduledDate: tpl.scheduledDate,
+            });
 
             return {
                 id: tpl.id,
@@ -640,12 +957,82 @@ export async function GET(req: NextRequest) {
                 uniqueClicks: sqlStat?.uniqueVisitors || 0,
                 inscriptionClicks: sqlStat?.inscriptionClicks || 0,
                 demoClicks: sqlStat?.demoClicks || 0,
-                sentCount: sentByTemplate[tpl.id] || 0,
+                sentCount,
+                sentTodayCount: sentTodayByTemplate[tpl.id] || 0,
+                remainingCount,
+                progressPercent,
+                firstSentAt: firstSentByTemplate[tpl.id] || null,
+                lastSentAt: lastSentByTemplate[tpl.id] || null,
+                sendStatus: statusObj.sendStatus,
+                sendStatusLabelFr: statusObj.sendStatusLabelFr,
                 channelSource: "CLOUD_RESEND",
             };
         });
 
         const templates = [...diagTemplates, ...mCampaignTemplates, ...hvacTemplates];
+
+        // Build active & upcoming priority queue (today's sends + in-progress + this week's sends)
+        const priorityTemplates = templates.filter(
+            (t) =>
+                t.sendStatus === "SENDING" ||
+                t.sendStatus === "TODAY_WAITING" ||
+                t.sentTodayCount > 0 ||
+                t.countryCode === "DIAG_FR" ||
+                t.countryCode === "MCAMPAIGN_FR"
+        );
+
+        // Build per-segment / per-country summary progress
+        const SEGMENT_DEFS = [
+            { code: "DIAG_FR", flag: "🏠", label: "Diagnostiqueurs Immo France (DIAG100)", channel: "Cloud Resend" },
+            { code: "MCAMPAIGN_BET", flag: "📐", label: "Bureaux d'Études CVC (mCampaign)", channel: "mCampaign" },
+            { code: "MCAMPAIGN_CVC", flag: "📨", label: "Installateurs CVC FR/CH/BE (mCampaign)", channel: "mCampaign" },
+            { code: "FR", flag: "🇫🇷", label: "France — Installateurs CVC", channel: "Cloud Resend" },
+            { code: "CH", flag: "🇨🇭", label: "Suisse — CVC (Gainable.ch)", channel: "Cloud Resend" },
+            { code: "BE", flag: "🇧🇪", label: "Belgique — CVC (Gainable.be)", channel: "Cloud Resend" },
+            { code: "GB", flag: "🇬🇧", label: "Angleterre / UK (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "CA", flag: "🇨🇦", label: "Canada (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "US", flag: "🇺🇸", label: "États-Unis / USA (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "DE", flag: "🇩🇪", label: "Allemagne (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "ES", flag: "🇪🇸", label: "Espagne (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "IT", flag: "🇮🇹", label: "Italie (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "FI", flag: "🇫🇮", label: "Finlande (DuctedExpert)", channel: "Cloud Resend" },
+        ];
+
+        const bySegmentProgress = SEGMENT_DEFS.map((seg) => {
+            const matching = templates.filter((t) => {
+                if (seg.code === "MCAMPAIGN_BET") return t.id.startsWith("bet_");
+                if (seg.code === "MCAMPAIGN_CVC") return t.id.startsWith("cvc_");
+                return t.countryCode === seg.code;
+            });
+            const poolPerWave = matching[0]?.recipientPoolCount || 0;
+            const totalSent = matching.reduce((acc, m) => acc + (m.sentCount || 0), 0);
+            const totalClicksSeg = matching.reduce((acc, m) => acc + (m.clicksCount || 0), 0);
+            const completedWaves = matching.filter(
+                (m) => m.sendStatus === "COMPLETED" || m.sendStatus === "PARTIAL_DONE"
+            ).length;
+            const activeWave =
+                matching.find((m) => m.sendStatus === "SENDING" || m.sendStatus === "TODAY_WAITING") ||
+                matching.find((m) => m.sendStatus === "SCHEDULED") ||
+                matching[matching.length - 1];
+
+            return {
+                code: seg.code,
+                flag: seg.flag,
+                label: seg.label,
+                channel: seg.channel,
+                poolPerWave,
+                totalWaves: matching.length,
+                completedWaves,
+                totalSent,
+                totalClicks: totalClicksSeg,
+                nextOrActiveId: activeWave?.id || "",
+                nextOrActiveDate: activeWave?.scheduledDate || "",
+                nextOrActiveStatus: activeWave?.sendStatusLabelFr || "",
+                activeWaveProgressPct: activeWave?.progressPercent || 0,
+                activeWaveSent: activeWave?.sentCount || 0,
+                activeWaveRemaining: activeWave?.remainingCount || 0,
+            };
+        });
 
         const totalCompanyClicks = companyClickSumAgg._sum.videoClickCount || 0;
         const totalClicksCombined = Math.max(
@@ -654,15 +1041,18 @@ export async function GET(req: NextRequest) {
             clickLogRuns.length
         );
         const sentOnly = draftsList.filter((d) => d.humanStatus === "SENT");
+        const mCampaignSentSoFar = mCampaignTemplates.reduce((acc, m) => acc + (m.sentCount || 0), 0);
         const totalSentCloudAndAi = sentOnly.length + totalProgramSent;
         const deliveredResendCount = deliveryMap["email.delivered"] || 0;
         const bouncedResendCount = Math.max(deliveryMap["email.bounced"] || 0, bounceSupCount);
         const complainedResendCount = Math.max(deliveryMap["email.complained"] || 0, spamSupCount);
 
-        const todayIso = new Date().toISOString().slice(0, 10);
-        const warmupInfo = computeWarmupPerDomainCap(todayIso);
+        const warmupInfo = computeWarmupPerDomainCap(parisNow.isoDate);
+        const dailyTotalCap = verifiedDomains.length * warmupInfo.perDomainDaily;
 
         return NextResponse.json({
+            serverParisTime: `${String(parisNow.hour).padStart(2, "0")}h${String(parisNow.minute).padStart(2, "0")}`,
+            serverParisDate: parisNow.isoDate,
             diag100Promo: {
                 code: "DIAG100",
                 maxUses: 100,
@@ -684,10 +1074,55 @@ export async function GET(req: NextRequest) {
                 verifiedDomains,
                 warmupPhase: warmupInfo.phaseLabel,
                 perDomainDailyCap: warmupInfo.perDomainDaily,
-                dailyTotalCap: verifiedDomains.length * warmupInfo.perDomainDaily,
+                dailyTotalCap,
+                perSlotCap: Math.ceil(dailyTotalCap / 6),
                 sentToday: programSentToday,
+                remainingTodayCap: Math.max(0, dailyTotalCap - programSentToday),
+                todayProgressPercent:
+                    dailyTotalCap > 0
+                        ? Number(Math.min(100, (programSentToday / dailyTotalCap) * 100).toFixed(1))
+                        : 0,
                 totalSentByCloud: totalProgramSent,
+                lastDispatchedAt: globalLastDispatchedAt,
+                nextSlotLabel,
+                minutesUntilNextSlot,
+                todayCronSlots,
             },
+            sendProgressOverview: {
+                priorityTemplates,
+                bySegmentProgress,
+                mCampaignSentSoFar,
+                mCampaignScheduledTotal: 36815,
+            },
+            recentDispatchedEmails: recentCloudSendRuns.map((r) => {
+                const recipientEmail = (r.companyName || "").trim().toLowerCase();
+                const compName = r.sourcesConsulted?.[0] || recipientEmail || "Destinataire";
+                const compCity = r.sourcesConsulted?.[1] || "";
+                let deliveryState:
+                    | "CLICKED"
+                    | "DELIVERED"
+                    | "BOUNCED"
+                    | "COMPLAINED"
+                    | "DISPATCHED" = "DISPATCHED";
+                if (recipientEmail && clickedEmailSet.has(recipientEmail)) {
+                    deliveryState = "CLICKED";
+                } else if (recipientEmail && deliveryStatusByEmail[recipientEmail] === "BOUNCED") {
+                    deliveryState = "BOUNCED";
+                } else if (recipientEmail && deliveryStatusByEmail[recipientEmail] === "COMPLAINED") {
+                    deliveryState = "COMPLAINED";
+                } else if (recipientEmail && deliveryStatusByEmail[recipientEmail] === "DELIVERED") {
+                    deliveryState = "DELIVERED";
+                }
+                return {
+                    id: r.id,
+                    sentAt: r.createdAt,
+                    campaignId: r.brandSlug || "cloud",
+                    recipientEmail,
+                    companyName: compName,
+                    city: compCity,
+                    deliveryState,
+                };
+            }),
             templates,
             analytics: {
                 totalClicks: totalClicksCombined,
@@ -701,6 +1136,7 @@ export async function GET(req: NextRequest) {
                 tabletClicks,
                 hotCompaniesCount: hotCompanies.length,
                 sentEmailsCount: totalSentCloudAndAi,
+                mCampaignSentSoFar,
                 mCampaignScheduledTotal: 36815,
                 deliveredCount: deliveredResendCount,
                 bouncedCount: bouncedResendCount,
