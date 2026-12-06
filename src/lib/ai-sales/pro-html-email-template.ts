@@ -128,7 +128,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
             isShort
                 ? "▶ JETZT 30-SEKUNDEN-KURZVIDEO AUF DEUTSCH ANSEHEN"
                 : "▶ JETZT 1-MINUTEN-PRÄSENTATION AUF DEUTSCH ANSEHEN",
-        secondaryTopCta: () => "Fachplattform DuctedExpert.com/de entdecken →",
+        secondaryTopCta: () => "Fachbetrieb direkt auf DuctedExpert.com/de eintragen →",
         defaultSectionTitleHtml: () =>
             `Projekte für <span style="color:#D59B2B;">Kanal-Klima, VRF/VRV &amp; Wärmepumpen</span> ohne Provision`,
         specialtyPills: [
@@ -159,21 +159,21 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         benefit4Title: "Persönliche Beratung in den ruhigeren Wintermonaten",
         benefit4DescHtml:
             "Nutzen Sie die ruhigere Phase bis Ende Februar: Unser Beratungsteam richtet alles schlüsselfertig für Ihren Betrieb ein.",
-        bottomBadge: "UNVERBINDLICHE BERATUNG • STANDORT-CHECK IN 15 MINUTEN",
+        bottomBadge: "ONLINE-REGISTRIERUNG IN 2 MINUTEN • GEPRÜFTES FACHPROFIL",
         bottomHeadingHtml:
             `Starten Sie mit einer <span style="color:#D59B2B;">klaren Strategie ins neue Jahr</span>:`,
         bottomLead: () =>
-            "Prüfen Sie in wenigen Minuten das deutsche Kurzvideo und die Verfügbarkeit Ihrer Stadt vor dem Frühjahrsgeschäft.",
+            "Sehen Sie sich das deutsche Video an und registrieren Sie Ihren Fachbetrieb direkt online für Ihre Stadt vor dem Frühjahrsgeschäft.",
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Video &amp; Plattform auf Deutsch ansehen:</strong> direkt auf <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/de</a>`,
-        step2Html: (contactEmail) =>
-            `<strong>2. Kurzer Austausch mit unserem Team:</strong> antworten Sie einfach auf diese E-Mail oder schreiben Sie an <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
-        bottomSecondaryCta: "Unverbindliches Beratungsgespräch anfragen →",
+        step2Html: (contactEmail, siteUrl) =>
+            `<strong>2. Direkt online eintragen oder schreiben:</strong> auf <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/de/inscription</a>, über <a href="${siteUrl}/kontakt" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Kontakt</a> oder an <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+        bottomSecondaryCta: "Meinen Fachbetrieb jetzt online registrieren →",
         legalNotice: () =>
             "Geschäftliche B2B-Information für Fachbetriebe der Kälte-, Klima- und Wärmepumpentechnik (DuctedExpert.com — EXCEED DIGITAL SAS).",
         gdprPrefix: "Gemäß DSGVO können Sie sich jederzeit",
-        demoPath: "/de/warum-ducted-expert",
-        registerPath: "/de/warum-ducted-expert",
+        demoPath: "/de/kontakt",
+        registerPath: "/de/inscription",
     },
     fi: {
         onlineMirrorPrefix: "Eikö viesti näy oikein?",
@@ -189,7 +189,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
             isShort
                 ? "▶ KATSO 30 SEKUNNIN SUOMENKIELINEN VIDEO SIVUSTOLLA"
                 : "▶ KATSO 1 MINUUTIN SUOMENKIELINEN ESITTELYVIDEO",
-        secondaryTopCta: () => "Tutustu DuctedExpert.com/fi -palveluun →",
+        secondaryTopCta: () => "Rekisteröi LVI-yrityksesi suoraan verkossa →",
         defaultSectionTitleHtml: () =>
             `Suorat <span style="color:#D59B2B;">ILP-, VILP-, VRF- ja kanavoidun ilmastoinnin</span> urakat`,
         specialtyPills: [
@@ -220,21 +220,21 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         benefit4Title: "Neuvontatiimi apunasi rauhallisempina talvikuukausina",
         benefit4DescHtml:
             "Joulu–helmikuu on paras aika laittaa kevään myyntiputki kuntoon — hoidamme näkyvyyden avaimet käteen -periaatteella.",
-        bottomBadge: "MAKSUTON NEUVONTA • ALUEEN SAATAVUUSTARKISTUS",
+        bottomBadge: "VERKKOREKISTERÖITYMINEN 2 MINUUTISSA • VARMENNETTU YRITYSPROFIILI",
         bottomHeadingHtml:
-            `Rakenna kevään urakkavirta <span style="color:#D59B2B;">neuvontatiimimme tuella</span>:`,
+            `Varmista kevään urakkavirta <span style="color:#D59B2B;">suoraan verkossa</span>:`,
         bottomLead: () =>
-            "Katso lyhyt suomenkielinen video ja tarkista paikkakuntasi saatavuus ennen kevätsesongin alkua.",
+            "Katso lyhyt suomenkielinen video ja rekisteröi yrityksesi omalle paikkakunnallesi ennen kevätsesongin alkua.",
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Katso video suomeksi:</strong> avaa esittely suoraan osoitteessa <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/fi</a>`,
-        step2Html: (contactEmail) =>
-            `<strong>2. Kysy tai varaa lyhyt kartoitus:</strong> vastaa suoraan tähän viestiin tai kirjoita osoitteeseen <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
-        bottomSecondaryCta: "Pyydä maksuton 15 min aluekartoitus →",
+        step2Html: (contactEmail, siteUrl) =>
+            `<strong>2. Liity suoraan verkossa tai ota yhteyttä:</strong> osoitteessa <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/fi/inscription</a>, <a href="${siteUrl}/yhteystiedot" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">yhteydenottolomakkeella</a> tai sähköpostitse <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+        bottomSecondaryCta: "Rekisteröi yritykseni suoraan verkossa →",
         legalNotice: () =>
             "Yritysviestintä LVI-, ilmastointi- ja lämpöpumppualan ammattilaisille (DuctedExpert.com — EXCEED DIGITAL SAS).",
         gdprPrefix: "Tietosuojakäytännön mukaisesti voit milloin tahansa",
-        demoPath: "/fi/miksi-ducted-expert",
-        registerPath: "/fi/miksi-ducted-expert",
+        demoPath: "/fi/yhteystiedot",
+        registerPath: "/fi/inscription",
     },
     es: {
         onlineMirrorPrefix: "Si este correo no se muestra correctamente,",
@@ -250,7 +250,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
             isShort
                 ? "▶ VER VÍDEO CORTO (30 SEG) EN ESPAÑOL EN DUCTEDEXPERT.COM"
                 : "▶ VER PRESENTACIÓN COMPLETA (1 MIN) EN ESPAÑOL",
-        secondaryTopCta: () => "Descubrir la plataforma DuctedExpert.com/es →",
+        secondaryTopCta: () => "Registrar mi empresa instaladora en DuctedExpert.com/es →",
         defaultSectionTitleHtml: () =>
             `Presupuestos de <span style="color:#D59B2B;">Conductos, VRV/VRF y Aerotermia</span> sin comisiones`,
         specialtyPills: [
@@ -281,21 +281,21 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         benefit4Title: "Equipo Asesor a su lado en los meses más tranquilos",
         benefit4DescHtml:
             "De diciembre a finales de febrero es el momento ideal para preparar la campaña de primavera sin perder tiempo de obra.",
-        bottomBadge: "ASESORAMIENTO GRATUITO • REVISIÓN DE ZONA EN 15 MIN",
+        bottomBadge: "ALTA ONLINE EN 2 MINUTOS • PERFIL DE INSTALADOR VERIFICADO",
         bottomHeadingHtml:
-            `Prepare un nuevo año lleno de obras con <span style="color:#D59B2B;">nuestro Equipo Asesor</span>:`,
+            `Prepare un nuevo año lleno de obras en <span style="color:#D59B2B;">DuctedExpert.com</span>:`,
         bottomLead: () =>
-            "Vea el vídeo en español y consulte la disponibilidad de su ciudad antes del arranque de la temporada alta.",
+            "Vea el vídeo en español y registre directamente su empresa instaladora en su provincia antes de la temporada alta.",
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Ver el vídeo y la web en español:</strong> acceda directamente a <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/es</a>`,
-        step2Html: (contactEmail) =>
-            `<strong>2. Hablar 10 min con un asesor:</strong> responda directamente a este correo o escríbanos a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
-        bottomSecondaryCta: "Solicitar diagnóstico gratuito de mi zona →",
+        step2Html: (contactEmail, siteUrl) =>
+            `<strong>2. Alta directa online o consulta escrita:</strong> en <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/es/inscription</a>, en <a href="${siteUrl}/contacto" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contacto</a> o escribiendo a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+        bottomSecondaryCta: "Registrar mi empresa directamente online →",
         legalNotice: () =>
             "Comunicación profesional B2B dirigida a empresas instaladoras de climatización, HVAC y aerotermia (DuctedExpert.com — EXCEED DIGITAL SAS).",
         gdprPrefix: "De conformidad con el RGPD, puede en cualquier momento",
-        demoPath: "/es/por-que-ducted-expert",
-        registerPath: "/es/por-que-ducted-expert",
+        demoPath: "/es/contacto",
+        registerPath: "/es/inscription",
     },
     en: {
         onlineMirrorPrefix: "Having trouble viewing this email?",
@@ -311,7 +311,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
             isShort
                 ? "▶ CLICK TO WATCH THE 30-SECOND SHORT ON DUCTEDEXPERT.COM"
                 : "▶ CLICK TO WATCH THE 1-MINUTE PRESENTATION ON DUCTEDEXPERT.COM",
-        secondaryTopCta: () => "Explore DuctedExpert.com for Contractors →",
+        secondaryTopCta: () => "Register My HVAC Company on DuctedExpert.com →",
         defaultSectionTitleHtml: () =>
             `Direct <span style="color:#D59B2B;">Ducted AC, VRF/VRV &amp; Heat Pump</span> Projects — 0% Commission`,
         specialtyPills: [
@@ -342,21 +342,21 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         benefit4Title: "Dedicated Advisory Team during the calmer winter window",
         benefit4DescHtml:
             "December through late February is the smartest time to lock in your territory before the spring installation rush begins.",
-        bottomBadge: "ADVISORY CONSULTATION • 15-MINUTE TERRITORY CHECK",
+        bottomBadge: "2-MINUTE ONLINE REGISTRATION • VERIFIED HVAC CONTRACTOR PROFILE",
         bottomHeadingHtml:
-            `New Year, New Strategy — <span style="color:#D59B2B;">Lock In Your Area</span>:`,
+            `New Year, New Strategy — <span style="color:#D59B2B;">Lock In Your Area Online</span>:`,
         bottomLead: () =>
-            "Use the quieter winter weeks to watch our short video and check availability for your city ahead of spring.",
+            "Use the quieter winter weeks to watch our short video and register your company directly online ahead of spring.",
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Watch the video on the platform:</strong> see everything live on <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/en</a>`,
-        step2Html: (contactEmail) =>
-            `<strong>2. Quick 10-min chat with an advisor:</strong> simply reply to this email or write to <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
-        bottomSecondaryCta: "Check Availability in My Area (Free 15-min Call) →",
+        step2Html: (contactEmail, siteUrl) =>
+            `<strong>2. Register online or write to our team:</strong> join directly at <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/en/inscription</a>, via <a href="${siteUrl}/contact" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contact</a>, or email <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+        bottomSecondaryCta: "Register My HVAC Company Online →",
         legalNotice: () =>
             "Professional B2B communication addressed to licensed HVAC, air conditioning, and heat pump contractors (DuctedExpert.com — EXCEED DIGITAL SAS).",
         gdprPrefix: "You may opt out at any time:",
-        demoPath: "/en/why-ducted-expert",
-        registerPath: "/en/why-ducted-expert",
+        demoPath: "/en/contact",
+        registerPath: "/en/inscription",
     },
     it: {
         onlineMirrorPrefix: "Se questa email non viene visualizzata correttamente,",
@@ -372,7 +372,7 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
             isShort
                 ? "▶ GUARDA IL VIDEO BREVE (30 SEC) IN ITALIANO SU DUCTEDEXPERT.COM"
                 : "▶ GUARDA LA PRESENTAZIONE (1 MIN) IN ITALIANO SU DUCTEDEXPERT.COM",
-        secondaryTopCta: () => "Scopri la piattaforma DuctedExpert.com/it →",
+        secondaryTopCta: () => "Registra la tua impresa su DuctedExpert.com/it →",
         defaultSectionTitleHtml: () =>
             `Preventivi <span style="color:#D59B2B;">Canalizzato, VRV/VRF &amp; Pompe di Calore</span> a 0% commissioni`,
         specialtyPills: [
@@ -403,21 +403,21 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         benefit4Title: "Team Consulenza dedicato nei mesi invernali più calmi",
         benefit4DescHtml:
             "Da dicembre a fine febbraio Vi affianchiamo passo dopo passo senza sottrarre tempo prezioso ai Vostri cantieri.",
-        bottomBadge: "CONSULENZA GRATUITA • VERIFICA ZONA IN 15 MINUTI",
+        bottomBadge: "ISCRIZIONE ONLINE IN 2 MINUTI • PROFILO ESPERTO VERIFICATO",
         bottomHeadingHtml:
-            `Nuovo anno, nuova strategia con il <span style="color:#D59B2B;">Team Consulenza</span>:`,
+            `Nuovo anno, nuova strategia su <span style="color:#D59B2B;">DuctedExpert.com</span>:`,
         bottomLead: () =>
-            "Guardate il video in italiano e verificate la disponibilità della Vostra città prima della ripresa primaverile.",
+            "Guardate il video in italiano e iscrivete direttamente online la Vostra impresa prima della ripresa primaverile.",
         step1Html: (_brand, videoUrl) =>
             `<strong>1. Guarda il video in italiano:</strong> accedi direttamente a <a href="${videoUrl}" target="_blank" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/it</a>`,
-        step2Html: (contactEmail) =>
-            `<strong>2. Confronto rapido di 10 min:</strong> rispondi direttamente a questa email o scrivi a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
-        bottomSecondaryCta: "Richiedi verifica gratuita della mia zona →",
+        step2Html: (contactEmail, siteUrl) =>
+            `<strong>2. Iscrizione diretta online o richiesta scritta:</strong> su <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">ductedexpert.com/it/inscription</a>, tramite <a href="${siteUrl}/contatti" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Contatti</a> o scrivendo a <a href="mailto:${contactEmail}" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+        bottomSecondaryCta: "Registra la mia impresa direttamente online →",
         legalNotice: () =>
             "Comunicazione professionale B2B rivolta alle imprese di climatizzazione, termotecnica e HVAC (DuctedExpert.com — EXCEED DIGITAL SAS).",
         gdprPrefix: "Ai sensi del GDPR, è possibile in qualsiasi momento",
-        demoPath: "/it/perche-ducted-expert",
-        registerPath: "/it/perche-ducted-expert",
+        demoPath: "/it/contatti",
+        registerPath: "/it/inscription",
     },
 };
 
@@ -465,10 +465,12 @@ export function buildProMarketingEmailHtml(opts: ProMarketingEmailOptions): {
     const contactEmail =
         cc === "FR" || cc === "CH" || cc === "BE" ? "contact@gainable.fr" : "contact@ductedexpert.com";
 
-    const secondaryUrl =
-        cc === "FR" || cc === "CH" || cc === "BE"
-            ? `${id.siteUrl}/demo`
-            : landingUrl;
+    // STRICT RULE: /demo is EXCLUSIVELY for Francophone markets (FR, CH, BE, MA, CA_QC).
+    // All non-Francophone markets (DE, FI, ES, EN, IT, AR on DuctedExpert.com) point secondary CTAs directly to online registration (/locale/inscription).
+    const isFrancophone = effectiveLang === "fr";
+    const secondaryUrl = isFrancophone
+        ? `${id.siteUrl}/demo`
+        : `${id.siteUrl}/inscription`;
 
     // Header Logo treatment on dark #1F2D3D hero:
     // - Gainable.fr has an official pure-white transparent logo
