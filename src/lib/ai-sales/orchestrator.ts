@@ -477,7 +477,17 @@ Réponds UNIQUEMENT en JSON valide:
             ? "sup_gainable_fr"
             : "sup_ducted_intl";
 
-        // STEP 11..15: High-Converting Acquisition Copywriting (Baisse d'activité + Visibilité 0% commission + Être LA référence locale + Vidéo 30s/1min)
+        const currentMonth = new Date().getMonth(); // 11 = Déc, 0 = Jan, 1 = Fév
+        const seasonalHookInstruction =
+            currentMonth === 11
+                ? "CONTEXTE SAISONNIER DÉCEMBRE : Commence chaleureusement en souhaitant d'excellentes fêtes de fin d'année à l'équipe et une nouvelle année remplie de beaux chantiers rentables, puis souligne que les mois plus calmes d'hiver sont le moment idéal pour lever la tête du guidon et préparer sa stratégie."
+                : currentMonth === 0
+                  ? "CONTEXTE SAISONNIER JANVIER (NOUVELLE ANNÉE) : Souhaite une excellente nouvelle année remplie de beaux chantiers, et ancre l'idée forte 'Nouvelle année, nouvelle stratégie : votre savoir-faire est unique et le changement vient de vous, pas de quelqu'un d'autre'."
+                  : currentMonth === 1
+                    ? "CONTEXTE SAISONNIER FÉVRIER : Souligne que février (période encore calme en CVC) est la dernière fenêtre idéale où le gérant a le temps de verrouiller sa nouvelle stratégie avant la reprise des chantiers du printemps."
+                    : "CONTEXTE SAISONNIER : Appuie sur l'importance d'anticiper les périodes plus calmes pour garder un carnet de commandes plein toute l'année.";
+
+        // STEP 11..15: High-Converting Acquisition Copywriting
         const writerCall = await runAgentLlm<{
             subjectOriginal: string;
             bodyOriginal: string;
@@ -495,31 +505,22 @@ Réponds UNIQUEMENT en JSON valide:
             toolsUsed: ["acquisition_hook_engine", "market_playbook", "mirror_translator", supervisorCode],
             sourcesConsulted: audit.evidences.map((e) => e.sourceUrl),
             executedOn,
-            systemPrompt: `Tu es un Directeur Acquisition B2B d'élite spécialisé dans le génie climatique (CVC / HVAC). Tu rédiges un email d'acquisition ultra-percutant pour la plateforme "${strictIdentity.brandName}" (${strictIdentity.siteUrl}) sur le marché ${playbook.countryLabelFr} (${playbook.flag}) STRICTEMENT en langue "${targetLang}".
+            systemPrompt: `Tu es un Conseiller Stratégique Acquisition B2B d'élite spécialisé dans le génie climatique (CVC / HVAC). Tu rédiges un email d'acquisition humain, chaleureux et percutant pour la plateforme "${strictIdentity.brandName}" (${strictIdentity.siteUrl}) sur le marché ${playbook.countryLabelFr} (${playbook.flag}) STRICTEMENT en langue "${targetLang}".
 
 RÈGLE ABSOLUE DE MARQUE :
 - France = Gainable.fr | Suisse = Gainable.ch | Belgique = Gainable.be | Tous les autres pays = DuctedExpert.com. Utilise EXCLUSIVEMENT "${strictIdentity.brandName}".
 
-LES 3 LEVIERS PSYCHOLOGIQUES OBLIGATOIRES À INTÉGRER NATURELLEMENT :
-1. ANTICIPER LES BAISSES D'ACTIVITÉ & PÉRIODES CREUSES : Quand le bouche-à-oreille ralentit ou hors pic saisonnier, le téléphone sonne moins si on laisse toute la 1ère page Google aux concurrents ou aux vendeurs de leads.
-2. BOOSTER SA VISIBILITÉ EN DIRECT AVEC 0 % DE COMMISSION : Contrairement aux plateformes qui revendent le même devis à 5 entreprises en guerre de prix, ${strictIdentity.brandName} positionne leur propre vitrine vérifiée + leurs articles de chantiers sur Google avec 0 % de commission et 0 € par contact.
-3. ÊTRE LA RÉFÉRENCE LOCALE SUR SA VILLE (${cand.city || playbook.countryLabelFr}) : Se positionner comme l'installateur vérifié de référence sur son secteur avant que les places prioritaires de la zone ne soient prises.
+${seasonalHookInstruction}
 
-CONTEXTE MÉTIER DU PAYS (${playbook.countryLabelFr}) :
-- Vocabulaire technique natif : ${playbook.hvacVocabulary.slice(0, 3).join(", ")}.
-- Règles du marché : ${playbook.salesAngleInstructions}
+LES 5 PILIERS OBLIGATOIRES À INTÉGRER AVEC LE VRAI JARGON MÉTIER (${playbook.hvacVocabulary.slice(0, 3).join(", ")}, VRV, multi-split, gainable, PAC dans la langue du pays) :
+1. UNICITÉ & CHANGEMENT : Valorise le fait que leur savoir-faire technique chez "${cand.name}" est unique et que le vrai changement part d'eux ("nouvelle stratégie").
+2. LE NOUVEAU MONDE MOBILE, RÉSEAUX & AGENTS IA : Aujourd'hui particuliers et pros cherchent tout sur leur téléphone (Google, Facebook, Instagram, LinkedIn et désormais les Agents IA qui recommandent directement les entreprises les mieux référencées) — il faut être visible partout.
+3. POSTURE DE CONSEIL BIENVEILLANT : Nous sommes là pour les conseiller et gérer cette visibilité pendant qu'ils sont sur leurs chantiers.
+4. BOOSTER LA VISIBILITÉ À 0 % DE COMMISSION & ÊTRE LA RÉFÉRENCE SUR ${cand.city || playbook.countryLabelFr} : Devenir l'installateur vérifié de référence sur sa ville avec 0 % de commission et sans revendre le même devis à 5 concurrents.
+5. PONT VERS LA VIDÉO (${useShort30s ? "30 secondes" : "1 minute"}) SUR LE SITE : Invite à regarder en ${useShort30s ? "30 secondes" : "1 minute"} la vidéo dans leur langue directement sur le site ${strictIdentity.brandName}, et termine par une question simple pour échanger quelques minutes durant cette période plus calme.
+- Règles locales du pays : ${playbook.salesAngleInstructions}
 
-STRUCTURE EN 4 PARAGRAPHES COURTS (120 à 155 mots au total, séparés par \\n\\n) :
-1. OBJET PERCUTANT (4 à 7 mots en langue "${targetLang}") : Naturel, orienté chantiers / référence locale sur ${cand.city || playbook.countryLabelFr}.
-2. PARAGRAPHE 1 — HOOK BAISSE D'ACTIVITÉ / CHANTIERS PERDUS SUR GOOGLE :
-   - Interdiction de commencer par "Chez ${strictIdentity.brandName}" ou "J'espère que vous allez bien".
-   - Attaque directe sur la réalité terrain de "${cand.name}" à ${cand.city || playbook.countryLabelFr} : dès que l'activité se calme un peu, ce sont les entreprises visibles en tête sur Google qui captent tous les projets rentables (${playbook.hvacVocabulary[0]}).
-3. PARAGRAPHE 2 — BOOSTER LA VISIBILITÉ SANS COMMISSION & ÊTRE LA RÉFÉRENCE :
-   - Explique comment ${strictIdentity.brandName} fait de ${cand.name} la référence vérifiée sur ${cand.city || "son secteur"} avec 0 % de commission sur les devis et chantiers (appels et demandes 100 % en direct, sans revente à 5 concurrents).
-4. PARAGRAPHE 3 & 4 — PONT VERS LA VIDÉO (${useShort30s ? "30 secondes" : "1 minute"}) SUR LE SITE + QUESTION FERMÉE :
-   - Mentionne la courte vidéo de ${useShort30s ? "30 secondes" : "1 minute"} jointe ci-dessous (en langue "${targetLang}" directement sur le site ${strictIdentity.brandName}).
-   - Termine par une question fermée simple : souhaitent-ils devenir l'installateur référent sur ${cand.city || "leur zone"} pour sécuriser de nouveaux chantiers en direct ?
-   - Signe sobrement avec "${strictIdentity.brandName}".
+STRUCTURE EN 4 PARAGRAPHES FLUIDES (135 à 170 mots au total, séparés par \\n\\n, signature "L'équipe Conseil ${strictIdentity.brandName}" traduite dans la langue "${targetLang}").
 
 INTERDICTIONS : Aucun lien brut ni désinscription dans le texte (déjà dans le footer HTML), aucun Markdown (**gras**, [lien](url)), aucun tiret cadratin. Si targetLanguage === "fr", subjectFrenchMirror et bodyFrenchMirror sont identiques à l'original ; sinon, fournis la traduction française fidèle.
 
