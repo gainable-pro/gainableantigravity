@@ -27,7 +27,7 @@ const CAMPAIGNS = [
         ctaTop: "Devenir membre Bureau d'étude — Offert (Sans CB)",
         h2White: "Une adhésion <span style=\"color:#D59B2B;\">100 % offerte</span> aux 100 premières entreprises pour booster votre notoriété",
         leadParagraph: "Madame, Monsieur,<br/>À l'occasion du lancement officiel de <a href=\"https://www.gainable.fr/api/track-click?c=bet_1_lundi_09h&amp;btn=lien_intro&amp;to=accueil\" target=\"_blank\" style=\"color:#1F2D3D;font-weight:700;text-decoration:underline;\">Gainable.fr</a>, nous réservons aux <strong>100 premiers Bureaux d'Études CVC, Thermique &amp; Fluides</strong> une adhésion partenaire intégralement offerte afin d'accélérer leur <strong>notoriété et leur visibilité à l'échelle nationale</strong>.",
-        quoteText: "« Inscription immédiate sans aucune demande de Carte Bancaire : aucun moyen de paiement requis, zéro engagement financier et zéro commission sur vos missions d'études. »",
+        quoteText: "« Zéro demande de Carte Bancaire • Zéro commission • Aucun cryptage de vos coordonnées • Aucune revente de contact : une exclusivité totale sur vos demandes B2B & B2C. »",
         ctaBottom: "Réserver ma place parmi les 100 premiers →",
     },
     {
@@ -70,11 +70,11 @@ const CAMPAIGNS = [
         secLeftTitle: "Votre équipe d'ingénierie valorisée",
         secLeftDesc: "Une fiche dédiée haute crédibilité mettant en avant vos références, logiciels BIM et spécialités fluides.",
         secImgRight: "https://www.gainable.fr/images/email-bet-hero-wide.jpg?v=3",
-        secRightTitle: "Contact direct 0 % commission",
-        secRightDesc: "Téléphone, site web et demande d'étude en accès direct pour nouer des collaborations durables.",
+        secRightTitle: "Contact en clair & Exclusivité 100 %",
+        secRightDesc: "Aucun cryptage de vos coordonnées, aucune revente de leads et 0 % commission : vos demandes B2B et B2C vous reviennent en exclusivité.",
         ctaTop: "Inscrire mon Bureau d'Études gratuitement (Sans CB)",
         h2White: "Un partenariat gagnant pour <span style=\"color:#D59B2B;\">booster votre notoriété nationale</span>",
-        leadParagraph: "Madame, Monsieur,<br/>Contrairement aux plateformes généralistes, <strong>Gainable.fr</strong> fédère exclusivement les acteurs exigeants du froid et du génie climatique. Votre bureau d'études gagne une <strong>visibilité d'envergure nationale</strong> auprès des <strong>architectes, maîtres d'œuvre, promoteurs, syndics et installateurs CVC</strong> qui recherchent un partenaire d'ingénierie fiable.",
+        leadParagraph: "Madame, Monsieur,<br/>Contrairement aux plateformes de mise en relation classiques, <strong>Gainable.fr</strong> a un seul objectif : <strong>booster votre visibilité et devenir la référence du CVC pour la mise en relation directe B2B et B2C</strong>. Aucune commission, aucun cryptage d'informations et aucune revente de contacts : chaque demande issue de votre fiche vous est transmise en <strong>exclusivité totale</strong>.",
         quoteText: "« Vos coordonnées et vos compétences d'ingénierie sont accessibles en direct partout en France et sur 4 pays francophones. Rejoignez les 100 premiers cabinets intégralement offerts sans CB. »",
         ctaBottom: "Activer ma visibilité nationale — Offre 100 premiers →",
     },
@@ -307,9 +307,30 @@ function renderEmailHtml(c) {
                     <tr>
                         <td class="sec-pad" style="background-color: #F8FAFC; padding: 30px 36px; border-top: 1px solid #F1F5F9; border-bottom: 1px solid #F1F5F9;">
                             <h3 style="margin: 0 0 18px 0; font-family: 'Montserrat', Arial, sans-serif; font-size: 18px; font-weight: 700; color: #1F2D3D;">
-                                Inclus gratuitement pour les <span style="color: #D59B2B;">100 premiers Bureaux d'Études</span> :
+                                Vos avantages exclusifs <span style="color: #D59B2B;">(100 premiers Bureaux d'Études)</span> :
                             </h3>
 
+                            <!-- Avantage 1 : Zéro commission, zéro cryptage, zéro revente, exclusivité B2B & B2C -->
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFFFFF; border: 2px solid #D59B2B; border-radius: 12px; margin-bottom: 11px; box-shadow: 0 4px 12px rgba(213, 155, 43, 0.10);">
+                                <tr>
+                                    <td style="padding: 16px 18px;">
+                                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                                            <tr>
+                                                <td width="18" valign="top" style="padding-top: 5px;"><div style="width: 9px; height: 9px; border-radius: 50%; background-color: #D59B2B;"></div></td>
+                                                <td>
+                                                    <div style="font-size: 14.5px; font-weight: 700; color: #1F2D3D; margin-bottom: 5px;">Zéro commission, aucun cryptage &amp; exclusivité totale des contacts</div>
+                                                    <div style="font-size: 13px; line-height: 1.6; color: #475569;">
+                                                        <strong>Aucune commission</strong> sur vos études, <strong>aucun cryptage ni masquage de vos informations</strong> (téléphone, email et site web affichés en clair) et <strong>aucune revente de contacts</strong> : vous bénéficiez d'une <strong>exclusivité totale sur chaque demande reçue</strong>.<br />
+                                                        <span style="color: #1F2D3D; font-weight: 700;">Notre seul objectif :</span> booster votre visibilité et faire de <strong>Gainable.fr la référence du CVC</strong> pour la mise en relation directe <strong>B2B et B2C</strong>.
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- Avantage 2 : Visibilité nationale & internationale -->
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; margin-bottom: 11px;">
                                 <tr>
                                     <td style="padding: 15px 18px;">
@@ -328,6 +349,7 @@ function renderEmailHtml(c) {
                                 </tr>
                             </table>
 
+                            <!-- Avantage 3 : 120 articles SEO -->
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; margin-bottom: 11px;">
                                 <tr>
                                     <td style="padding: 15px 18px;">
@@ -346,6 +368,7 @@ function renderEmailHtml(c) {
                                 </tr>
                             </table>
 
+                            <!-- Avantage 4 : Adhésion 100 % offerte sans CB -->
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;">
                                 <tr>
                                     <td style="padding: 15px 18px;">
@@ -355,7 +378,7 @@ function renderEmailHtml(c) {
                                                 <td>
                                                     <div style="font-size: 14px; font-weight: 700; color: #1F2D3D; margin-bottom: 4px;">Adhésion 100 % offerte sans demande de Carte Bancaire</div>
                                                     <div style="font-size: 13px; line-height: 1.55; color: #64748B;">
-                                                        Aucune CB requise, zéro engagement financier et mise en relation B2B directe avec les architectes, promoteurs, syndics et entreprises CVC (0 % commission).
+                                                        Inscription immédiate sans aucun moyen de paiement requis ni engagement financier, réservée aux <strong>100 premières entreprises</strong> inscrites.
                                                     </div>
                                                 </td>
                                             </tr>
