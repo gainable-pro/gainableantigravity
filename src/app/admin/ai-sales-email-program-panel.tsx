@@ -25,6 +25,7 @@ export function AiSalesEmailProgramPanel() {
     const [videoMode, setVideoMode] = useState<"short" | "presentation">("short");
     const [htmlCache, setHtmlCache] = useState<Record<string, { htmlShort30s: string; htmlFull1m: string }>>({});
     const [loadingHtml, setLoadingHtml] = useState(false);
+    const [togglingCloud, setTogglingCloud] = useState(false);
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [modalHtmlEmail, setModalHtmlEmail] = useState<{
         title: string;
@@ -134,8 +135,83 @@ export function AiSalesEmailProgramPanel() {
         ctrPercent: 0,
     };
 
+    const cloudAutopilot = data?.cloudAutopilot || {
+        enabled: true,
+        verifiedDomains: [],
+        warmupPhase: "Chauffage progressif anti-spam",
+        perDomainDailyCap: 220,
+        dailyTotalCap: 660,
+        sentToday: 0,
+        totalSentByCloud: 0,
+    };
+
+    const handleToggleCloudAutopilot = async () => {
+        setTogglingCloud(true);
+        try {
+            const nextState = !cloudAutopilot.enabled;
+            const res = await fetch("/api/admin/ai-sales/email-program", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ enabled: nextState }),
+            });
+            if (res.ok) {
+                await loadProgramData();
+            }
+        } catch {}
+        setTogglingCloud(false);
+    };
+
     return (
         <div className="space-y-6">
+            {/* CLOUD AUTOPILOT BANNER (100% WEB — WORKS EVEN WHEN PC IS OFF) */}
+            <div
+                className={`rounded-xl p-4 border flex flex-wrap items-center justify-between gap-4 ${
+                    cloudAutopilot.enabled
+                        ? "bg-emerald-950/30 border-emerald-500/40"
+                        : "bg-amber-950/30 border-amber-500/40"
+                }`}
+            >
+                <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-extrabold text-white">
+                            ☁️ Pilote Automatique Cloud 24h/24 (Fonctionne PC Éteint / Fermé) :
+                        </span>
+                        <Badge
+                            className={
+                                cloudAutopilot.enabled
+                                    ? "bg-emerald-500 text-slate-950 font-extrabold"
+                                    : "bg-amber-500 text-slate-950 font-extrabold"
+                            }
+                        >
+                            {cloudAutopilot.enabled ? "✅ ACTIF SUR SERVEUR WEB" : "⏸️ EN PAUSE"}
+                        </Badge>
+                    </div>
+                    <div className="text-xs text-slate-300 leading-relaxed">
+                        Envoi étalé automatiquement 6 fois par jour (08h15 → 18h15) depuis le Cloud Vercel + Supabase avec{" "}
+                        <strong className="text-amber-300">{cloudAutopilot.warmupPhase}</strong> • Plafond anti-spam actuel :{" "}
+                        <strong className="text-emerald-300">
+                            {cloudAutopilot.sentToday} / {cloudAutopilot.dailyTotalCap} emails/jour
+                        </strong>{" "}
+                        sur vos domaines vérifiés ({(cloudAutopilot.verifiedDomains || []).join(", ") || "en détection"}).
+                    </div>
+                </div>
+
+                <Button
+                    size="sm"
+                    disabled={togglingCloud}
+                    onClick={handleToggleCloudAutopilot}
+                    className={
+                        cloudAutopilot.enabled
+                            ? "bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold text-xs"
+                            : "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs"
+                    }
+                >
+                    {cloudAutopilot.enabled
+                        ? "⏸️ Mettre en pause le Pilote Cloud"
+                        : "▶️ Réactiver le Pilote Cloud (PC Éteint)"}
+                </Button>
+            </div>
+
             {/* TOP 4 KPI CARDS */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -306,9 +382,16 @@ export function AiSalesEmailProgramPanel() {
                                     <span className="text-xs font-bold text-amber-300">
                                         {tpl.flag} {tpl.brandName}
                                     </span>
-                                    <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]">
-                                        🖱️ {tpl.clicksCount || 0} clic(s)
-                                    </Badge>
+                                    <div className="flex items-center gap-1.5">
+                                        {(tpl.sentCount || 0) > 0 && (
+                                            <Badge className="bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px]">
+                                                ✉️ {tpl.sentCount}
+                                            </Badge>
+                                        )}
+                                        <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]">
+                                            🖱️ {tpl.clicksCount || 0} clic(s)
+                                        </Badge>
+                                    </div>
                                 </div>
 
                                 <div className="text-xs font-bold text-white leading-snug">

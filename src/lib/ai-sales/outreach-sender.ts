@@ -1,4 +1,36 @@
 import { Resend } from "resend";
+import { prisma } from "@/lib/prisma";
+
+export function computeWarmupPerDomainCap(isoDate: string): {
+    perDomainDaily: number;
+    phaseLabel: string;
+} {
+    if (isoDate <= "2026-12-20") {
+        return { perDomainDaily: 220, phaseLabel: "Chauffage Semaine 1 (220/domaine/jour)" };
+    }
+    if (isoDate <= "2026-12-27") {
+        return { perDomainDaily: 380, phaseLabel: "Chauffage Semaine 2 (380/domaine/jour)" };
+    }
+    if (isoDate <= "2027-01-04") {
+        return { perDomainDaily: 550, phaseLabel: "Chauffage Semaine 3 (550/domaine/jour)" };
+    }
+    if (isoDate <= "2027-01-18") {
+        return { perDomainDaily: 850, phaseLabel: "Montée en puissance Janvier (850/domaine/jour)" };
+    }
+    return { perDomainDaily: 1250, phaseLabel: "Pleine cadence Hiver (1 250/domaine/jour)" };
+}
+
+export async function isCloudAutopilotEnabled(): Promise<boolean> {
+    const frBrand = await prisma.aiSalesBrand.findUnique({
+        where: { slug: "gainable-fr" },
+        select: { toneRules: true },
+    });
+    const rules = (frBrand?.toneRules as Record<string, any>) || {};
+    if (typeof rules.cloudProgramAutopilot === "boolean") {
+        return rules.cloudProgramAutopilot;
+    }
+    return true;
+}
 
 const PROTECTED_PRIMARY_DOMAINS = new Set([
     "gainable.fr",

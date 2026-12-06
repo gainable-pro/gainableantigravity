@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { ensureAiSalesSeeded, resolveStrictBrandIdentity } from "@/lib/ai-sales/market-playbooks";
+import {
+    getVerifiedOutreachDomains,
+    computeWarmupPerDomainCap,
+    isCloudAutopilotEnabled,
+} from "@/lib/ai-sales/outreach-sender";
 import { buildProMarketingEmailHtml } from "@/lib/ai-sales/pro-html-email-template";
 import { buildAll220ProgramMetadata, GeneratedProgramTemplateItem } from "@/lib/ai-sales/full-22-weeks-program";
 
@@ -81,6 +86,10 @@ export async function GET(req: NextRequest) {
             clickRunsTodayCount,
             hotCompanies,
             companyClickSumAgg,
+            programSentGroups,
+            programSentToday,
+            autopilotEnabled,
+            verifiedDomains,
         ] = await Promise.all([
             prisma.aiSalesOutreachDraft.findMany({
                 where: { channel: "EMAIL" },
@@ -136,7 +145,29 @@ export async function GET(req: NextRequest) {
             prisma.aiSalesCompany.aggregate({
                 _sum: { videoClickCount: true },
             }),
+            prisma.aiSalesAgentRun.groupBy({
+                by: ["brandSlug"],
+                where: { toolsUsed: { has: "cloud_email_program" } },
+                _count: { _all: true },
+            }),
+            prisma.aiSalesAgentRun.count({
+                where: {
+                    toolsUsed: { has: "cloud_email_program" },
+                    createdAt: { gte: startOfToday },
+                },
+            }),
+            isCloudAutopilotEnabled(),
+            getVerifiedOutreachDomains(),
         ]);
+
+        const sentByTemplate: Record<string, number> = {};
+        let totalProgramSent = 0;
+        for (const g of programSentGroups) {
+            if (g.brandSlug) {
+                sentByTemplate[g.brandSlug] = g._count._all;
+                totalProgramSent += g._count._all;
+            }
+        }
 
         const clicksBySrc: Record<string, number> = {};
         for (const r of clickLogRuns) {
@@ -175,24 +206,37 @@ export async function GET(req: NextRequest) {
                 htmlShort30s: preRendered?.htmlShort30s || null,
                 htmlFull1m: preRendered?.htmlFull1m || null,
                 clicksCount: templateClicks,
+                sentCount: sentByTemplate[tpl.id] || 0,
             };
         });
 
         const totalCompanyClicks = companyClickSumAgg._sum.videoClickCount || 0;
         const totalClicksCombined = Math.max(clickRunsCountAll, totalCompanyClicks);
         const sentOnly = draftsList.filter((d) => d.humanStatus === "SENT");
+        const totalSentCombined = sentOnly.length + totalProgramSent;
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const warmupInfo = computeWarmupPerDomainCap(todayIso);
 
         return NextResponse.json({
+            cloudAutopilot: {
+                enabled: autopilotEnabled,
+                verifiedDomains,
+                warmupPhase: warmupInfo.phaseLabel,
+                perDomainDailyCap: warmupInfo.perDomainDaily,
+                dailyTotalCap: verifiedDomains.length * warmupInfo.perDomainDaily,
+                sentToday: programSentToday,
+                totalSentByCloud: totalProgramSent,
+            },
             templates,
             analytics: {
                 totalClicks: totalClicksCombined,
                 clicksToday: clickRunsTodayCount,
                 hotCompaniesCount: hotCompanies.length,
-                sentEmailsCount: sentOnly.length,
+                sentEmailsCount: totalSentCombined,
                 draftsPreparedCount: draftsList.length,
                 ctrPercent:
-                    sentOnly.length > 0
-                        ? Number(((hotCompanies.length / sentOnly.length) * 100).toFixed(1))
+                    totalSentCombined > 0
+                        ? Number(((hotCompanies.length / totalSentCombined) * 100).toFixed(1))
                         : 0,
             },
             hotCompanies,
@@ -224,6 +268,39 @@ export async function GET(req: NextRequest) {
         console.error("[AI Sales Email Program API]", e);
         return NextResponse.json(
             { message: e?.message || "Erreur chargement programme emails HTML" },
+            { status: 500 }
+        );
+    }
+}
+
+export async function POST(req: NextRequest) {
+    const admin = await verifyAdmin();
+    if (!admin) return unauthorized();
+
+    try {
+        await ensureAiSalesSeeded();
+        const body = await req.json().catch(() => ({}));
+        if (typeof body.enabled === "boolean") {
+            const existing = await prisma.aiSalesBrand.findUnique({
+                where: { slug: "gainable-fr" },
+                select: { toneRules: true },
+            });
+            const prevRules = (existing?.toneRules as Record<string, any>) || {};
+            await prisma.aiSalesBrand.update({
+                where: { slug: "gainable-fr" },
+                data: {
+                    toneRules: {
+                        ...prevRules,
+                        cloudProgramAutopilot: body.enabled,
+                    },
+                },
+            });
+            return NextResponse.json({ ok: true, enabled: body.enabled });
+        }
+        return NextResponse.json({ message: "Paramètre enabled manquant" }, { status: 400 });
+    } catch (e: any) {
+        return NextResponse.json(
+            { message: e?.message || "Erreur mise à jour Pilote Cloud" },
             { status: 500 }
         );
     }
