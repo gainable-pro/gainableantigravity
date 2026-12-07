@@ -111,12 +111,17 @@ export default function CommercialCvcCampaignsPage() {
     } | null>(null);
     const [loadingPreview, setLoadingPreview] = useState(false);
 
-    // 1-Click Open/Create CRM Fiche Modal (for closing the sale)
+    // 2-Step Prospection -> Attribution Modal (opening NEVER attributes the fiche!)
     const [claimingCompany, setClaimingCompany] = useState<HotCvcCompany | null>(null);
     const [claimContactName, setClaimContactName] = useState("");
     const [claimPhone, setClaimPhone] = useState("");
-    const [claimStatus, setClaimStatus] = useState<"INTERESSE" | "CONTACTE">("INTERESSE");
+    const [callOutcome, setCallOutcome] = useState<
+        "" | "NO_ANSWER" | "REFUSED" | "VOICEMAIL" | "RDV_BOOKED" | "READY_CLOSING"
+    >("");
+    const [claimDateRdv, setClaimDateRdv] = useState("");
+    const [claimHeureRdv, setClaimHeureRdv] = useState("");
     const [claimNotes, setClaimNotes] = useState("");
+    const [confirmedRealCall, setConfirmedRealCall] = useState(false);
     const [submittingClaim, setSubmittingClaim] = useState(false);
     const [claimError, setClaimError] = useState("");
 
@@ -185,21 +190,61 @@ export default function CommercialCvcCampaignsPage() {
             router.push(`/commercial/prospects/${c.prospectId}`);
             return;
         }
+        // Step 1: Open in pure read-only Prospection mode (does NOT lock or attribute the fiche!)
         setClaimingCompany(c);
-        setClaimContactName(c.managerName || "Direction / Gérant");
+        setClaimContactName(c.managerName || "");
         setClaimPhone(c.phone || "");
-        setClaimStatus("INTERESSE");
-        setClaimNotes(
-            `Prospect chaud ayant cliqué sur la campagne CVC (${c.lastCampaign} -> ${c.lastTargetKey}). Appel à chaud.`
-        );
+        setCallOutcome("");
+        setClaimDateRdv("");
+        setClaimHeureRdv("");
+        setClaimNotes("");
+        setConfirmedRealCall(false);
         setClaimError("");
     };
 
     const handleCreateAndOpenFiche = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!claimingCompany) return;
-        setSubmittingClaim(true);
         setClaimError("");
+
+        if (!callOutcome || callOutcome === "NO_ANSWER" || callOutcome === "REFUSED") {
+            setClaimError(
+                "Étape de prospection obligatoire : une fiche ne peut être attribuée que si vous avez réellement eu un contact téléphonique (message vocal laissé, RDV fixé ou accord verbal). Sans contact ou en cas de refus, fermez simplement la fenêtre pour laisser la fiche libre."
+            );
+            return;
+        }
+
+        if (!confirmedRealCall) {
+            setClaimError(
+                "Veuillez cocher la case confirmant que vous avez bien appelé l'entreprise par téléphone avant de vous attribuer la fiche."
+            );
+            return;
+        }
+
+        if (claimNotes.trim().length < 8) {
+            setClaimError(
+                "Veuillez saisir un court compte-rendu réel de votre appel (minimum 8 caractères) avant l'attribution."
+            );
+            return;
+        }
+
+        if (callOutcome === "RDV_BOOKED" && (!claimDateRdv || !claimHeureRdv)) {
+            setClaimError("Veuillez renseigner la date et l'heure du RDV / rappel convenu avec le prospect.");
+            return;
+        }
+
+        const computedStatus: "INTERESSE" | "CONTACTE" =
+            callOutcome === "VOICEMAIL" ? "CONTACTE" : "INTERESSE";
+        const outcomeLabel =
+            callOutcome === "VOICEMAIL"
+                ? "[🎙️ Message vocal personnalisé laissé]"
+                : callOutcome === "RDV_BOOKED"
+                  ? "[📅 Échange dirigeant — RDV Démo / Rappel fixé]"
+                  : "[🔥 Échange dirigeant — Prêt pour closing / lien Stripe]";
+
+        const fullComment = `${outcomeLabel} Campagne ${claimingCompany.lastCampaign} (clic: ${claimingCompany.lastTargetKey}) — Notes : ${claimNotes.trim()}`;
+
+        setSubmittingClaim(true);
 
         try {
             const res = await fetch("/api/commercial/prospects", {
@@ -207,25 +252,29 @@ export default function CommercialCvcCampaignsPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     nomEntreprise: claimingCompany.name,
-                    nomContact: claimContactName.trim() || "Direction",
+                    nomContact: claimContactName.trim() || claimingCompany.managerName || "Direction",
                     prenomContact: "",
                     email: claimingCompany.email || "",
                     telephone: claimPhone.trim() || claimingCompany.phone || "",
-                    ville: claimingCompany.city || "",
-                    codePostal: claimingCompany.postalCode || "",
+                    adresse: [claimingCompany.postalCode, claimingCompany.city, claimingCompany.countryCode]
+                        .filter(Boolean)
+                        .join(" "),
                     siteWeb: claimingCompany.websiteUrl || "",
-                    status: claimStatus,
-                    notes: claimNotes,
+                    status: computedStatus,
+                    commentaire: fullComment,
+                    dateRdv: claimDateRdv || null,
+                    heureRdv: claimHeureRdv || null,
+                    noteRdv: claimNotes.trim(),
                 }),
             });
             const data = await res.json();
             if (res.ok && data.prospect?.id) {
                 router.push(`/commercial/prospects/${data.prospect.id}`);
             } else {
-                setClaimError(data.message || "Impossible de créer la fiche prospect.");
+                setClaimError(data.message || "Impossible d'attribuer la fiche prospect.");
             }
         } catch {
-            setClaimError("Erreur réseau lors de la création de la fiche.");
+            setClaimError("Erreur réseau lors de l'attribution de la fiche.");
         } finally {
             setSubmittingClaim(false);
         }
@@ -426,7 +475,7 @@ export default function CommercialCvcCampaignsPage() {
                                 Entreprises CVC ayant cliqué dans les campagnes (Appels prioritaires à chaud)
                             </h2>
                             <p className="text-xs text-slate-400">
-                                Appelez le dirigeant pendant que la vidéo Gainable.fr est fraîche dans son esprit, puis cliquez sur <strong>« Accéder à la fiche &amp; Clôturer »</strong> pour générer le lien de paiement Stripe.
+                                <strong>Étape 1 :</strong> Cliquez sur <strong>« Prospecter la société »</strong> pour voir ses infos et l&apos;appeler à chaud <em>(l&apos;ouverture n&apos;attribue pas la fiche)</em> • <strong>Étape 2 :</strong> Validez le compte-rendu réel de votre appel pour vous attribuer la fiche (40j) et générer le lien Stripe.
                             </p>
                         </div>
 
@@ -607,8 +656,8 @@ export default function CommercialCvcCampaignsPage() {
                                                             onClick={() => openClaimModal(c)}
                                                             className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs"
                                                         >
-                                                            <Phone className="h-3.5 w-3.5 mr-1.5" />
-                                                            Accéder à la fiche &amp; Clôturer
+                                                            <Eye className="h-3.5 w-3.5 mr-1.5" />
+                                                            Prospecter la société
                                                         </Button>
                                                     )}
                                                 </td>
@@ -716,21 +765,25 @@ export default function CommercialCvcCampaignsPage() {
                 </div>
             )}
 
-            {/* MODAL 1 : CRÉER / ACCÉDER À LA FICHE PROSPECT POUR CLÔTURER LA VENTE */}
+            {/* MODAL 1 : ÉTAPE 1 PROSPECTION LIBRE (SANS ATTRIBUTION) -> ÉTAPE 2 QUALIFICATION D'APPEL OBLIGATOIRE AVANT ATTRIBUTION */}
             {claimingCompany && (
-                <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-                        <div className="flex items-start justify-between">
+                <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+                    <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-6">
+                        <div className="flex items-start justify-between gap-3">
                             <div>
-                                <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600">
-                                    🔥 Appel à chaud &amp; Ouverture Fiche Closing
-                                </span>
-                                <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[11px] font-extrabold text-blue-700">
+                                    🟢 ÉTAPE 1 : MODE PROSPECTION LIBRE (Fiche non attribuée tant que l&apos;appel n&apos;est pas validé)
+                                </div>
+                                <h3 className="text-lg font-extrabold text-slate-900 mt-1.5">
                                     {claimingCompany.name}
                                 </h3>
                                 <p className="text-xs text-slate-500">
-                                    {claimingCompany.city || ""} ({claimingCompany.countryCode}) •{" "}
-                                    {claimingCompany.email}
+                                    {claimingCompany.postalCode || ""} {claimingCompany.city || ""} (
+                                    {claimingCompany.countryCode})
+                                    {claimingCompany.email ? ` • ${claimingCompany.email}` : ""}
+                                    {claimingCompany.googleRating
+                                        ? ` • ⭐ ${claimingCompany.googleRating}/5 (${claimingCompany.googleReviewsCount} avis)`
+                                        : ""}
                                 </p>
                             </div>
                             <button
@@ -742,78 +795,206 @@ export default function CommercialCvcCampaignsPage() {
                             </button>
                         </div>
 
-                        {claimingCompany.phone && (
-                            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
-                                <div className="text-xs text-amber-900 font-semibold">
-                                    1. Appelez l&apos;entreprise en direct :
+                        {/* BLOC ÉTAPE 1 : CONSULTER LE SITE / GOOGLE & APPELER À CHAUD */}
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                                    1. Préparer &amp; Appeler le dirigeant à chaud
                                 </div>
-                                <a
-                                    href={`tel:${claimingCompany.phone}`}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D59B2B] text-white font-extrabold text-sm shadow"
-                                >
-                                    <Phone className="h-4 w-4" />
-                                    {claimingCompany.phone}
-                                </a>
-                            </div>
-                        )}
-
-                        <form onSubmit={handleCreateAndOpenFiche} className="space-y-3">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Nom de votre interlocuteur
-                                </label>
-                                <Input
-                                    value={claimContactName}
-                                    onChange={(e) => setClaimContactName(e.target.value)}
-                                    required
-                                    className="text-sm"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        Téléphone
-                                    </label>
-                                    <Input
-                                        value={claimPhone}
-                                        onChange={(e) => setClaimPhone(e.target.value)}
-                                        placeholder="06..."
-                                        className="text-sm"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        Statut suite à votre appel
-                                    </label>
-                                    <select
-                                        value={claimStatus}
-                                        onChange={(e) =>
-                                            setClaimStatus(e.target.value as "INTERESSE" | "CONTACTE")
-                                        }
-                                        className="w-full h-10 rounded-md border border-slate-300 px-3 text-xs font-bold text-slate-900"
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {claimingCompany.websiteUrl && (
+                                        <a
+                                            href={claimingCompany.websiteUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                                        >
+                                            <Globe className="h-3.5 w-3.5 text-blue-600" />
+                                            Voir son site web
+                                        </a>
+                                    )}
+                                    <a
+                                        href={`https://www.google.com/search?q=${encodeURIComponent(
+                                            `${claimingCompany.name} ${claimingCompany.city || ""}`
+                                        )}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100"
                                     >
-                                        <option value="INTERESSE">
-                                            🔥 Intéressé (Prêt pour lien Stripe / Démo)
-                                        </option>
-                                        <option value="CONTACTE">
-                                            📞 Contacté / Message vocal laissé
-                                        </option>
-                                    </select>
+                                        <Search className="h-3.5 w-3.5 text-amber-600" />
+                                        Vérifier sur Google
+                                    </a>
                                 </div>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Notes d&apos;appel
-                                </label>
-                                <textarea
-                                    rows={2}
-                                    value={claimNotes}
-                                    onChange={(e) => setClaimNotes(e.target.value)}
-                                    className="w-full rounded-md border border-slate-300 p-2 text-xs text-slate-800"
-                                />
+                            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div className="text-xs text-amber-950">
+                                    <div className="font-bold">
+                                        Intérêt détecté :{" "}
+                                        {TARGET_LABELS[claimingCompany.lastTargetKey]?.label ||
+                                            "Clic email CVC"}
+                                    </div>
+                                    <div className="text-[11px] text-amber-800 mt-0.5">
+                                        Accroche conseillée :{" "}
+                                        <em>
+                                            « Bonjour, je vous appelle suite à notre présentation
+                                            Gainable.fr pour les spécialistes du gainable et du VRV sur{" "}
+                                            {claimingCompany.city || "votre secteur"}... »
+                                        </em>
+                                    </div>
+                                </div>
+                                {claimingCompany.phone && (
+                                    <a
+                                        href={`tel:${claimingCompany.phone}`}
+                                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D59B2B] hover:bg-[#b88622] text-white font-extrabold text-sm shadow shrink-0"
+                                    >
+                                        <Phone className="h-4 w-4" />
+                                        {claimingCompany.phone}
+                                    </a>
+                                )}
                             </div>
+                        </div>
+
+                        {/* BLOC ÉTAPE 2 : QUALIFICATION OBLIGATOIRE DE L'APPEL AVANT ATTRIBUTION */}
+                        <form onSubmit={handleCreateAndOpenFiche} className="space-y-3 pt-1">
+                            <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                                2. Résultat réel de votre appel (obligatoire pour attribuer la fiche)
+                            </div>
+
+                            <div>
+                                <select
+                                    value={callOutcome}
+                                    onChange={(e) =>
+                                        setCallOutcome(
+                                            e.target.value as
+                                                | ""
+                                                | "NO_ANSWER"
+                                                | "REFUSED"
+                                                | "VOICEMAIL"
+                                                | "RDV_BOOKED"
+                                                | "READY_CLOSING"
+                                        )
+                                    }
+                                    className="w-full h-10 rounded-md border border-slate-300 px-3 text-xs font-bold text-slate-900 bg-white"
+                                >
+                                    <option value="">
+                                        — Choisissez le résultat de votre appel téléphonique —
+                                    </option>
+                                    <option value="NO_ANSWER">
+                                        📵 Pas de réponse / Messagerie pleine (Ne pas attribuer — laisser libre)
+                                    </option>
+                                    <option value="REFUSED">
+                                        ❌ Refus / Pas intéressé (Ne pas attribuer à mon portefeuille)
+                                    </option>
+                                    <option value="VOICEMAIL">
+                                        🎙️ Message vocal personnalisé laissé (Attribuer en « Contacté »)
+                                    </option>
+                                    <option value="RDV_BOOKED">
+                                        📅 Échange avec le responsable — RDV Démo / Rappel fixé (Attribuer)
+                                    </option>
+                                    <option value="READY_CLOSING">
+                                        🔥 Accord verbal du dirigeant — Prêt pour lien Stripe (Attribuer &amp; Clôturer)
+                                    </option>
+                                </select>
+                            </div>
+
+                            {(callOutcome === "NO_ANSWER" || callOutcome === "REFUSED") && (
+                                <div className="p-3 rounded-lg bg-slate-100 border border-slate-300 text-xs text-slate-700">
+                                    ℹ️ Sans échange utile ou en cas de refus, cette fiche{" "}
+                                    <strong>ne vous est pas attribuée</strong> afin de ne pas bloquer la
+                                    base commune pendant 40 jours. Cliquez sur{" "}
+                                    <strong>« Fermer sans attribuer »</strong> ci-dessous.
+                                </div>
+                            )}
+
+                            {(callOutcome === "VOICEMAIL" ||
+                                callOutcome === "RDV_BOOKED" ||
+                                callOutcome === "READY_CLOSING") && (
+                                <>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                Nom de votre interlocuteur *
+                                            </label>
+                                            <Input
+                                                value={claimContactName}
+                                                onChange={(e) => setClaimContactName(e.target.value)}
+                                                placeholder="Ex: M. Martin (Gérant)"
+                                                required
+                                                className="text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                Téléphone direct vérifié
+                                            </label>
+                                            <Input
+                                                value={claimPhone}
+                                                onChange={(e) => setClaimPhone(e.target.value)}
+                                                placeholder="06..."
+                                                className="text-sm"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {callOutcome === "RDV_BOOKED" && (
+                                        <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                                            <div>
+                                                <label className="block text-xs font-bold text-emerald-900 mb-1">
+                                                    Date du RDV / Rappel *
+                                                </label>
+                                                <Input
+                                                    type="date"
+                                                    value={claimDateRdv}
+                                                    onChange={(e) => setClaimDateRdv(e.target.value)}
+                                                    required
+                                                    className="text-xs bg-white"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-emerald-900 mb-1">
+                                                    Heure du RDV *
+                                                </label>
+                                                <Input
+                                                    type="time"
+                                                    value={claimHeureRdv}
+                                                    onChange={(e) => setClaimHeureRdv(e.target.value)}
+                                                    required
+                                                    className="text-xs bg-white"
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                                            Compte-rendu réel de votre appel *
+                                        </label>
+                                        <textarea
+                                            rows={2}
+                                            value={claimNotes}
+                                            onChange={(e) => setClaimNotes(e.target.value)}
+                                            placeholder="Ex: Échange avec le gérant, pose du Daikin/Airzone, intéressé par le zéro commission..."
+                                            required
+                                            className="w-full rounded-md border border-slate-300 p-2 text-xs text-slate-800"
+                                        />
+                                    </div>
+
+                                    <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer bg-amber-50/70 border border-amber-200 rounded-lg p-2.5">
+                                        <input
+                                            type="checkbox"
+                                            checked={confirmedRealCall}
+                                            onChange={(e) => setConfirmedRealCall(e.target.checked)}
+                                            className="mt-0.5 accent-emerald-600"
+                                        />
+                                        <span>
+                                            <strong>Confirmation de prospection réelle :</strong> je
+                                            confirme avoir personnellement appelé cette entreprise par
+                                            téléphone avant de demander son attribution exclusive (40j).
+                                        </span>
+                                    </label>
+                                </>
+                            )}
 
                             {claimError && (
                                 <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
@@ -821,26 +1002,30 @@ export default function CommercialCvcCampaignsPage() {
                                 </div>
                             )}
 
-                            <div className="flex justify-end gap-2 pt-2">
+                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                                 <Button
                                     type="button"
                                     variant="outline"
                                     onClick={() => setClaimingCompany(null)}
                                 >
-                                    Annuler
+                                    Fermer sans attribuer
                                 </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={submittingClaim}
-                                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                                >
-                                    {submittingClaim ? (
-                                        <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                                    ) : (
-                                        <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                                    )}
-                                    Ouvrir la fiche &amp; Générer le lien de vente →
-                                </Button>
+                                {(callOutcome === "VOICEMAIL" ||
+                                    callOutcome === "RDV_BOOKED" ||
+                                    callOutcome === "READY_CLOSING") && (
+                                    <Button
+                                        type="submit"
+                                        disabled={submittingClaim}
+                                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                    >
+                                        {submittingClaim ? (
+                                            <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                                        ) : (
+                                            <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                                        )}
+                                        Valider ma prospection &amp; M&apos;attribuer la fiche →
+                                    </Button>
+                                )}
                             </div>
                         </form>
                     </div>

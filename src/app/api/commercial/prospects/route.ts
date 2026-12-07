@@ -82,20 +82,34 @@ export async function POST(req: Request) {
         }
 
         // RÈGLE ANTI-RÉSERVATION : Obligation d'avoir réellement contacté l'entreprise par téléphone
-        // Un commercial ne peut pas s'attribuer massivement des fiches en statut "NON_CONTACTE"
-        if (user.role !== 'admin' && (!body.status || body.status === "NON_CONTACTE")) {
+        // Un commercial ne peut pas s'attribuer de nouvelles fiches en statut "NON_CONTACTE" ni en "REFUSE"
+        if (user.role !== 'admin' && (!body.status || body.status === "NON_CONTACTE" || body.status === "REFUSE")) {
             return NextResponse.json({ 
-                message: "Règle anti-réservation : Pour préserver la base commune et éviter le blocage abusif des entreprises, vous devez impérativement joindre l'entreprise par téléphone (message vocal, échange ou refus) avant de pouvoir vous attribuer la fiche dans votre CRM.",
+                message: body.status === "REFUSE"
+                    ? "Une entreprise non intéressée (Refus) n'a pas besoin d'être attribuée à votre portefeuille CRM pendant 40 jours."
+                    : "Règle anti-réservation : Vous devez impérativement effectuer votre prospection téléphonique (message vocal laissé ou échange réel) avant de pouvoir vous attribuer la fiche dans votre CRM.",
                 requiresPhoneContact: true
             }, { status: 400 });
         }
 
         const now = new Date();
+        const cleanEmail = typeof body.email === "string" && body.email.includes("@")
+            ? body.email.trim().toLowerCase()
+            : null;
+        const resolvedComment = body.commentaire || body.notes || null;
 
-        // 1. Anti-Duplicate Exclusivity Check (Vérification d'exclusivité par SIRET)
-        if (body.siret && body.siret.length >= 9) {
+        // 1. Anti-Duplicate Exclusivity Check (Vérification d'exclusivité par SIRET ou Email)
+        const orFilters: any[] = [];
+        if (body.siret && body.siret.length >= 6) {
+            orFilters.push({ siret: body.siret });
+        }
+        if (cleanEmail) {
+            orFilters.push({ email: { equals: cleanEmail, mode: "insensitive" } });
+        }
+
+        if (orFilters.length > 0) {
             const existingProspect = await prisma.commercialProspect.findFirst({
-                where: { siret: body.siret },
+                where: { OR: orFilters },
                 include: { 
                     commercial: { include: { commercialProfile: true } },
                     sales: true
@@ -106,30 +120,27 @@ export async function POST(req: Request) {
                 const expiry = computeProspectExpiry(existingProspect);
 
                 // Si la fiche a dépassé les 40 jours sans vente conclue, l'exclusivité est annulée !
-                // La fiche se remet dans la base et peut être réattribuée au nouveau commercial qui appelle.
                 if (expiry.isExpired && !expiry.isSold) {
                     await prisma.commercialProspect.delete({
                         where: { id: existingProspect.id }
                     });
-                    console.log(`[Re-attribution] Fiche SIRET ${body.siret} expirée (> 40j sans vente de ${existingProspect.commercial.email}), réattribuée à ${user.email}`);
                 } else if (existingProspect.commercialId !== user.id) {
                     const ownerName = existingProspect.commercial.commercialProfile?.nom || existingProspect.commercial.email;
                     return NextResponse.json({ 
-                        message: `Exclusivité Commerciale : Cette entreprise (${body.nomEntreprise}) est actuellement attribuée à ${ownerName}. Il lui reste ${expiry.daysRemaining} jour(s) pour conclure la vente (chrono 40j). Au-delà, la fiche sera automatiquement libérée.`,
+                        message: `Exclusivité Commerciale : Cette entreprise (${body.nomEntreprise}) est actuellement attribuée à ${ownerName}. Il lui reste ${expiry.daysRemaining} jour(s) pour conclure la vente (chrono 40j).`,
                         isLocked: true,
                         assignedTo: ownerName,
                         daysRemaining: expiry.daysRemaining
                     }, { status: 409 });
                 } else {
-                    // Si le prospect appartient déjà à ce commercial, on met à jour sa fiche
                     const updatedProspect = await prisma.commercialProspect.update({
                         where: { id: existingProspect.id },
                         data: {
-                            email: body.email || existingProspect.email,
+                            email: cleanEmail || existingProspect.email,
                             telephone: body.telephone || existingProspect.telephone,
                             siteWeb: body.siteWeb || existingProspect.siteWeb,
                             status: body.status || existingProspect.status,
-                            commentaire: body.commentaire || existingProspect.commentaire,
+                            commentaire: resolvedComment || existingProspect.commentaire,
                             dateRdv: body.dateRdv ? new Date(body.dateRdv) : existingProspect.dateRdv,
                             heureRdv: body.heureRdv !== undefined ? body.heureRdv : existingProspect.heureRdv,
                             noteRdv: body.noteRdv !== undefined ? body.noteRdv : existingProspect.noteRdv
@@ -147,13 +158,13 @@ export async function POST(req: Request) {
                 nomEntreprise: body.nomEntreprise,
                 nomContact: body.nomContact,
                 prenomContact: body.prenomContact || null,
-                email: body.email || null,
+                email: cleanEmail,
                 telephone: body.telephone || null,
                 siret: body.siret || null,
                 adresse: body.adresse || null,
                 siteWeb: body.siteWeb || null,
                 status: body.status || "CONTACTE",
-                commentaire: body.commentaire || null,
+                commentaire: resolvedComment,
                 dateRdv: body.dateRdv ? new Date(body.dateRdv) : null,
                 heureRdv: body.heureRdv || null,
                 noteRdv: body.noteRdv || null,
