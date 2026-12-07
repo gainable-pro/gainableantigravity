@@ -10,6 +10,7 @@ import slugify from "slugify";
 
 import { getJwtSecret } from "@/lib/jwt-secret";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { buildExpertFallbackSeoArticle } from "@/lib/seo-article-fallback";
 
 async function getUserIdFromToken() {
     const cookieStore = await cookies();
@@ -196,35 +197,44 @@ export async function POST(req: Request) {
         }
         `;
 
-        console.log("AI Generation: Sending request to OpenAI...");
-        const completion = await openai.chat.completions.create({
-            model: "gpt-4o",
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: `Rédige un article expert et unique sur le sujet : "${topic}". Assure-toi que le contenu est parfaitement adapté à la ville cible mentionnée.` }
-            ],
-            response_format: { type: "json_object" },
-            temperature: 0.9,
-        });
-        console.log("AI Generation: OpenAI response received");
+        try {
+            console.log("AI Generation: Sending request to OpenAI...");
+            const completion = await openai.chat.completions.create({
+                model: "gpt-4o",
+                messages: [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: `Rédige un article expert et unique sur le sujet : "${topic}". Assure-toi que le contenu est parfaitement adapté à la ville cible mentionnée.` }
+                ],
+                response_format: { type: "json_object" },
+                temperature: 0.9,
+            });
+            console.log("AI Generation: OpenAI response received");
 
-        const content = completion.choices[0].message.content;
+            const content = completion.choices[0].message.content;
 
-        if (!content) {
-            console.error("AI Generation: No content in response");
-            throw new Error("No content generated");
+            if (!content) {
+                throw new Error("No content generated");
+            }
+
+            const parsedContent = JSON.parse(content);
+            parsedContent.imageUrl = "";
+            return NextResponse.json(parsedContent);
+        } catch (openAiErr: any) {
+            console.warn("[AI Article Gen] OpenAI unavailable/quota reached — using built-in Expert SEO fallback:", openAiErr?.status || openAiErr?.message);
+            const fallbackArticle = buildExpertFallbackSeoArticle({
+                topic,
+                companyName: expert.nom_entreprise,
+                baseCity: ville,
+                expertType: expert.expert_type || "cvc_climatisation",
+            });
+            return NextResponse.json(fallbackArticle);
         }
-
-        const parsedContent = JSON.parse(content);
-        console.log("AI Generation: Content parsed successfully");
-
-        // No image generation for client dashboard articles as per user instructions
-        parsedContent.imageUrl = "";
-
-        return NextResponse.json(parsedContent);
 
     } catch (error: any) {
         console.error('AI Generation Error:', error);
-        return NextResponse.json({ error: error.message || 'Erreur lors de la génération IA' }, { status: 500 });
+        return NextResponse.json(
+            { error: "Le générateur IA est momentanément très sollicité. Veuillez réessayer dans quelques secondes." },
+            { status: 500 }
+        );
     }
 }

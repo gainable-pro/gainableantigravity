@@ -72,31 +72,51 @@ Please generate an optimized Meta Title and Meta Description.
 Focus on "Climatisation Réversible", "Gainable", and the city.
 Mention "Vérifié Gainable.fr" in the description if possible within limits.`;
 
-        const completion = await openai.chat.completions.create({
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: userPrompt }
-            ],
-            model: "gpt-4-turbo-preview", // or gpt-3.5-turbo if cost concern, but 4 is better for short copy
-            response_format: { type: "json_object" },
-        });
+        try {
+            const completion = await openai.chat.completions.create({
+                messages: [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: userPrompt }
+                ],
+                model: "gpt-4o-mini",
+                response_format: { type: "json_object" },
+            });
 
-        const result = JSON.parse(completion.choices[0].message.content || "{}");
+            const result = JSON.parse(completion.choices[0].message.content || "{}");
 
-        // Validate structure
-        if (!result.metaTitle || !result.metaDesc) {
-            throw new Error("Invalid AI response format");
+            if (!result.metaTitle || !result.metaDesc) {
+                throw new Error("Invalid AI response format");
+            }
+
+            return NextResponse.json({
+                message: "SEO Generated",
+                data: result
+            });
+        } catch (openAiErr: any) {
+            console.warn("[AI SEO Gen] OpenAI fallback triggered:", openAiErr?.status || openAiErr?.message);
+            const isDiag = expert.expert_type === "diagnostics_dpe";
+            const isBet = expert.expert_type === "bureau_detude";
+            const roleLabel = isDiag
+                ? "Diagnostic Immobilier & DPE"
+                : isBet
+                  ? "Bureau d'Études Thermiques CVC"
+                  : "Climatisation Gainable & PAC";
+            const fallbackTitle = `${expert.nom_entreprise} — ${roleLabel} à ${expert.ville}`.slice(0, 60);
+            const fallbackDesc = `${expert.nom_entreprise}, expert vérifié Gainable.fr à ${expert.ville} (${expert.code_postal || ""}) : ${roleLabel}. Contact et devis en direct, 0% commission.`.slice(0, 158);
+
+            return NextResponse.json({
+                message: "SEO Generated",
+                data: {
+                    metaTitle: fallbackTitle,
+                    metaDesc: fallbackDesc,
+                },
+            });
         }
-
-        return NextResponse.json({
-            message: "SEO Generated",
-            data: result
-        });
 
     } catch (error: any) {
         console.error("AI SEO Gen Error:", error);
         return NextResponse.json(
-            { message: `Error generating SEO: ${error?.message}` },
+            { message: "Génération SEO momentanément indisponible. Réessayez dans un instant." },
             { status: 500 }
         );
     }
