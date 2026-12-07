@@ -44,7 +44,7 @@ export const DIAG100_CAMPAIGNS: DiagCampaignItem[] = [
         heroLead:
             "Gainable.fr réunit sur une même plateforme de référence les Bureaux d'Études Thermiques, les Diagnostiqueurs Immobiliers et les Installateurs CVC. Mettez votre expertise en Diagnostic Immobilier en avant gratuitement !",
         subject:
-            "[Code DIAG100] Abonnement Premium 100 % Offert (Sans CB) aux 100 premiers Diagnostiqueurs sur {{Ville}}",
+            "[Code DIAG100] Abonnement Premium 100 % Offert (Sans CB) aux 100 premiers Diagnostiqueurs Immobiliers",
         sectionTitleHtml:
             `Mettez <span style="color:#D59B2B;">votre expertise en Diagnostic Immobilier</span> en avant sur la plateforme française des experts du bâtiment`,
         introParagraphs: [
@@ -74,9 +74,9 @@ export const DIAG100_CAMPAIGNS: DiagCampaignItem[] = [
         heroLead:
             "Bureaux d'Études • Diagnostiqueurs Immobiliers • Installateurs CVC : prenez votre place gratuitement (sans CB) parmi les 100 premières entreprises référencées.",
         subject:
-            "[Dernières places DIAG100] Votre Abonnement Premium Diagnostiqueur Offert (Sans CB) sur {{Ville}}",
+            "[Dernières places DIAG100] Votre Abonnement Premium Diagnostiqueur Immobilier Offert (Sans CB)",
         sectionTitleHtml:
-            `Derniers accès <span style="color:#D59B2B;">DIAG100</span> : 120 articles SEO, Audit IA &amp; 0 % commission sur {{Ville}}`,
+            `Derniers accès <span style="color:#D59B2B;">DIAG100</span> : 120 articles SEO, Audit IA &amp; 0 % commission sur votre secteur`,
         introParagraphs: [
             `Madame, Monsieur,\nSuite à l'ouverture cette semaine de notre rubrique dédiée aux Diagnostiqueurs Immobiliers & Auditeurs Énergétiques, les 100 accès offerts avec le code promo DIAG100 s'attribuent rapidement partout en France.`,
             `Pour rappel, ce code vous donne exactement les mêmes droits et la même puissance que notre Abonnement Premium payant (valeur 750 € HT/an), mais pour 0 € et sans aucune saisie de Carte Bancaire : fiche PRO active immédiatement, outil d'Audit SEO & analyse concurrentielle en direct, et création jusqu'à 10 articles SEO optimisés par mois (soit 120 articles/an) pour dominer Google et les Agents IA sur {{Ville}}.`,

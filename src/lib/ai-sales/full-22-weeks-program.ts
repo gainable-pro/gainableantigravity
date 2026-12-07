@@ -18,8 +18,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "fr",
         brandName: "Gainable.fr",
         recipientPoolCount: 9614,
-        sampleCompany: "Clim & Confort Pro",
-        sampleCity: "Lyon",
+        sampleCompany: "votre entreprise",
+        sampleCity: "votre secteur",
         sendHourLabel: "08h45",
     },
     {
@@ -29,8 +29,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "fr",
         brandName: "Gainable.ch",
         recipientPoolCount: 844,
-        sampleCompany: "Léman Climatisation SA",
-        sampleCity: "Lausanne",
+        sampleCompany: "votre entreprise",
+        sampleCity: "votre secteur",
         sendHourLabel: "09h00",
     },
     {
@@ -40,8 +40,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "fr",
         brandName: "Gainable.be",
         recipientPoolCount: 333,
-        sampleCompany: "Wallonie HVAC Sprl",
-        sampleCity: "Liège",
+        sampleCompany: "votre entreprise",
+        sampleCity: "votre secteur",
         sendHourLabel: "09h00",
     },
     {
@@ -51,8 +51,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "en",
         brandName: "DuctedExpert.com",
         recipientPoolCount: 1722,
-        sampleCompany: "Thames Ducted AC Ltd",
-        sampleCity: "Manchester",
+        sampleCompany: "your company",
+        sampleCity: "your service area",
         sendHourLabel: "09h15",
     },
     {
@@ -62,8 +62,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "en",
         brandName: "DuctedExpert.com",
         recipientPoolCount: 2667,
-        sampleCompany: "Maple Leaf HVAC Inc.",
-        sampleCity: "Toronto",
+        sampleCompany: "your company",
+        sampleCity: "your service area",
         sendHourLabel: "09h15",
     },
     {
@@ -73,8 +73,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "en",
         brandName: "DuctedExpert.com",
         recipientPoolCount: 1317,
-        sampleCompany: "Apex Mechanical HVAC LLC",
-        sampleCity: "Austin",
+        sampleCompany: "your company",
+        sampleCity: "your service area",
         sendHourLabel: "09h15",
     },
     {
@@ -84,8 +84,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "de",
         brandName: "DuctedExpert.com",
         recipientPoolCount: 2329,
-        sampleCompany: "Bavaria Klimatechnik GmbH",
-        sampleCity: "München",
+        sampleCompany: "Ihr Fachbetrieb",
+        sampleCity: "Ihrer Region",
         sendHourLabel: "09h00",
     },
     {
@@ -95,8 +95,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "es",
         brandName: "DuctedExpert.com",
         recipientPoolCount: 831,
-        sampleCompany: "ClimaConductos Ibérica SL",
-        sampleCity: "Madrid",
+        sampleCompany: "su empresa",
+        sampleCity: "su zona",
         sendHourLabel: "10h00",
     },
     {
@@ -106,8 +106,8 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "it",
         brandName: "DuctedExpert.com",
         recipientPoolCount: 2412,
-        sampleCompany: "TermoClima Milano Srl",
-        sampleCity: "Milano",
+        sampleCompany: "la vostra azienda",
+        sampleCity: "la vostra zona",
         sendHourLabel: "09h30",
     },
     {
@@ -117,11 +117,68 @@ export const TEN_MARKETS: ProgramMarketSpec[] = [
         lang: "fi",
         brandName: "DuctedExpert.com",
         recipientPoolCount: 294,
-        sampleCompany: "Nordic LVI & Lämpö Oy",
-        sampleCity: "Helsinki",
+        sampleCompany: "yrityksenne",
+        sampleCity: "alueellanne",
         sendHourLabel: "09h00",
     },
 ];
+
+function smoothGenericSectorGrammar(text: string, lang: string): string {
+    let out = text;
+    if (lang === "fr") {
+        out = out
+            .replace(/sur le secteur de votre secteur/gi, "sur votre secteur")
+            .replace(/le secteur de votre secteur/gi, "votre secteur")
+            .replace(/autour de votre secteur/gi, "sur votre secteur")
+            .replace(/\bà votre secteur\b/gi, "sur votre secteur")
+            .replace(/toute l'équipe votre entreprise/gi, "toute votre équipe")
+            .replace(/l'équipe votre entreprise/gi, "votre équipe")
+            .replace(/chez votre entreprise/gi, "dans votre entreprise")
+            .replace(/\bà votre entreprise\b/gi, "à votre équipe");
+    } else if (lang === "en") {
+        out = out
+            .replace(/for the your service area area/gi, "in your service area")
+            .replace(/securing your service area for/gi, "securing your local territory for")
+            .replace(/the your company team/gi, "your team")
+            .replace(/Happy New Year 2027, your company!/gi, "Happy New Year 2027 to your team!");
+    } else if (lang === "de") {
+        out = out
+            .replace(/im Raum Ihrer Region/g, "in Ihrer Region")
+            .replace(/Standort Ihrer Region/g, "Ihren Standort")
+            .replace(/für Ihr Fachbetrieb/g, "für Ihren Fachbetrieb")
+            .replace(/an Ihr Fachbetrieb/g, "an Ihren Fachbetrieb")
+            .replace(/von Ihr Fachbetrieb/g, "Ihres Fachbetriebs")
+            .replace(/bei Ihr Fachbetrieb/g, "in Ihrem Fachbetrieb");
+    } else if (lang === "es") {
+        out = out
+            .replace(/en la zona de su zona/gi, "en su zona")
+            .replace(/la zona de su zona/gi, "su zona")
+            .replace(/disponibilidad de su zona/gi, "disponibilidad en su zona")
+            .replace(/equipo de su empresa/gi, "equipo");
+    } else if (lang === "it") {
+        out = out
+            .replace(/nella zona di la vostra zona/gi, "nella vostra zona")
+            .replace(/\ba la vostra zona\b/gi, "nella vostra zona")
+            .replace(/\bsu la vostra zona\b/gi, "nella vostra zona")
+            .replace(/\bdi la vostra zona\b/gi, "della vostra zona")
+            .replace(/bloccare la vostra zona/gi, "riservare la vostra zona")
+            .replace(/\ba la vostra azienda\b/gi, "alla vostra azienda")
+            .replace(/\bdi la vostra azienda\b/gi, "della vostra azienda");
+    } else if (lang === "fi") {
+        out = out
+            .replace(/alueella alueellanne/gi, "omalla alueellanne")
+            .replace(/alueelle alueellanne/gi, "omalle alueellenne")
+            .replace(/alueelta alueellanne/gi, "omalta alueeltanne")
+            .replace(/alueen alueellanne/gi, "oman alueenne")
+            .replace(/varaa alueellanne/gi, "varaa oma alueenne")
+            .replace(/\(alueellanne\)/gi, "omalla alueellanne")
+            .replace(/yrityksen yrityksenne/gi, "yrityksenne")
+            .replace(/yritykselle yrityksenne/gi, "yrityksellenne")
+            .replace(/yrityksenne -tiimille/gi, "tiimillenne")
+            .replace(/, yrityksenne!/gi, "!");
+    }
+    return out;
+}
 
 export type PeriodKey = "dec_mid" | "dec_w3" | "dec_w4" | "jan" | "feb";
 
@@ -1446,6 +1503,8 @@ export function buildAll220ProgramMetadata(): GeneratedProgramTemplateItem[] {
                 city: m.sampleCity,
                 company: m.sampleCompany,
             });
+            const cleanSubject = smoothGenericSectorGrammar(generated.subject, m.lang);
+            const cleanBody = smoothGenericSectorGrammar(generated.body, m.lang);
 
             all.push({
                 id: `${m.countryCode.toLowerCase()}_s${String(step.stepNum).padStart(2, "0")}`,
@@ -1465,15 +1524,60 @@ export function buildAll220ProgramMetadata(): GeneratedProgramTemplateItem[] {
                 heroBadge: generated.heroBadge,
                 heroLine1: generated.heroLine1,
                 heroLine2: generated.heroLine2,
-                subject: generated.subject,
-                body: generated.body,
+                subject: cleanSubject,
+                body: cleanBody,
                 frenchMirror:
                     m.lang === "fr"
                         ? null
-                        : `[${m.flag} ${m.countryLabelFr} — Envoi #${step.stepNum}/22 (${step.dateLabelFr})] ${step.frenchSummaryAngle} | Objet traduit : « ${generated.subject} »`,
+                        : `[${m.flag} ${m.countryLabelFr} — Envoi #${step.stepNum}/22 (${step.dateLabelFr})] ${step.frenchSummaryAngle} | Objet traduit : « ${cleanSubject} »`,
             });
         }
     }
 
     return all;
+}
+
+/**
+ * Renders a personalized Subject + Body for a real recipient at send time:
+ * - Subject NEVER locks onto a fixed city/region (always uses national/sector-wide wording).
+ * - Body injects the recipient's real city ONLY if present in DB; otherwise cleanly falls back to generic sector wording (never a fake sample city like Lyon).
+ */
+export function renderPersonalizedProgramStep(params: {
+    countryCode: string;
+    stepNum: number;
+    companyName?: string | null;
+    cityName?: string | null;
+}): { subject: string; body: string } | null {
+    const m = TEN_MARKETS.find((x) => x.countryCode === params.countryCode);
+    const step = TWENTY_TWO_STEPS.find((s) => s.stepNum === params.stepNum);
+    if (!m || !step) return null;
+
+    const copyGen = step.copyByLang[m.lang];
+    const trimmedComp = (params.companyName || "").trim();
+    const shortCompForSubject =
+        trimmedComp && trimmedComp.length <= 42 ? trimmedComp : m.sampleCompany;
+    const compForBody =
+        trimmedComp && trimmedComp.length <= 68 ? trimmedComp : m.sampleCompany;
+    const trimmedCity = (params.cityName || "").trim();
+
+    // Subject is ALWAYS national/sector-neutral (never tied to a single city/region)
+    const subjectGenerated = copyGen({
+        brand: m.brandName,
+        countryCode: m.countryCode,
+        city: m.sampleCity,
+        company: shortCompForSubject,
+    });
+
+    // Body uses real recipient city if present in DB, or generic sector wording if missing
+    const bodyGenerated = copyGen({
+        brand: m.brandName,
+        countryCode: m.countryCode,
+        city: trimmedCity || m.sampleCity,
+        company: compForBody,
+    });
+
+    return {
+        subject: smoothGenericSectorGrammar(subjectGenerated.subject, m.lang),
+        body: smoothGenericSectorGrammar(bodyGenerated.body, m.lang),
+    };
 }

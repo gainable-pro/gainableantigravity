@@ -9,7 +9,10 @@ import {
     isCloudAutopilotEnabled,
 } from "@/lib/ai-sales/outreach-sender";
 import { buildProMarketingEmailHtml } from "@/lib/ai-sales/pro-html-email-template";
-import { buildAll220ProgramMetadata, TEN_MARKETS } from "@/lib/ai-sales/full-22-weeks-program";
+import {
+    buildAll220ProgramMetadata,
+    renderPersonalizedProgramStep,
+} from "@/lib/ai-sales/full-22-weeks-program";
 import {
     DIAG100_CAMPAIGNS,
     buildDiag100EmailHtml,
@@ -344,7 +347,6 @@ export async function GET(req: NextRequest) {
                 if (totalDispatchedThisRun >= runBudget) break;
                 const waveAllowance = Math.min(perWaveQuota, runBudget - totalDispatchedThisRun);
 
-                const marketSpec = TEN_MARKETS.find((m) => m.countryCode === tpl.countryCode);
                 const strictId = resolveStrictBrandIdentity(tpl.countryCode, tpl.lang);
 
                 const alreadySentRuns = await prisma.aiSalesAgentRun.findMany({
@@ -431,24 +433,15 @@ export async function GET(req: NextRequest) {
                     for (let j = 0; j < slice.length; j++) {
                         const comp = slice[j];
                         const cleanEmail = (comp.email || "").trim();
-                        const realCompany = comp.name || marketSpec?.sampleCompany || "Pro HVAC";
-                        const realCity = comp.city || marketSpec?.sampleCity || tpl.countryLabelFr;
 
-                        const personalizedSubject = marketSpec
-                            ? tpl.subject
-                                  .split(marketSpec.sampleCompany)
-                                  .join(realCompany)
-                                  .split(marketSpec.sampleCity)
-                                  .join(realCity)
-                            : tpl.subject;
-
-                        const personalizedBody = marketSpec
-                            ? tpl.body
-                                  .split(marketSpec.sampleCompany)
-                                  .join(realCompany)
-                                  .split(marketSpec.sampleCity)
-                                  .join(realCity)
-                            : tpl.body;
+                        const personalized = renderPersonalizedProgramStep({
+                            countryCode: tpl.countryCode,
+                            stepNum: tpl.stepNum,
+                            companyName: comp.name,
+                            cityName: comp.city,
+                        });
+                        const personalizedSubject = personalized?.subject || tpl.subject;
+                        const personalizedBody = personalized?.body || tpl.body;
 
                         const trackedUrl = `https://www.gainable.fr/api/ai-sales/video-click?src=${encodeURIComponent(srcTag)}&email=${encodeURIComponent(cleanEmail)}&dest=${encodeURIComponent(landingUrl)}`;
                         const unsubscribeUrl = `https://www.gainable.fr/api/desinscription?email=${encodeURIComponent(cleanEmail)}`;
