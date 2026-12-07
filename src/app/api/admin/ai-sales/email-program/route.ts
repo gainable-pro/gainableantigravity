@@ -538,6 +538,7 @@ export async function GET(req: NextRequest) {
                     "isBot",
                     "createdAt"
                 FROM "EmailCampaignClick"
+                WHERE "isBot" = FALSE
                 ORDER BY "createdAt" DESC
                 LIMIT 150
             `) as Promise<any[]>,

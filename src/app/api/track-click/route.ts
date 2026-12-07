@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { insertTrackedEmailClick } from "@/lib/email-tracking-db";
 
 export const dynamic = "force-dynamic";
 
@@ -133,7 +134,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Mode redirection + enregistrement du clic
-    const campaign = (searchParams.get("c") || "bet_lancement_100").slice(0, 80);
+    const campaign = (searchParams.get("c") || "unknown_probe").slice(0, 80);
     const button = (searchParams.get("btn") || "cta_inscription").slice(0, 80);
     const targetKey = (searchParams.get("to") || "inscription").toLowerCase();
     const rawEmail = (searchParams.get("e") || "").trim();
@@ -141,34 +142,24 @@ export async function GET(request: NextRequest) {
 
     const baseDest = ALLOWED_TARGETS[targetKey] || ALLOWED_TARGETS.inscription;
     const destUrl = new URL(baseDest);
-    destUrl.searchParams.set("utm_source", "email_bet_cvc");
+    destUrl.searchParams.set("utm_source", campaign.startsWith("cvc_") ? "email_cvc" : "email_bet_cvc");
     destUrl.searchParams.set("utm_medium", "email_campaign_67k");
     destUrl.searchParams.set("utm_campaign", campaign);
     destUrl.searchParams.set("utm_content", button);
 
     const ipRaw = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
     const ua = request.headers.get("user-agent") || "unknown";
-    const isBot = /(barracuda|proofpoint|mimecast|safelinks|googleimageproxy|crawler|spider|headless)/i.test(ua);
 
     try {
-        await ensureClickTable();
-        const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
-        await prisma.$executeRawUnsafe(
-            `
-            INSERT INTO "EmailCampaignClick"
-                ("id", "campaign", "button", "targetKey", "destinationUrl", "recipientEmail", "ipHash", "userAgent", "isBot")
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-            `,
-            id,
+        const { isBot } = await insertTrackedEmailClick({
             campaign,
             button,
             targetKey,
-            destUrl.toString(),
+            destinationUrl: destUrl.toString(),
             recipientEmail,
-            simpleHash(ipRaw),
-            ua.slice(0, 240),
-            isBot
-        );
+            ipRaw,
+            userAgent: ua,
+        });
 
         if (recipientEmail && !isBot) {
             const matchedCompany = await prisma.aiSalesCompany.findFirst({

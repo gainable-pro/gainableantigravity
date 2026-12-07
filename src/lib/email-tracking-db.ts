@@ -51,10 +51,19 @@ export function hashVisitorIp(ipRaw: string): string {
     return Math.abs(h).toString(36);
 }
 
-export function detectAutomatedScannerBot(ua: string): boolean {
-    return /(barracuda|proofpoint|mimecast|safelinks|ATP|googleimageproxy|crawler|spider|headless|bot\/|antivirus|fortimail|hornetsecurity)/i.test(
-        ua || ""
-    );
+export function detectAutomatedScannerBot(ua: string, campaign?: string): boolean {
+    if (
+        /(barracuda|proofpoint|mimecast|safelinks|ATP|googleimageproxy|crawler|spider|headless|bot\/|antivirus|fortimail|hornetsecurity|go-http-client|python-requests|curl\/|wget\/|chrome\/74\.)/i.test(
+            ua || ""
+        )
+    ) {
+        return true;
+    }
+    if (campaign) {
+        if (/^3D/i.test(campaign)) return true;
+        if (!/^(cvc_|bet_|diag_|mc_|ai_sales|cloud_|prog_|email_)/i.test(campaign)) return true;
+    }
+    return false;
 }
 
 export function detectDeviceLabel(ua: string): "MOBILE" | "TABLET" | "DESKTOP" {
@@ -73,10 +82,11 @@ export async function insertTrackedEmailClick(params: {
     ipRaw: string;
     userAgent: string;
 }): Promise<{ isBot: boolean }> {
-    const isBot = detectAutomatedScannerBot(params.userAgent);
+    let isBot = detectAutomatedScannerBot(params.userAgent, params.campaign);
     try {
         await ensureEmailTrackingTables();
         const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+        const ipHash = hashVisitorIp(params.ipRaw);
         const cleanEmail =
             params.recipientEmail &&
             params.recipientEmail.includes("@") &&
@@ -97,10 +107,30 @@ export async function insertTrackedEmailClick(params: {
             params.targetKey.slice(0, 60),
             params.destinationUrl.slice(0, 500),
             cleanEmail,
-            hashVisitorIp(params.ipRaw),
+            ipHash,
             (params.userAgent || "unknown").slice(0, 240),
             isBot
         );
+
+        // Détection automatique des rafales d'antivirus B2B (3+ boutons distincts cliqués en <= 5 secondes par la même IP)
+        const burstUpdated = await prisma.$executeRawUnsafe(
+            `
+            UPDATE "EmailCampaignClick"
+            SET "isBot" = TRUE
+            WHERE "ipHash" = $1
+              AND "createdAt" >= NOW() - INTERVAL '10 seconds'
+              AND (
+                SELECT COUNT(DISTINCT "button")
+                FROM "EmailCampaignClick"
+                WHERE "ipHash" = $1
+                  AND "createdAt" >= NOW() - INTERVAL '5 seconds'
+              ) >= 3
+            `,
+            ipHash
+        );
+        if (Number(burstUpdated) > 0) {
+            isBot = true;
+        }
     } catch (err) {
         console.warn("[INSERT_TRACKED_CLICK_ERR]", err);
     }
