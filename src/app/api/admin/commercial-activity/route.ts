@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAdmin } from "@/lib/admin-auth";
+import {
+    getCommercialCvcAccessMap,
+    setCommercialCvcCampaignAccess,
+} from "@/lib/cvc-campaign-permission";
 
 export async function GET(req: Request) {
     const admin = await verifyAdmin();
@@ -9,6 +13,8 @@ export async function GET(req: Request) {
     }
 
     try {
+        const cvcAccessMap = await getCommercialCvcAccessMap();
+
         const commercials = await prisma.user.findMany({
             where: {
                 OR: [
@@ -130,6 +136,7 @@ export async function GET(req: Request) {
                 siren: c.commercialProfile?.siren || null,
                 commissionRate: c.commercialProfile?.commissionRate ?? 17,
                 commissionTier: c.commercialProfile?.commissionTier ?? 'expert',
+                canViewCvcCampaigns: Boolean(cvcAccessMap[c.id]),
                 createdAt: c.created_at,
                 lastLoginAt: c.lastLoginAt ? c.lastLoginAt.toISOString() : null,
                 lastActiveAt: lastActiveDate ? lastActiveDate.toISOString() : null,
@@ -186,7 +193,16 @@ export async function PATCH(req: Request) {
 
     try {
         const body = await req.json();
-        const { userId, tier } = body;
+        const { userId, tier, canViewCvcCampaigns } = body;
+
+        if (typeof canViewCvcCampaigns === "boolean" && userId) {
+            await setCommercialCvcCampaignAccess(String(userId), canViewCvcCampaigns);
+            return NextResponse.json({
+                success: true,
+                userId,
+                canViewCvcCampaigns,
+            });
+        }
 
         if (!userId || !tier) {
             return NextResponse.json({ message: "Paramètres manquants (userId, tier)" }, { status: 400 });

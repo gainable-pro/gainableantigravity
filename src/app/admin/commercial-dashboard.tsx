@@ -37,6 +37,7 @@ interface CommercialItem {
     siren?: string | null;
     commissionRate?: number;
     commissionTier?: string;
+    canViewCvcCampaigns?: boolean;
     createdAt: string;
     lastLoginAt?: string | null;
     lastActiveAt?: string | null;
@@ -174,6 +175,41 @@ export default function CommercialDashboard() {
         }
     };
 
+    const handleToggleCvcCampaignAccess = async (userIdOrAll: string, enabled: boolean) => {
+        // Optimistic update
+        setCommercials((prev) =>
+            prev.map((c) => {
+                if (userIdOrAll === "ALL" || c.id === userIdOrAll) {
+                    return { ...c, canViewCvcCampaigns: enabled };
+                }
+                return c;
+            })
+        );
+
+        try {
+            const res = await fetch("/api/admin/commercial-activity", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    userId: userIdOrAll,
+                    canViewCvcCampaigns: enabled,
+                }),
+            });
+            if (!res.ok) {
+                alert("Erreur lors de la mise à jour de l'accès Campagnes CVC.");
+                fetchData();
+            }
+        } catch (e) {
+            console.error("Error updating CVC campaign access:", e);
+            alert("Erreur réseau");
+            fetchData();
+        }
+    };
+
+    const allHaveCvcAccess =
+        commercials.length > 0 && commercials.every((c) => Boolean(c.canViewCvcCampaigns));
+    const authorizedCvcCount = commercials.filter((c) => Boolean(c.canViewCvcCampaigns)).length;
+
     const filteredCommercials = commercials.filter(c => {
         const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             c.email.toLowerCase().includes(searchTerm.toLowerCase());
@@ -227,6 +263,31 @@ export default function CommercialDashboard() {
                     </Button>
                 </div>
             </div>
+
+            {/* CONTRÔLE ADMIN : ACCÈS CAMPAGNES EMAILS CVC & CLIQUEURS À CHAUD */}
+            <Card className="border-amber-300 bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-white shadow-sm">
+                <CardContent className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <label className="flex items-start gap-3.5 cursor-pointer select-none">
+                        <input
+                            type="checkbox"
+                            checked={allHaveCvcAccess}
+                            onChange={(e) => handleToggleCvcCampaignAccess("ALL", e.target.checked)}
+                            className="mt-1 h-5 w-5 rounded border-amber-400 text-[#D59B2B] focus:ring-[#D59B2B] cursor-pointer accent-[#D59B2B]"
+                        />
+                        <div>
+                            <div className="text-sm sm:text-base font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
+                                <span>🔥 Donner accès aux commerciaux aux Campagnes Emails CVC &amp; Cliqueurs à chaud</span>
+                                <Badge className={authorizedCvcCount > 0 ? "bg-emerald-600 text-white text-xs" : "bg-slate-500 text-white text-xs"}>
+                                    {authorizedCvcCount} / {commercials.length} autorisé{authorizedCvcCount > 1 ? "s" : ""}
+                                </Badge>
+                            </div>
+                            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                                Cochez cette case pour débloquer dans l&apos;espace commercial l&apos;onglet <strong>« Campagnes &amp; Clics CVC »</strong> (emails des campagnes <strong>CVC uniquement</strong>, taux de clic en direct et liste des sociétés CVC qui ont cliqué pour les appeler à chaud et accéder à leur fiche de vente). Vous pouvez aussi cocher/décocher individuellement chaque commercial dans le tableau ci-dessous.
+                            </p>
+                        </div>
+                    </label>
+                </CardContent>
+            </Card>
 
             {/* KPI Cards */}
             <div className="grid gap-4 md:grid-cols-4">
@@ -508,6 +569,19 @@ export default function CommercialDashboard() {
                                                         {c.commissionRate || 17}% HT
                                                     </Badge>
                                                 </div>
+
+                                                {/* Case individuelle : Accès Campagnes & Clics CVC à chaud */}
+                                                <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer select-none bg-amber-50/80 border border-amber-200/80 rounded-md px-2.5 py-1.5 w-max">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(c.canViewCvcCampaigns)}
+                                                        onChange={(e) =>
+                                                            handleToggleCvcCampaignAccess(c.id, e.target.checked)
+                                                        }
+                                                        className="h-4 w-4 rounded border-amber-400 cursor-pointer accent-[#D59B2B]"
+                                                    />
+                                                    <span>🔥 Accès Campagnes &amp; Clics CVC à chaud</span>
+                                                </label>
                                             </td>
 
                                             {/* Connection Status & Daily Check-in */}

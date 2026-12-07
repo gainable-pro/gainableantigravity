@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { 
@@ -10,21 +11,50 @@ import {
     PlayCircle,
     User,
     BookMarked,
-    Globe
+    Globe,
+    Flame
 } from "lucide-react";
 
 export default function CommercialLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname() || "";
     const router = useRouter();
+    const [canViewCvcCampaigns, setCanViewCvcCampaigns] = useState(false);
+    const [hotCvcCount, setHotCvcCount] = useState(0);
+
+    useEffect(() => {
+        if (pathname === "/commercial/login") return;
+        fetch("/api/commercial/cvc-campaigns?checkAccess=1")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+                if (d?.allowed) {
+                    setCanViewCvcCampaigns(true);
+                    setHotCvcCount(d.hotCount || 0);
+                } else {
+                    setCanViewCvcCampaigns(false);
+                }
+            })
+            .catch(() => {});
+    }, [pathname]);
 
     // Do not show sidebar on login page
     if (pathname === "/commercial/login") {
         return <>{children}</>;
     }
 
-    const navItems = [
+    const navItems: Array<{ name: string; href: string; icon: any; badgeCount?: number; highlight?: boolean }> = [
         { name: "Dashboard", href: "/commercial", icon: LayoutDashboard },
         { name: "Prospects", href: "/commercial/prospects", icon: Users },
+        ...(canViewCvcCampaigns
+            ? [
+                  {
+                      name: "Campagnes & Clics CVC",
+                      href: "/commercial/campagnes-cvc",
+                      icon: Flame,
+                      badgeCount: hotCvcCount,
+                      highlight: true,
+                  },
+              ]
+            : []),
         { name: "International APIFY", href: "/commercial/prospecter-apify", icon: Globe },
         { name: "Playbook", href: "/commercial/playbook", icon: BookMarked },
         { name: "Démonstration", href: "/commercial/demo", icon: PlayCircle },
@@ -58,14 +88,27 @@ export default function CommercialLayout({ children }: { children: React.ReactNo
                             <Link
                                 key={item.name}
                                 href={item.href}
-                                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${
+                                className={`flex items-center justify-between gap-2 px-4 py-3 rounded-xl transition-colors ${
                                     isActive 
-                                    ? "bg-blue-600 text-white" 
-                                    : "hover:bg-slate-800 hover:text-white"
+                                    ? item.highlight
+                                        ? "bg-amber-500 text-slate-950 font-bold"
+                                        : "bg-blue-600 text-white" 
+                                    : item.highlight
+                                        ? "bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25"
+                                        : "hover:bg-slate-800 hover:text-white"
                                 }`}
                             >
-                                <item.icon className="h-5 w-5" />
-                                <span className="font-medium">{item.name}</span>
+                                <span className="flex items-center gap-3 min-w-0">
+                                    <item.icon className="h-5 w-5 shrink-0" />
+                                    <span className="font-medium truncate">{item.name}</span>
+                                </span>
+                                {typeof item.badgeCount === "number" && item.badgeCount > 0 && (
+                                    <span className={`px-2 py-0.5 text-[11px] font-extrabold rounded-full ${
+                                        isActive ? "bg-slate-950 text-amber-300" : "bg-amber-500 text-slate-950"
+                                    }`}>
+                                        {item.badgeCount}
+                                    </span>
+                                )}
                             </Link>
                         );
                     })}
