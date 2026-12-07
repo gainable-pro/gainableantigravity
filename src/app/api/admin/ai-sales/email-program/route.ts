@@ -1,5 +1,3 @@
-import fs from "fs";
-import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +10,7 @@ import {
 import { buildProMarketingEmailHtml } from "@/lib/ai-sales/pro-html-email-template";
 import { buildAll220ProgramMetadata, GeneratedProgramTemplateItem } from "@/lib/ai-sales/full-22-weeks-program";
 import { DIAG100_CAMPAIGNS, buildDiag100EmailHtml } from "@/lib/ai-sales/diag100-html-campaign";
+import { MCAMPAIGN_HTML_BY_ID } from "@/lib/ai-sales/mcampaign-html-previews";
 import { ensureEmailTrackingTables, detectDeviceLabel } from "@/lib/email-tracking-db";
 
 export const dynamic = "force-dynamic";
@@ -253,14 +252,11 @@ function computeCloudSendStatus(params: {
     };
 }
 
-function readMCampaignHtmlSafe(relPath: string): string {
-    try {
-        const abs = path.join(process.cwd(), relPath);
-        if (fs.existsSync(abs)) {
-            return fs.readFileSync(abs, "utf8");
-        }
-    } catch {}
-    return "<div style='padding:30px;font-family:sans-serif;'>Aperçu HTML mCampaign indisponible.</div>";
+function getMCampaignHtmlSafe(campaignId: string): string {
+    return (
+        MCAMPAIGN_HTML_BY_ID[campaignId] ||
+        "<div style='padding:30px;font-family:sans-serif;'>Aperçu HTML mCampaign indisponible.</div>"
+    );
 }
 
 function renderBothHtmlVariants(tpl: GeneratedProgramTemplateItem) {
@@ -317,7 +313,7 @@ export async function GET(req: NextRequest) {
         if (onlyHtmlId) {
             const mcTarget = MCAMPAIGN_10_SENDS.find((m) => m.id === onlyHtmlId);
             if (mcTarget) {
-                const rawHtml = readMCampaignHtmlSafe(mcTarget.fileRelPath);
+                const rawHtml = getMCampaignHtmlSafe(mcTarget.id);
                 return NextResponse.json({
                     id: mcTarget.id,
                     htmlShort30s: rawHtml,
@@ -842,7 +838,7 @@ export async function GET(req: NextRequest) {
         const mCampaignTemplates = MCAMPAIGN_10_SENDS.map((mc, idx) => {
             const sqlStat = sqlByCampaign[mc.id];
             const isPre = mc.id === initialActiveId;
-            const rawHtml = isPre ? readMCampaignHtmlSafe(mc.fileRelPath) : null;
+            const rawHtml = isPre ? getMCampaignHtmlSafe(mc.id) : null;
 
             const scheduledMs = new Date(mc.scheduledAtIso).getTime();
             const elapsedMin = (nowDate.getTime() - scheduledMs) / 60_000;
