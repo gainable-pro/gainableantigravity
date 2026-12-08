@@ -80,9 +80,12 @@ export async function POST(req: Request) {
         else if (expertType === 'bureau_etude') mappedExpertType = 'bureau_detude';
         else if (expertType === 'diagnostiqueur') mappedExpertType = 'diagnostics_dpe';
 
-        // 1. Check if user exists
-        const existingUser = await prisma.user.findUnique({
-            where: { email },
+        const cleanEmail = String(email || "").trim().toLowerCase();
+        const cleanSiret = String(siret || "").replace(/[\s.\-]/g, "").trim();
+
+        // 1. Check if user email already exists (case-insensitive)
+        const existingUser = await prisma.user.findFirst({
+            where: { email: { equals: cleanEmail, mode: "insensitive" } },
         });
 
         if (existingUser) {
@@ -90,6 +93,28 @@ export async function POST(req: Request) {
                 { message: "Cet email est déjà utilisé." },
                 { status: 400 }
             );
+        }
+
+        // 1b. Anti-duplicate SIRET / Company ID check (prevents registering the same company multiple times with different emails)
+        if (cleanSiret.length >= 9) {
+            const siretVariants = Array.from(
+                new Set([cleanSiret, String(siret || "").trim()].filter(Boolean))
+            );
+            const existingSiretExpert = await prisma.expert.findFirst({
+                where: {
+                    siret: { in: siretVariants, mode: "insensitive" },
+                },
+                select: { id: true, nom_entreprise: true },
+            });
+
+            if (existingSiretExpert) {
+                return NextResponse.json(
+                    {
+                        message: `Ce numéro SIRET / identifiant (${cleanSiret}) est déjà inscrit sur Gainable.fr (${existingSiretExpert.nom_entreprise}). Une seule inscription est autorisée par numéro SIRET.`,
+                    },
+                    { status: 400 }
+                );
+            }
         }
 
         // 2. Hash password
@@ -112,7 +137,7 @@ export async function POST(req: Request) {
             // Create User
             const user = await tx.user.create({
                 data: {
-                    email,
+                    email: cleanEmail,
                     password_hash: hashedPassword,
                     role: "PRO", // Assuming PRO role for experts
                 },
@@ -159,7 +184,7 @@ export async function POST(req: Request) {
                     ville: ville,
                     code_postal: codePostal,
                     pays: pays,
-                    siret: siret, // Used for generic ID storage (SIRET/IDE/ICE)
+                    siret: cleanSiret || siret, // Normalized SIRET/IDE/ICE
                     tva_number: tvaNumber, // New Field
                     ape_code: codeApe,
                     // SEO Fields (Deterministic)
