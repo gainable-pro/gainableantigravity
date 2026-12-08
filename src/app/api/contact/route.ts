@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { prisma } from '@/lib/prisma';
+
+const AIR_G_ENERGIE_EXPERT_ID = 'b6fce27f-cff9-4db6-8348-b7e1052b1291';
 
 const escapeHtml = (str: string | null | undefined) =>
     String(str || '')
@@ -113,6 +116,50 @@ export async function POST(req: Request) {
         if (error) {
             console.error('Resend API Error:', error);
             return NextResponse.json({ error: "Erreur lors de l'envoi de l'email" }, { status: 500 });
+        }
+
+        // Synchroniser également les demandes clients reçues par mail sur le compte AIR G ENERGIE
+        const isProDemoBooking =
+            type.toLowerCase() === 'professionnel' ||
+            specificType.toLowerCase().includes('démo') ||
+            specificType.toLowerCase().includes('demo');
+
+        if (!isProDemoBooking) {
+            try {
+                const now = new Date();
+                const cpMatch = String(zip || '').match(/\b(\d{5})\b/);
+                await prisma.lead.create({
+                    data: {
+                        type: type || 'contact',
+                        nom: lastName,
+                        prenom: firstName || null,
+                        email,
+                        telephone: phone || 'Non renseigné',
+                        code_postal: cpMatch ? cpMatch[1] : '13140',
+                        ville: city || 'France',
+                        status: 'new',
+                        createdAt: now,
+                        details: {
+                            source: 'gainable_contact_mail',
+                            sourceChannel: 'Gainable.fr • Formulaire Contact (Mail)',
+                            projet: specificType || type || 'Contact par mail',
+                            message,
+                            civility: civility || undefined,
+                        },
+                        assignments: {
+                            create: [
+                                {
+                                    expertId: AIR_G_ENERGIE_EXPERT_ID,
+                                    sentAt: now,
+                                    status: 'sent',
+                                },
+                            ],
+                        },
+                    },
+                });
+            } catch (syncErr) {
+                console.warn('Contact -> AIR G ENERGIE Lead sync warning:', syncErr);
+            }
         }
 
         return NextResponse.json({ success: true });
