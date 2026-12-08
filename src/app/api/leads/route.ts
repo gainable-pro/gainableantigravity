@@ -65,12 +65,16 @@ export async function POST(request: Request) {
         const attachedFiles = data.details?.files || [];
 
         // 3. Save to Database (Reliability)
+        // Store ALL leads received on Gainable.fr on the AIR G ENERGIE account as well
         const AIR_G_ENERGIE_EXPERT_ID = "b6fce27f-cff9-4db6-8348-b7e1052b1291";
-        const targetExpertIds = data.expert_id
+        const requestedIds = data.expert_id
             ? [data.expert_id]
             : (data.expertIds && data.expertIds.length > 0)
-                ? Array.from(new Set(data.expertIds))
-                : [AIR_G_ENERGIE_EXPERT_ID];
+                ? data.expertIds
+                : [];
+        const targetExpertIds = Array.from(
+            new Set([...requestedIds, AIR_G_ENERGIE_EXPERT_ID])
+        );
 
         let savedLead;
         try {
@@ -85,7 +89,7 @@ export async function POST(request: Request) {
                     ville: data.ville,
                     adresse: data.adresse,
                     details: {
-                        sourceChannel: data.expert_id ? "Gainable.fr • Fiche Expert" : "Gainable.fr • Demande Générale & Mail",
+                        sourceChannel: "Gainable.fr",
                         message: messageContent,
                         surface: data.surface,
                         projet: data.projet,

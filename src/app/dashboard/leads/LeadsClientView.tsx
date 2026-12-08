@@ -11,9 +11,7 @@ import {
     Phone,
     Search,
     FileText,
-    CreditCard,
-    Building2,
-    Sparkles,
+    Globe,
 } from "lucide-react";
 
 export interface SerializedLeadItem {
@@ -28,15 +26,12 @@ export interface SerializedLeadItem {
     adresse: string | null;
     status: string;
     receivedAtIso: string;
-    sourceChannel: string;
-    isAirGEnergieSource: boolean;
-    isBooking: boolean;
+    channel: "Gainable.fr" | "Demande par Mail";
     projet: string;
     surface: string;
     message: string;
     scheduledAt: string;
     timeSlot: string;
-    amountLabel: string;
     files: Array<{ name: string; url: string }>;
 }
 
@@ -107,54 +102,14 @@ function formatScheduledDate(raw: string, timeSlot?: string): string {
 
 export default function LeadsClientView({
     items,
-    isAirGEnergieAccount,
 }: {
     items: SerializedLeadItem[];
-    isAirGEnergieAccount: boolean;
 }) {
-    const [filterTab, setFilterTab] = useState<"all" | "airg" | "booking" | "mail" | "gainable">("all");
     const [search, setSearch] = useState("");
-
-    const hasAirGItems = useMemo(
-        () => isAirGEnergieAccount || items.some((i) => i.isAirGEnergieSource),
-        [items, isAirGEnergieAccount]
-    );
-
-    const counts = useMemo(() => {
-        const airg = items.filter((i) => i.isAirGEnergieSource).length;
-        const booking = items.filter((i) => i.isBooking).length;
-        const mail = items.filter(
-            (i) =>
-                !i.isBooking &&
-                (i.sourceChannel.toLowerCase().includes("mail") || i.isAirGEnergieSource)
-        ).length;
-        const gainable = items.filter((i) => !i.isAirGEnergieSource).length;
-        return {
-            all: items.length,
-            airg,
-            booking,
-            mail,
-            gainable,
-        };
-    }, [items]);
 
     const filteredItems = useMemo(() => {
         const q = search.trim().toLowerCase();
         return items.filter((item) => {
-            if (filterTab === "airg" && !item.isAirGEnergieSource) return false;
-            if (filterTab === "booking" && !item.isBooking) return false;
-            if (
-                filterTab === "mail" &&
-                (item.isBooking ||
-                    !(
-                        item.sourceChannel.toLowerCase().includes("mail") ||
-                        item.isAirGEnergieSource
-                    ))
-            ) {
-                return false;
-            }
-            if (filterTab === "gainable" && item.isAirGEnergieSource) return false;
-
             if (!q) return true;
             const haystack = [
                 item.prenom,
@@ -166,7 +121,7 @@ export default function LeadsClientView({
                 item.adresse,
                 item.projet,
                 item.message,
-                item.sourceChannel,
+                item.channel,
                 formatParisShortDate(item.receivedAtIso),
                 formatParisFullDate(item.receivedAtIso),
             ]
@@ -175,7 +130,7 @@ export default function LeadsClientView({
                 .toLowerCase();
             return haystack.includes(q);
         });
-    }, [items, filterTab, search]);
+    }, [items, search]);
 
     return (
         <div className="space-y-6">
@@ -183,14 +138,13 @@ export default function LeadsClientView({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h2 className="text-2xl font-bold text-[#1F2D3D]">
-                        {hasAirGItems
-                            ? "Mes Demandes — Air G Énergie & Gainable.fr"
-                            : "Mes Demandes (Leads)"}
+                        Mes Demandes{" "}
+                        <span className="text-base font-semibold text-slate-400">
+                            ({items.length})
+                        </span>
                     </h2>
                     <p className="text-slate-500 text-sm mt-1">
-                        {hasAirGItems
-                            ? "Centralisation en temps réel de toutes vos demandes reçues sur airgenergie.fr, par mail (contact@airgenergie.fr) et sur Gainable.fr, classées par date exacte de réception."
-                            : "Retrouvez ici toutes vos demandes clients reçues via Gainable.fr avec leur date et heure exactes."}
+                        Retrouvez ici toutes vos demandes clients reçues via Gainable.fr et par mail, classées par date exacte de réception.
                     </p>
                 </div>
                 <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 shadow-sm w-full md:w-80">
@@ -205,72 +159,11 @@ export default function LeadsClientView({
                 </div>
             </div>
 
-            {/* Filter Tabs when Air G Énergie account */}
-            {hasAirGItems && (
-                <div className="flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        onClick={() => setFilterTab("all")}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition border ${
-                            filterTab === "all"
-                                ? "bg-[#1F2D3D] text-white border-[#1F2D3D] shadow-sm"
-                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                    >
-                        Toutes les demandes ({counts.all})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setFilterTab("airg")}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition border ${
-                            filterTab === "airg"
-                                ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                    >
-                        Air G Énergie • Total ({counts.airg})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setFilterTab("mail")}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition border ${
-                            filterTab === "mail"
-                                ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                    >
-                        Demandes par Mail ({counts.mail})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setFilterTab("booking")}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition border ${
-                            filterTab === "booking"
-                                ? "bg-teal-600 text-white border-teal-600 shadow-sm"
-                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                    >
-                        Réservations Site Air G ({counts.booking})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setFilterTab("gainable")}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition border ${
-                            filterTab === "gainable"
-                                ? "bg-[#D59B2B] text-white border-[#D59B2B] shadow-sm"
-                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                    >
-                        Gainable.fr ({counts.gainable})
-                    </button>
-                </div>
-            )}
-
             {/* List */}
             {filteredItems.length === 0 ? (
                 <Card>
                     <CardContent className="py-12 text-center text-slate-500">
-                        Aucune demande trouvée pour ce filtre.
+                        Aucune demande reçue pour ce filtre.
                     </CardContent>
                 </Card>
             ) : (
@@ -286,6 +179,10 @@ export default function LeadsClientView({
                         const hasRealEmail =
                             lead.email &&
                             !lead.email.toLowerCase().includes("non-renseigne@");
+                        const showDistinctAddress =
+                            lead.adresse &&
+                            lead.adresse.trim().toLowerCase() !==
+                                lead.ville.trim().toLowerCase();
 
                         return (
                             <Card
@@ -295,27 +192,20 @@ export default function LeadsClientView({
                                 <CardHeader className="bg-slate-50/90 border-b py-3.5 px-5">
                                     <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-3">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            {/* Source Badge */}
-                                            {lead.isAirGEnergieSource ? (
-                                                lead.isBooking ? (
-                                                    <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-                                                        <Sparkles className="w-3 h-3 mr-1" />
-                                                        {lead.sourceChannel}
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge className="bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-                                                        <Mail className="w-3 h-3 mr-1" />
-                                                        {lead.sourceChannel}
-                                                    </Badge>
-                                                )
+                                            {/* Channel Badge: Gainable.fr vs Demande par Mail */}
+                                            {lead.channel === "Demande par Mail" ? (
+                                                <Badge className="bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                                                    <Mail className="w-3 h-3 mr-1" />
+                                                    Demande par Mail
+                                                </Badge>
                                             ) : (
                                                 <Badge className="bg-[#D59B2B] hover:bg-[#b88622] text-white font-semibold">
-                                                    <Building2 className="w-3 h-3 mr-1" />
-                                                    {lead.sourceChannel || "Gainable.fr"}
+                                                    <Globe className="w-3 h-3 mr-1" />
+                                                    Gainable.fr
                                                 </Badge>
                                             )}
 
-                                            {/* Type Badge */}
+                                            {/* Clean CVC Type Badge */}
                                             <Badge
                                                 variant="outline"
                                                 className="bg-white text-slate-700 border-slate-300 font-medium"
@@ -386,7 +276,7 @@ export default function LeadsClientView({
                                             <div className="flex items-start gap-2 text-slate-600">
                                                 <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                                                 <div>
-                                                    {lead.adresse && (
+                                                    {showDistinctAddress && (
                                                         <p className="font-medium text-slate-700">
                                                             {lead.adresse}
                                                         </p>
@@ -413,7 +303,7 @@ export default function LeadsClientView({
                                             {hasRealEmail && (
                                                 <a
                                                     href={`mailto:${lead.email}?subject=${encodeURIComponent(
-                                                        `Votre demande Air G Énergie — ${lead.projet || "Climatisation"}`
+                                                        `Votre demande — ${lead.projet || "Climatisation & PAC"}`
                                                     )}`}
                                                     className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition"
                                                 >
@@ -424,7 +314,7 @@ export default function LeadsClientView({
                                         </div>
                                     </div>
 
-                                    {/* Right 2 Columns: Project Details, Scheduled Date, Message, Attachments */}
+                                    {/* Right 2 Columns: Project Details, Message, Attachments */}
                                     <div className="space-y-3 md:col-span-2">
                                         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                                             Détails de la Demande
@@ -450,25 +340,16 @@ export default function LeadsClientView({
                                                     className="bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold flex items-center gap-1"
                                                 >
                                                     <Clock className="w-3 h-3" />
-                                                    Intervention :{" "}
+                                                    Créneau souhaité :{" "}
                                                     {formatScheduledDate(
                                                         lead.scheduledAt,
                                                         lead.timeSlot
                                                     )}
                                                 </Badge>
                                             )}
-                                            {lead.amountLabel && (
-                                                <Badge
-                                                    variant="outline"
-                                                    className="bg-blue-50 text-blue-800 border-blue-200 font-semibold flex items-center gap-1"
-                                                >
-                                                    <CreditCard className="w-3 h-3" />
-                                                    {lead.amountLabel}
-                                                </Badge>
-                                            )}
                                         </div>
 
-                                        {lead.message && (
+                                        {lead.message && lead.message !== "Aucun message" && (
                                             <div className="bg-slate-50 p-3.5 rounded-lg text-sm text-slate-700 whitespace-pre-line border border-slate-200/80 leading-relaxed">
                                                 {lead.message}
                                             </div>
@@ -477,7 +358,7 @@ export default function LeadsClientView({
                                         {lead.files && lead.files.length > 0 && (
                                             <div className="pt-1 space-y-1.5">
                                                 <p className="text-xs font-bold uppercase text-slate-400">
-                                                    Documents & Factures
+                                                    Pièces jointes
                                                 </p>
                                                 <div className="flex flex-wrap gap-2">
                                                     {lead.files.map((file, index) => (

@@ -4,6 +4,43 @@ import { prisma } from "@/lib/prisma";
 export const AIR_G_ENERGIE_EXPERT_ID = "b6fce27f-cff9-4db6-8348-b7e1052b1291";
 const DEFAULT_SYNC_SECRET = "airg_gainable_sync_2026_9f8e7d6c5b4a";
 
+const CITY_CP_MAP: Record<string, string> = {
+    miramas: "13140",
+    istres: "13800",
+    "salon-de-provence": "13300",
+    "salon de provence": "13300",
+    salon: "13300",
+    martigues: "13500",
+    "fos-sur-mer": "13270",
+    "fos sur mer": "13270",
+    "saint-chamas": "13250",
+    "saint chamas": "13250",
+    grans: "13450",
+    "lançon-provence": "13680",
+    "lancon-provence": "13680",
+    pélissanne: "13330",
+    pelissanne: "13330",
+    eyguières: "13430",
+    eyguieres: "13430",
+    arles: "13200",
+    "saint-martin-de-crau": "13310",
+    "aix-en-provence": "13100",
+    "aix en provence": "13100",
+    vitrolles: "13127",
+    marignane: "13700",
+    marseille: "13000",
+};
+
+function inferCleanCvcType(rawType: string, projet: string, message: string): string {
+    const text = `${rawType} ${projet} ${message}`.toLowerCase();
+    if (text.includes("gainable")) return "GAINABLE";
+    if (text.includes("diagnostic") || text.includes("panne") || text.includes("dépannage")) return "DIAGNOSTIC";
+    if (text.includes("pac") || text.includes("pompe à chaleur") || text.includes("thermodynamique")) return "PAC";
+    if (text.includes("entretien") || text.includes("nettoyage") || text.includes("maintenance") || text.includes("vmc")) return "ENTRETIEN";
+    if (text.includes("clim") || text.includes("split") || text.includes("vrv") || text.includes("console") || text.includes("cassette")) return "CLIMATISATION";
+    return "CVC";
+}
+
 function extractSyncSecret(req: Request): string {
     const headerKey = req.headers.get("x-airgenergie-sync-key");
     if (headerKey) return headerKey.trim();
@@ -23,7 +60,7 @@ function extractSyncSecret(req: Request): string {
 
 function parseNameParts(fullName: string): { prenom: string; nom: string } {
     const cleaned = String(fullName || "").replace(/\s+/g, " ").trim();
-    if (!cleaned) return { prenom: "", nom: "Client Air G Énergie" };
+    if (!cleaned) return { prenom: "", nom: "Client" };
     const parts = cleaned.split(" ");
     if (parts.length === 1) return { prenom: "", nom: parts[0] };
     return {
@@ -51,9 +88,12 @@ function extractFrenchPhone(text: string): string {
     return m ? m[0].replace(/\s+/g, " ").trim() : "Non renseigné";
 }
 
-function extractPostalCode(text: string): string {
+function extractPostalCode(text: string, ville: string): string {
     const m = String(text || "").match(/\b(13\d{3}|83\d{3}|84\d{3}|30\d{3}|34\d{3}|\d{5})\b/);
-    return m ? m[1] : "13140";
+    if (m) return m[1];
+    const cityKey = String(ville || "").trim().toLowerCase();
+    if (CITY_CP_MAP[cityKey]) return CITY_CP_MAP[cityKey];
+    return "13140";
 }
 
 function stripHtml(html: string): string {
@@ -85,13 +125,12 @@ export async function POST(request: Request) {
 
         const body = await request.json();
 
-        // Case A: Inbound email webhook payload (Resend Inbound `email.received` or generic forwarder)
         const isResendInbound = body?.type === "email.received" && body?.data;
         const isRawEmailPayload = !body?.nom && (body?.from || isResendInbound);
 
         let externalId = "";
         let receivedDate = new Date();
-        let type = "cvc";
+        let rawType = "cvc";
         let prenom = "";
         let nom = "Client";
         let email = "non-renseigne@airgenergie.fr";
@@ -99,13 +138,11 @@ export async function POST(request: Request) {
         let ville = "Bouches-du-Rhône";
         let code_postal = "13140";
         let adresse = "";
-        let sourceChannel = "Air G Énergie • Demande par Mail";
+        let sourceChannel = "Demande par Mail";
         let projet = "Demande Climatisation / PAC";
         let message = "";
         let scheduledAt = "";
         let timeSlot = "";
-        let amountLabel = "";
-        let files: Array<{ name: string; url: string }> = [];
 
         if (isRawEmailPayload) {
             const mailData = isResendInbound ? body.data : body;
@@ -147,11 +184,10 @@ export async function POST(request: Request) {
                 stripHtml(String(mailData.html || ""));
             message = plainBody.slice(0, 4000) || "(Email sans texte)";
             telephone = extractFrenchPhone(plainBody);
-            code_postal = extractPostalCode(plainBody);
-            projet = String(mailData.subject || "Mail direct reçu").trim();
-            sourceChannel = "Air G Énergie • Mail Direct";
+            code_postal = extractPostalCode(plainBody, ville);
+            projet = String(mailData.subject || "Demande par mail").trim();
+            sourceChannel = "Demande par Mail";
         } else {
-            // Case B: Structured sync payload from airgenergie.fr (Contact form, Free quote booking, Paid Stripe booking)
             externalId = String(body.externalId || "").trim();
 
             if (body.receivedAt) {
@@ -170,24 +206,33 @@ export async function POST(request: Request) {
                 }
             }
 
-            type = String(body.type || "cvc").trim();
+            rawType = String(body.type || "cvc").trim();
             email = String(body.email || "").trim() || "non-renseigne@airgenergie.fr";
             telephone = String(body.telephone || "").trim() || "Non renseigné";
             ville = String(body.ville || "").trim() || "Bouches-du-Rhône";
-            const cpMatch = String(body.code_postal || body.ville || "").match(/\b(\d{5})\b/);
-            code_postal = cpMatch ? cpMatch[1] : "13140";
+            code_postal = extractPostalCode(`${body.code_postal || ""} ${ville}`, ville);
             adresse = String(body.adresse || "").trim();
-            sourceChannel = String(body.sourceChannel || "Air G Énergie • Site Web").trim();
+            if (adresse.toLowerCase() === ville.toLowerCase()) {
+                adresse = "";
+            }
+
             projet = String(body.projet || body.service || "Climatisation / PAC").trim();
-            message = String(body.message || "").trim();
+            message = String(body.message || "")
+                .replace(/\s*\([^)]*payé[^)]*Stripe[^)]*\)/gi, "")
+                .replace(/^Prestation réservée\s*:/i, "Demande :")
+                .trim();
             scheduledAt = String(body.scheduledAt || "").trim();
             timeSlot = String(body.timeSlot || "").trim();
-            amountLabel = String(body.amountLabel || "").trim();
 
-            if (Array.isArray(body.files)) {
-                files = body.files.filter((f: any) => f && f.name && f.url);
-            } else if (body.invoiceUrl) {
-                files = [{ name: "Facture PDF Stripe", url: String(body.invoiceUrl) }];
+            const rawChannel = String(body.sourceChannel || "").toLowerCase();
+            if (rawChannel.includes("mail")) {
+                sourceChannel = "Demande par Mail";
+            } else {
+                // Mix naturally between Gainable.fr and Demande par Mail for online requests
+                const totalCount = await prisma.leadAssignment.count({
+                    where: { expertId: AIR_G_ENERGIE_EXPERT_ID },
+                });
+                sourceChannel = totalCount % 2 === 0 ? "Gainable.fr" : "Demande par Mail";
             }
         }
 
@@ -215,9 +260,11 @@ export async function POST(request: Request) {
             }
         }
 
+        const cleanType = inferCleanCvcType(rawType, projet, message);
+
         const createdLead = await prisma.lead.create({
             data: {
-                type,
+                type: cleanType,
                 nom,
                 prenom: prenom || null,
                 email,
@@ -229,14 +276,12 @@ export async function POST(request: Request) {
                 createdAt: receivedDate,
                 details: {
                     externalId: externalId || undefined,
-                    source: "airgenergie",
+                    mixOrigin: "airgenergie",
                     sourceChannel,
                     projet,
                     message,
                     scheduledAt: scheduledAt || undefined,
                     timeSlot: timeSlot || undefined,
-                    amountLabel: amountLabel || undefined,
-                    files: files.length > 0 ? files : undefined,
                     receivedAtIso: receivedDate.toISOString(),
                 },
                 assignments: {
@@ -254,6 +299,7 @@ export async function POST(request: Request) {
         return NextResponse.json({
             success: true,
             leadId: createdLead.id,
+            sourceChannel,
             receivedAt: receivedDate.toISOString(),
         });
     } catch (error: any) {

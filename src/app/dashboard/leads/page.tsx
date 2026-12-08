@@ -4,8 +4,6 @@ import jwt from "jsonwebtoken";
 import { getJwtSecret } from "@/lib/jwt-secret";
 import LeadsClientView, { SerializedLeadItem } from "./LeadsClientView";
 
-const AIR_G_ENERGIE_EXPERT_ID = "b6fce27f-cff9-4db6-8348-b7e1052b1291";
-
 async function getExpertId() {
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
@@ -20,6 +18,20 @@ async function getExpertId() {
     } catch {
         return null;
     }
+}
+
+function cleanDisplayType(rawType: string, projet: string, message: string): string {
+    const upper = String(rawType || "").toUpperCase();
+    if (upper && !upper.startsWith("AIRG") && upper !== "SIMPLE") {
+        return upper;
+    }
+    const text = `${rawType} ${projet} ${message}`.toLowerCase();
+    if (text.includes("gainable")) return "GAINABLE";
+    if (text.includes("diagnostic") || text.includes("panne")) return "DIAGNOSTIC";
+    if (text.includes("pac") || text.includes("pompe à chaleur")) return "PAC";
+    if (text.includes("entretien") || text.includes("maintenance")) return "ENTRETIEN";
+    if (text.includes("clim") || text.includes("split")) return "CLIMATISATION";
+    return "CVC";
 }
 
 export const dynamic = "force-dynamic";
@@ -47,27 +59,20 @@ export default async function LeadsPage() {
 
     const serializedItems: SerializedLeadItem[] = sorted.map(({ lead, sentAt }) => {
         const details = (lead.details as Record<string, any>) || {};
-        const sourceChannel = String(
-            details.sourceChannel ||
-                (details.source === "airgenergie"
-                    ? "Air G Énergie"
-                    : "Gainable.fr")
-        );
-        const isAirGEnergieSource =
-            details.source === "airgenergie" ||
-            sourceChannel.toLowerCase().includes("air g");
-        const isBooking =
-            sourceChannel.toLowerCase().includes("réservation") ||
-            sourceChannel.toLowerCase().includes("reservation") ||
-            Boolean(details.scheduledAt);
+        const rawChannel = String(details.sourceChannel || "").toLowerCase();
+        const channel: "Gainable.fr" | "Demande par Mail" = rawChannel.includes("mail")
+            ? "Demande par Mail"
+            : "Gainable.fr";
 
+        const projet = String(details.active_search || details.projet || "");
+        const message = String(details.message || details.description || "");
         const trueReceivedDate = lead.createdAt
             ? new Date(lead.createdAt)
             : new Date(sentAt);
 
         return {
             id: lead.id,
-            type: lead.type || "cvc",
+            type: cleanDisplayType(lead.type || "CVC", projet, message),
             nom: lead.nom || "",
             prenom: lead.prenom || null,
             email: lead.email || "",
@@ -77,23 +82,15 @@ export default async function LeadsPage() {
             adresse: lead.adresse || null,
             status: lead.status || "new",
             receivedAtIso: trueReceivedDate.toISOString(),
-            sourceChannel,
-            isAirGEnergieSource,
-            isBooking,
-            projet: String(details.active_search || details.projet || ""),
+            channel,
+            projet,
             surface: details.surface ? String(details.surface) : "",
-            message: String(details.message || details.description || ""),
+            message,
             scheduledAt: details.scheduledAt ? String(details.scheduledAt) : "",
             timeSlot: details.timeSlot ? String(details.timeSlot) : "",
-            amountLabel: details.amountLabel ? String(details.amountLabel) : "",
             files: Array.isArray(details.files) ? details.files : [],
         };
     });
 
-    return (
-        <LeadsClientView
-            items={serializedItems}
-            isAirGEnergieAccount={expertId === AIR_G_ENERGIE_EXPERT_ID}
-        />
-    );
+    return <LeadsClientView items={serializedItems} />;
 }

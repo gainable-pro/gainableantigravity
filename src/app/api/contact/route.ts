@@ -141,7 +141,7 @@ export async function POST(req: Request) {
                         createdAt: now,
                         details: {
                             source: 'gainable_contact_mail',
-                            sourceChannel: 'Gainable.fr • Formulaire Contact (Mail)',
+                            sourceChannel: 'Demande par Mail',
                             projet: specificType || type || 'Contact par mail',
                             message,
                             civility: civility || undefined,
