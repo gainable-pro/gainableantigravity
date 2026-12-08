@@ -71,40 +71,45 @@ export default function CommercialLayout({ children }: { children: React.ReactNo
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 flex">
+        <div className="min-h-screen bg-[#F8FAFC] flex">
             {/* Sidebar */}
-            <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col fixed h-full z-10">
-                <div className="p-6 border-b border-slate-800">
-                    <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                        <span className="bg-blue-600 text-white p-1.5 rounded-lg text-sm">CRM</span>
-                        Gainable.fr
+            <aside className="w-64 bg-[#162230] text-slate-300 flex flex-col fixed h-full z-10 border-r border-slate-800/80">
+                <div className="px-6 py-5 border-b border-white/10">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D59B2B] mb-1">
+                        Portail Commercial
+                    </p>
+                    <h2 className="text-lg font-bold text-white flex items-center gap-2 tracking-tight">
+                        <span>Gainable.fr</span>
+                        <span className="bg-[#D59B2B]/15 text-[#D59B2B] border border-[#D59B2B]/30 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+                            CRM
+                        </span>
                     </h2>
                 </div>
 
-                <nav className="flex-1 p-4 space-y-1">
+                <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
                     {navItems.map((item) => {
                         const isActive = pathname === item.href || (item.href !== "/commercial" && pathname.startsWith(item.href));
                         return (
                             <Link
                                 key={item.name}
                                 href={item.href}
-                                className={`flex items-center justify-between gap-2 px-4 py-3 rounded-xl transition-colors ${
-                                    isActive 
-                                    ? item.highlight
-                                        ? "bg-amber-500 text-slate-950 font-bold"
-                                        : "bg-blue-600 text-white" 
-                                    : item.highlight
-                                        ? "bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25"
-                                        : "hover:bg-slate-800 hover:text-white"
+                                className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-sm transition-all ${
+                                    isActive
+                                        ? item.highlight
+                                            ? "bg-[#D59B2B] text-[#162230] font-semibold shadow-xs"
+                                            : "bg-white/10 text-white font-semibold border-l-2 border-[#D59B2B]"
+                                        : item.highlight
+                                            ? "bg-[#D59B2B]/10 text-[#D59B2B] border border-[#D59B2B]/25 hover:bg-[#D59B2B]/20"
+                                            : "text-slate-300 hover:bg-white/5 hover:text-white"
                                 }`}
                             >
                                 <span className="flex items-center gap-3 min-w-0">
-                                    <item.icon className="h-5 w-5 shrink-0" />
-                                    <span className="font-medium truncate">{item.name}</span>
+                                    <item.icon className={`h-4 w-4 shrink-0 ${isActive ? (item.highlight ? "text-[#162230]" : "text-[#D59B2B]") : "text-slate-400"}`} />
+                                    <span className="truncate">{item.name}</span>
                                 </span>
                                 {typeof item.badgeCount === "number" && item.badgeCount > 0 && (
-                                    <span className={`px-2 py-0.5 text-[11px] font-extrabold rounded-full ${
-                                        isActive ? "bg-slate-950 text-amber-300" : "bg-amber-500 text-slate-950"
+                                    <span className={`px-2 py-0.5 text-[11px] font-bold rounded-full ${
+                                        isActive ? "bg-[#162230] text-[#D59B2B]" : "bg-[#D59B2B] text-[#162230]"
                                     }`}>
                                         {item.badgeCount}
                                     </span>
@@ -114,12 +119,12 @@ export default function CommercialLayout({ children }: { children: React.ReactNo
                     })}
                 </nav>
 
-                <div className="p-4 border-t border-slate-800">
+                <div className="p-3 border-t border-white/10">
                     <button
                         onClick={handleLogout}
-                        className="flex items-center gap-3 px-4 py-3 w-full text-left rounded-xl transition-colors hover:bg-slate-800 text-red-400 hover:text-red-300"
+                        className="flex items-center gap-3 px-3.5 py-2.5 w-full text-left rounded-lg text-sm transition-colors hover:bg-white/5 text-slate-400 hover:text-red-300 cursor-pointer"
                     >
-                        <LogOut className="h-5 w-5" />
+                        <LogOut className="h-4 w-4" />
                         <span className="font-medium">Déconnexion</span>
                     </button>
                 </div>
