@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import path from 'path';
+import { submitUrlsToIndexNow } from './indexnow';
 
 if (typeof window !== 'undefined') {
     throw new Error('SECURITY: src/lib/google-indexing.ts cannot be imported in client-side code.');
@@ -8,6 +9,13 @@ if (typeof window !== 'undefined') {
 const KEY_FILE = path.join(process.cwd(), 'gsc-credentials.json');
 
 export async function notifyGoogleIndexing(url: string, type: 'URL_UPDATED' | 'URL_DELETED' = 'URL_UPDATED') {
+    if (type === 'URL_UPDATED') {
+        const indexNowTargets = [url];
+        if (url.startsWith('https://www.gainable.fr/pro/') || url.startsWith('https://www.gainable.fr/entreprise/')) {
+            indexNowTargets.push(url.replace('https://www.gainable.fr', 'https://www.ductedexpert.com'));
+        }
+        submitUrlsToIndexNow(indexNowTargets).catch(() => {});
+    }
     try {
         const auth = new google.auth.GoogleAuth({
             keyFile: KEY_FILE,

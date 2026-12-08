@@ -1,15 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma, withDbRetry } from '@/lib/prisma';
 
-export const revalidate = 3600; // Revalidate every hour
+export const dynamic = 'force-dynamic';
 
 const BASE_URL = 'https://www.gainable.fr';
 const SYSTEM_EXPERT_SLUGS = ['gainable-fr', 'redaction-gainable', 'bureau-etude-gainable'];
-
-export async function generateStaticParams() {
-    // Avoid blocking Vercel builds on DB count queries; runtime GET dynamically handles any sitemap id >= 0 with 1h CDN cache
-    return [];
-}
 
 export async function GET(
     request: Request,
@@ -165,7 +160,7 @@ export async function GET(
             status: 200,
             headers: {
                 'Content-Type': 'application/xml; charset=utf-8',
-                'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+                'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
             },
         });
 

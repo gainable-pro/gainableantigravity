@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma, withDbRetry } from '@/lib/prisma';
 import { GET as getSitemapPart } from '../sitemap/[id]/route';
 
-export const revalidate = 3600; // Cache sitemap index for 1 hour
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
     const host = request.headers.get('host') || 'www.gainable.fr';
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
         status: 200,
         headers: {
             'Content-Type': 'application/xml; charset=utf-8',
-            'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+            'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
         },
     });
 }

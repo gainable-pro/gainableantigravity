@@ -7,6 +7,7 @@ import { Resend } from "resend";
 import { CITIES_100 } from "@/data/cities-100";
 import { CITIES_EXTENDED } from "@/data/cities-extended";
 import { CITIES_MEDIUM } from "@/data/cities-medium";
+import { submitUrlsToIndexNow } from "@/lib/indexnow";
 
 export const dynamic = "force-dynamic";
 
@@ -288,8 +289,12 @@ export async function GET(req: Request) {
               }
             });
 
-            // Send B2C email
+            // Send B2C email + IndexNow notification
             const b2cLink = `https://www.gainable.fr/entreprise/${b2cExpert.slug}/articles/${finalB2CSlug}`;
+            submitUrlsToIndexNow([
+              b2cLink,
+              b2cLink.replace("https://www.gainable.fr", "https://www.ductedexpert.com"),
+            ]).catch(() => {});
             try {
               await resend.emails.send({
                 from: process.env.RESEND_FROM_EMAIL || "Gainable IA <contact@gainable.fr>",
@@ -506,8 +511,12 @@ export async function GET(req: Request) {
             }
           });
 
-          // Send B2B email
+          // Send B2B email + IndexNow notification
           const b2bLink = `https://www.gainable.fr/entreprise/${b2bExpert.slug}/articles/${finalB2BSlug}`;
+          submitUrlsToIndexNow([
+            b2bLink,
+            b2bLink.replace("https://www.gainable.fr", "https://www.ductedexpert.com"),
+          ]).catch(() => {});
           try {
             await resend.emails.send({
               from: process.env.RESEND_FROM_EMAIL || "Gainable IA <contact@gainable.fr>",

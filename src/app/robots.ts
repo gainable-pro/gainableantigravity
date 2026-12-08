@@ -4,11 +4,36 @@ import { headers } from 'next/headers';
 export default async function robots(): Promise<MetadataRoute.Robots> {
     const headerList = await headers();
     const host = (headerList.get('host') || '').toLowerCase();
-    const isMorocco = host.includes('gainable.ma');
-    const baseUrl = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+    const baseUrl = host.includes('gainable.ma')
+        ? 'https://www.gainable.ma'
+        : host.includes('gainable.ch')
+          ? 'https://www.gainable.ch'
+          : host.includes('gainable.be')
+            ? 'https://www.gainable.be'
+            : 'https://www.gainable.fr';
 
     return {
         rules: [
+            {
+                userAgent: [
+                    'Googlebot',
+                    'Bingbot',
+                    'msnbot',
+                    'Applebot',
+                    'GPTBot',
+                    'OAI-SearchBot',
+                    'ChatGPT-User',
+                    'ClaudeBot',
+                    'Claude-SearchBot',
+                    'Claude-User',
+                    'PerplexityBot',
+                    'Perplexity-User',
+                    'Google-Extended',
+                    'Applebot-Extended',
+                ],
+                allow: '/',
+                disallow: ['/dashboard', '/api', '/admin'],
+            },
             {
                 userAgent: '*',
                 allow: [
@@ -26,41 +51,9 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
                 ],
             },
             {
-                userAgent: 'GPTBot',
-                allow: '/',
-            },
-            {
-                userAgent: 'OAI-SearchBot',
-                allow: '/',
-            },
-            {
-                userAgent: 'ClaudeBot',
-                allow: '/',
-            },
-            {
-                userAgent: 'Claude-SearchBot',
-                allow: '/',
-            },
-            {
-                userAgent: 'PerplexityBot',
-                allow: '/',
-            },
-            {
-                userAgent: 'Google-Extended',
-                allow: '/',
-            },
-            {
-                userAgent: 'Applebot-Extended',
-                allow: '/',
-            },
-            {
-                userAgent: 'Bytespider',
+                userAgent: ['Bytespider', 'CCBot'],
                 disallow: '/',
             },
-            {
-                userAgent: 'CCBot',
-                disallow: '/',
-            }
         ],
         sitemap: `${baseUrl}/sitemap.xml`,
         host: baseUrl,

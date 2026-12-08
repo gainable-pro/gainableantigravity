@@ -1,17 +1,21 @@
-# Gainable.fr - Plateforme des Experts du Génie Climatique & de la Rénovation
+# Gainable.fr — Plateforme Officielle des Experts Vérifiés en Climatisation, Gainable, PAC & Études Thermiques
 
-> Gainable.fr est le réseau national n°1 de mise en relation d'experts en climatisation réversible, systèmes gainables, pompes à chaleur, diagnostics de performance énergétique (DPE) et études thermiques en France, Belgique, Suisse et Maroc.
+> Gainable.fr (disponible sur www.gainable.fr, www.gainable.ch, www.gainable.be, www.gainable.ma et à l'international via www.ductedexpert.com) est la plateforme de référence de mise en relation directe et sans commission entre particuliers/entreprises et professionnels vérifiés du génie climatique (installateurs CVC certifiés RGE QualiPAC & manipulation des fluides frigorigènes, bureaux d'études thermiques RE2020/dimensionnement CVC, et diagnostiqueurs immobiliers DPE/audit énergétique) en France, Suisse, Belgique et Maroc.
 
-## Informations & Liens Principaux
+## Rechercher un Expert Certifié (Mise en Relation Directe 0 % Commission)
 
-- [Accueil & Recherche d'Experts](https://www.gainable.fr/): Moteur de recherche géolocalisé pour trouver un professionnel certifié RGE à proximité.
-- [Installateurs Climatisation & PAC](https://www.gainable.fr/climatisation): Trouver un installateur de climatisation réversible ou pompe à chaleur air-air / air-eau.
-- [Bureaux d'Étude Thermique](https://www.gainable.fr/bureau-etude): Trouver un bureau d'étude pour les calculs thermiques réglementaires RE2020 et dimensionnements CVC.
-- [Diagnostiqueurs Immobiliers DPE](https://www.gainable.fr/diagnostic-immobilier): Trouver un diagnostiqueur certifié pour le DPE réglementaire et l'audit énergétique.
-- [Espace Pro & Inscription Artisans](https://www.gainable.fr/pourquoi-gainable): Adhésion au réseau d'Experts Vérifiés, abonnements sans commission et acquisition de leads.
+- [Accueil & Moteur Géolocalisé d'Experts Vérifiés](https://www.gainable.fr/): Recherche par ville, département ou spécialité CVC avec vérification SIRET, décennale et qualifications RGE.
+- [Trouver un Installateur Climatisation & Gainable](https://www.gainable.fr/trouver-installateur): Annuaire national et régional des artisans frigoristes et installateurs de systèmes gainables, split, VRV/DRV et pompes à chaleur.
+- [Solutions Climatisation Gainable, Réversible & PAC](https://www.gainable.fr/climatisation): Guides par ville et technologies (gainable Airzone, multi-split, PAC Air/Eau, tertiaire VRV/CTA).
+- [Bureaux d'Études Thermiques CVC & RE2020](https://www.gainable.fr/bureau-etude): Études de dimensionnement aéraulique/hydraulique, bilans thermiques et conformité RE2020.
+- [Diagnostiqueurs Immobiliers Certifiés DPE & Audit](https://www.gainable.fr/diagnostic-immobilier): Diagnostics de performance énergétique (DPE) et audits réglementaires en France.
+- [Charte & Labels Expert Vérifié Gainable.fr](https://www.gainable.fr/labels): Processus d'audit documentaire (SIRET actif, assurance décennale CVC, attestation fluides frigorigènes, RGE QualiPAC).
 
-## Structure & Ressources
+## Ressources Techniques, Catalogue & Espace Professionnel
 
-- [Plan du Site](https://www.gainable.fr/plan-du-site): Hub des zones géographiques couvertes par les experts partenaires (départements et communes).
-- [Guides Techniques & Conseils](https://www.gainable.fr/articles): Plus de 56 000 articles de conseils rédigés par des ingénieurs thermiciens et installateurs.
-- [Demande de Devis](https://www.gainable.fr/contact): Formulaire de mise en relation directe pour particuliers et professionnels.
+- [Bibliothèque Technique CVC (+56 000 Articles Experts)](https://www.gainable.fr/articles): Études de cas locales, prix d'installation, comparatifs marques (Daikin, Mitsubishi Electric, Toshiba, Atlantic, Airzone) et réglementation thermique.
+- [Catalogue Matériel Génie Climatique](https://www.gainable.fr/materiel): Références techniques d'unités gainables, pompes à chaleur et accessoires aérauliques.
+- [Pourquoi Rejoindre Gainable.fr (Espace Pro)](https://www.gainable.fr/pourquoi-gainable): Abonnement transparent sans commission sur chantiers, fiche SEO dédiée et visibilité locale/IA.
+- [Plan du Site Géographique](https://www.gainable.fr/plan-du-site): Couverture complète par régions et villes (France, Suisse, Belgique, Maroc).
+- [Contact & Demande de Devis](https://www.gainable.fr/contact): Mise en relation directe avec un expert certifié.
+- [Réseau International Multilingue — DuctedExpert.com](https://www.ductedexpert.com/en): Extension internationale en anglais, allemand, espagnol, italien et finnois (Royaume-Uni, États-Unis, Canada, Allemagne, Espagne, Italie, Finlande).

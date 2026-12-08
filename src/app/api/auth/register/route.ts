@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { Resend } from "resend";
 import { generateExpertMetaTitle, generateExpertMetaDescription } from "@/lib/seo-templates";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { submitUrlsToIndexNow } from "@/lib/indexnow";
 
 export async function POST(req: Request) {
     const limit = checkRateLimit(req, "public-register", 8, 15 * 60 * 1000);
@@ -354,6 +355,10 @@ export async function POST(req: Request) {
             console.log(`[Register] Welcome email sent to ${email}`);
         } catch (emailError) {
             console.error("Failed to send welcome email:", emailError);
+        }
+
+        if (result.freeActivated && result.expert?.slug) {
+            submitUrlsToIndexNow([`https://www.gainable.fr/pro/${result.expert.slug}`, `https://www.ductedexpert.com/pro/${result.expert.slug}`]).catch(() => {});
         }
 
         return NextResponse.json(
