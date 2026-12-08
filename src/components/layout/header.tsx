@@ -83,10 +83,10 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
     }
 
     return (
-        <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b border-slate-100">
-            <div className="container mx-auto flex py-0 items-center justify-between gap-2 px-3 sm:px-4">
+        <header className="sticky top-0 z-50 w-full bg-white border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="container mx-auto flex h-16 md:h-20 items-center justify-between gap-4 px-3 sm:px-4">
                 {/* Logo */}
-                <a href="/" className="relative h-16 w-40 sm:h-20 sm:w-52 md:h-28 md:w-[250px] shrink min-w-0 block transition-all" aria-label="Retour à l'accueil">
+                <a href="/" className="relative h-12 w-36 sm:h-14 sm:w-44 md:h-16 md:w-[210px] shrink-0 block transition-opacity hover:opacity-90" aria-label="Retour à l'accueil">
                     <Image
                         src={logoSrc}
                         alt={isMaroc ? "Gainable.ma" : "Gainable.fr"}
@@ -97,21 +97,21 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
                 </a>
 
                 {/* Desktop Nav */}
-                <nav className="hidden md:flex items-center gap-6 text-base font-medium text-slate-700">
-                    <Link href="/" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.experts}</Link>
-                    <Link href="/climatisation" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.climatisation}</Link>
-                    <Link href="/bureau-etude" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.bureauEtude}</Link>
+                <nav className="hidden md:flex items-center gap-5 lg:gap-7">
+                    <Link href="/" className="text-[13.5px] font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.experts}</Link>
+                    <Link href="/climatisation" className="text-[13.5px] font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.climatisation}</Link>
+                    <Link href="/bureau-etude" className="text-[13.5px] font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.bureauEtude}</Link>
                     {!isMaroc && (
-                        <Link href="/diagnostic-immobilier" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Diagnostic Immobilier</Link>
+                        <Link href="/diagnostic-immobilier" className="text-[13.5px] font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">Diagnostic Immobilier</Link>
                     )}
-                    <Link href="/labels" className="text-sm font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.verifiedExpert}</Link>
-                    <Link href="/pourquoi-gainable" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
+                    <Link href="/labels" className="text-[13.5px] font-medium text-slate-600 hover:text-[#1F2D3D] transition-colors">{t.verifiedExpert}</Link>
+                    <Link href="/pourquoi-gainable" className="text-[13.5px] font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
                         {t.whyUs}
                     </Link>
-                    <Link href="/materiel" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
+                    <Link href="/materiel" className="text-[13.5px] font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
                         {t.brands}
                     </Link>
-                    <Link href="/contact" className="text-sm font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
+                    <Link href="/contact" className="text-[13.5px] font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
                         {t.contact}
                     </Link>
                 </nav>

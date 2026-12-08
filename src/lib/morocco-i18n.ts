@@ -70,7 +70,7 @@ export const GAINABLE_MA_I18N: Record<'fr' | 'ar', MoroccoTranslations> = {
             technologiesFilter: "Technologies",
             buildingTypeFilter: "Type de bâtiment",
             countryFilter: "Pays / Ville",
-            cityPlaceholder: "Ville (ex: Casablanca, Marrakech, Tanger...)",
+            cityPlaceholder: "Ex: Casablanca, Rabat, Tanger...",
             searchBtn: "Rechercher",
             nearbyExperts: "Experts à proximité au Maroc",
             loadingExperts: "Chargement des experts certifiés...",

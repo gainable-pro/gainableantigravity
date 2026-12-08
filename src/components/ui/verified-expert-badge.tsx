@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useCountry } from "@/components/layout/country-provider";
 
 interface VerifiedExpertBadgeProps {
     size?: "sm" | "md" | "lg";
@@ -8,6 +9,8 @@ interface VerifiedExpertBadgeProps {
 }
 
 export function VerifiedExpertBadge({ size = "md", className = "" }: VerifiedExpertBadgeProps) {
+    const { isMaroc } = useCountry();
+    const siteName = isMaroc ? "Gainable.ma" : "Gainable.fr";
     const dimensions = {
         sm: "w-[175px]",
         md: "w-[210px]",
@@ -17,15 +20,15 @@ export function VerifiedExpertBadge({ size = "md", className = "" }: VerifiedExp
     return (
         <div
             className={`inline-flex items-center justify-center select-none group ${dimensions} ${className}`}
-            title="Expert Vérifié — Réseau Gainable® (profil modéré et vérifié par Gainable.fr)"
+            title={`Expert Vérifié — Réseau Gainable® (profil modéré et vérifié par ${siteName})`}
         >
             <svg
                 viewBox="0 0 460 155"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
-                className="w-full h-auto overflow-visible"
+                className="w-full h-auto overflow-visible transition-transform duration-300 group-hover:scale-[1.03]"
                 role="img"
-                aria-label="Expert Vérifié Réseau Gainable (profil modéré et vérifié par Gainable.fr)"
+                aria-label={`Expert Vérifié Réseau Gainable (profil modéré et vérifié par ${siteName})`}
             >
                 <defs>
                     {/* Dégradé doré lumineux pour la barre du G et le check */}
@@ -37,38 +40,8 @@ export function VerifiedExpertBadge({ size = "md", className = "" }: VerifiedExp
 
                     {/* Filtre lueur subtile sur le G doré */}
                     <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
-                        <feDropShadow dx="0" dy="1" stdDeviation="2" floodColor="#F59E0B" floodOpacity="0.35" />
+                        <feDropShadow dx="0" dy="1" stdDeviation="1.5" floodColor="#D59B2B" floodOpacity="0.25" />
                     </filter>
-
-                    <style>{`
-                        @keyframes textHeartbeat {
-                            0%, 100% {
-                                transform: scale(1);
-                                filter: drop-shadow(0 0 0 rgba(213, 155, 43, 0));
-                            }
-                            14% {
-                                transform: scale(1.055);
-                                filter: drop-shadow(0 2px 8px rgba(213, 155, 43, 0.45));
-                            }
-                            28% {
-                                transform: scale(1.015);
-                                filter: drop-shadow(0 0 0 rgba(213, 155, 43, 0));
-                            }
-                            42% {
-                                transform: scale(1.045);
-                                filter: drop-shadow(0 2px 6px rgba(213, 155, 43, 0.35));
-                            }
-                            56% {
-                                transform: scale(1);
-                                filter: drop-shadow(0 0 0 rgba(213, 155, 43, 0));
-                            }
-                        }
-                        .gainable-text-heartbeat {
-                            transform-box: fill-box;
-                            transform-origin: center center;
-                            animation: textHeartbeat 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-                        }
-                    `}</style>
                 </defs>
 
                 {/* ================= LOGO "G" FIXE (GAUCHE) ================= */}
@@ -93,8 +66,8 @@ export function VerifiedExpertBadge({ size = "md", className = "" }: VerifiedExp
                     />
                 </g>
 
-                {/* ================= TEXTE & ICÔNE CHECK ANIMÉS (BATTEMENT DE CŒUR LÉGER) ================= */}
-                <g className="gainable-text-heartbeat">
+                {/* ================= TEXTE & ICÔNE CHECK ================= */}
+                <g>
                     {/* Ligne 1 : Expert Vérifié */}
                     <text
                         x="142"
@@ -152,7 +125,7 @@ export function VerifiedExpertBadge({ size = "md", className = "" }: VerifiedExp
                         <tspan fontSize="18" dy="-13" fontWeight="600">®</tspan>
                     </text>
 
-                    {/* Ligne 3 : (profil modéré & vérifié par Gainable.fr) */}
+                    {/* Ligne 3 : (profil modéré & vérifié) */}
                     <text
                         x="144"
                         y="140"
@@ -161,7 +134,7 @@ export function VerifiedExpertBadge({ size = "md", className = "" }: VerifiedExp
                         fontWeight="500"
                         fontSize="15"
                     >
-                        (profil modéré &amp; vérifié par Gainable.fr)
+                        (profil modéré &amp; vérifié par {siteName})
                     </text>
                 </g>
             </svg>
