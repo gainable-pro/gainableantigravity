@@ -319,7 +319,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
 
             {/* --- TOP FILTER BAR --- */}
-            <div className="bg-white border-b border-slate-100 shadow-sm sticky top-16 sm:top-20 md:top-[112px] z-30 transition-all">
+            <div className="bg-white border-b border-slate-200/80 shadow-xs sticky top-16 md:top-20 z-30 transition-all">
                 <div className="container mx-auto px-4 py-3">
                     <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
 
@@ -586,7 +586,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                     </main>
 
                     {/* --- RIGHT: MAP (Sticky) --- */}
-                    <aside className="hidden lg:block lg:col-span-5 h-[calc(100vh-200px)] sticky top-[180px]">
+                    <aside className="hidden lg:block lg:col-span-5 h-[calc(100vh-176px)] sticky top-[156px]">
                         <div className="w-full h-full bg-slate-200 rounded-xl overflow-hidden relative border border-slate-300 shadow-md group">
                             {/* Real Interactive Map */}
                             <SearchMap experts={experts} hasLocationFilter={!!locationFilter} initialView={activeView} searchCoords={searchCoords} countryFilter={countryFilter} />
