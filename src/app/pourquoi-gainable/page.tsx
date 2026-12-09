@@ -103,19 +103,9 @@ export default async function PourquoiGainablePage({
                         Le problème, c’est le manque de clarté et de fiabilité.
                     </p>
 
-                    {/* VIDEO PRESENTATION */}
-                    <div className="my-10 max-w-4xl mx-auto">
+                    {/* VIDEO PRESENTATION (Boutons Inscription & Démo gratuite au-dessus + Lecture enchaînée 30s -> 1 min en 16:9) */}
+                    <div className="mt-8 mb-4 max-w-4xl mx-auto">
                         <PourquoiGainableVideoPlayer />
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                        <Button asChild className="bg-[#D59B2B] hover:bg-[#b88622] text-white text-lg px-8 py-6 rounded-xl font-bold shadow-lg transition-transform hover:scale-105">
-                            <Link href="/inscription">Rejoindre le réseau {brandDisplay}</Link>
-                        </Button>
-                        <DemoModal
-                            buttonText="Demander une démo"
-                            buttonClassName="bg-[#1F2D3D] hover:bg-slate-800 text-white text-lg px-8 py-6 rounded-xl font-bold shadow-lg transition-transform hover:scale-105 border-none"
-                        />
                     </div>
                 </div>
             </section>
