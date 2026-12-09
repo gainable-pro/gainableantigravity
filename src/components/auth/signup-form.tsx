@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Eye, EyeOff, Building2, Briefcase, FileText, CheckCircle2, Lock, ArrowRight, Star, TrendingUp } from "lucide-react";
+import { Eye, EyeOff, Building2, Briefcase, FileText, CheckCircle2, Lock, ArrowRight, Star, TrendingUp, PhoneCall } from "lucide-react";
 import {
     EXPERT_TECHNOLOGIES,
     EXPERT_INTERVENTIONS_CLIM,
@@ -191,7 +191,7 @@ export function SignUpForm() {
     const handleRegister = async () => {
         if (!selectedPlan) return;
 
-        // Validation required fields
+        // Validation required fields (2 quick steps — description is optional since an advisor calls to write it)
         if (
             !formData.representativeName ||
             !formData.email ||
@@ -199,7 +199,6 @@ export function SignUpForm() {
             !formData.password ||
             !formData.confirmPassword ||
             !formData.siret ||
-            !formData.description ||
             (hasDifferentApe && (
                 !formData.nomEntreprise ||
                 !formData.codeApe ||
@@ -252,8 +251,12 @@ export function SignUpForm() {
         }
 
         setIsSubmitting(true);
+        const autoDescription =
+            formData.description.trim() ||
+            `${formData.nomEntreprise || "Entreprise partenaire"}${formData.ville ? ` basée à ${formData.ville}` : ""}.`;
         const payload = {
             ...formData,
+            description: autoDescription,
             country: isMaroc ? 'MA' : 'FR',
             isMorocco: isMaroc,
             expertType: selectedPlan,
@@ -348,8 +351,8 @@ export function SignUpForm() {
                 </h2>
                 <p className="text-slate-600 mb-8 text-lg">
                     {isDiag100Success
-                        ? "Félicitations ! Votre compte Diagnostiqueur Immobilier bénéficie gratuitement de l'intégralité des fonctionnalités Premium (0 € — sans Carte Bancaire) : fiche active, Audit SEO, jusqu'à 10 articles SEO IA / mois et contacts directs à 0 % commission."
-                        : "Votre demande d'inscription a bien été enregistrée. Notre équipe va étudier votre dossier. Vous recevrez un email de confirmation d'ici 24h."}
+                        ? "Félicitations ! Votre compte Diagnostiqueur Immobilier bénéficie gratuitement de l'intégralité des fonctionnalités Premium (0 € — sans Carte Bancaire). L'un de nos conseillers vous appellera très rapidement pour la rédaction de votre fiche et la mise en place de vos informations."
+                        : "Votre inscription a bien été enregistrée. L'un de nos conseillers Gainable.fr vous appellera très rapidement pour s'occuper avec vous de la rédaction de votre présentation et compléter les informations de votre fiche."}
                 </p>
                 <div className="flex justify-center gap-4">
                     <Button variant="outline" onClick={() => window.location.href = '/'}>Retour à l'accueil</Button>
@@ -759,15 +762,37 @@ export function SignUpForm() {
                 <div ref={formRef} className="max-w-7xl mx-auto px-4 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-500">
                     <div className="grid lg:grid-cols-12 gap-12">
 
-                        {/* LEFT COLUMN: THE FORM (8 cols) */}
+                        {/* LEFT COLUMN: THE FORM IN 2 QUICK STEPS (7 cols) */}
                         <div className="lg:col-span-7 space-y-8">
 
-                            {/* BLOCK A: IDENTITE */}
+                            {/* BANDEAU INSCRIPTION EN 2 ÉTAPES + ACCOMPAGNEMENT CONSEILLER */}
+                            <div className="bg-gradient-to-r from-[#1F2D3D] to-slate-800 text-white p-5 md:p-6 rounded-2xl shadow-md border border-slate-700 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                                <div className="w-12 h-12 rounded-xl bg-[#D59B2B]/20 border border-[#D59B2B]/40 flex items-center justify-center shrink-0">
+                                    <PhoneCall className="w-6 h-6 text-[#D59B2B]" />
+                                </div>
+                                <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="bg-[#D59B2B] text-white text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full">
+                                            Inscription rapide en 2 étapes
+                                        </span>
+                                    </div>
+                                    <p className="text-sm text-slate-200 leading-relaxed pt-0.5">
+                                        Finalisez votre inscription en moins de 2 minutes : <strong className="text-white">l&apos;un de nos conseillers vous appellera</strong> ensuite pour s&apos;occuper de la <strong className="text-[#D59B2B]">rédaction complète de votre fiche</strong> et compléter toutes vos <strong className="text-[#D59B2B]">informations professionnelles</strong>.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* BLOCK A: ÉTAPE 1/2 IDENTITÉ */}
                             <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100">
-                                <h2 className="text-2xl font-bold text-[#1F2D3D] mb-6 flex items-center gap-2">
-                                    <span className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center text-sm">1</span>
-                                    Vos informations
-                                </h2>
+                                <div className="flex items-center justify-between mb-6">
+                                    <h2 className="text-2xl font-bold text-[#1F2D3D] flex items-center gap-2.5">
+                                        <span className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center text-sm font-bold">1</span>
+                                        Vos informations
+                                    </h2>
+                                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-3 py-1 rounded-full">
+                                        Étape 1 / 2
+                                    </span>
+                                </div>
                                 <div className="grid gap-5">
                                     <div className="space-y-2">
                                         <Label>Nom et Prénom du représentant <span className="text-red-500">*</span></Label>
@@ -802,12 +827,17 @@ export function SignUpForm() {
                                 </div>
                             </div>
 
-                            {/* BLOCK B: ENTREPRISE */}
+                            {/* BLOCK B: ÉTAPE 2/2 ENTREPRISE */}
                             <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100">
-                                <h2 className="text-2xl font-bold text-[#1F2D3D] mb-6 flex items-center gap-2">
-                                    <span className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center text-sm">2</span>
-                                    Votre Entreprise
-                                </h2>
+                                <div className="flex items-center justify-between mb-6">
+                                    <h2 className="text-2xl font-bold text-[#1F2D3D] flex items-center gap-2.5">
+                                        <span className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center text-sm font-bold">2</span>
+                                        Votre Entreprise
+                                    </h2>
+                                    <span className="text-xs font-bold uppercase tracking-wider text-[#D59B2B] bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+                                        Étape 2 / 2
+                                    </span>
+                                </div>
 
                                 <div className="space-y-6">
                                     {/* Country & SIRET / ICE */}
@@ -957,8 +987,16 @@ export function SignUpForm() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label>Description de l'activité <span className="text-red-500">*</span></Label>
-                                        <Textarea name="description" value={formData.description} onChange={handleCommonChange} placeholder="Présentez votre activité en quelques lignes..." className={`h-24 ${showErrors && !formData.description ? "border-red-500" : ""}`} />
+                                        <Label>Description de l&apos;activité <span className="text-xs font-normal text-slate-400">(Optionnel — rédigée avec votre conseiller)</span></Label>
+                                        <Textarea name="description" value={formData.description} onChange={handleCommonChange} placeholder="Facultatif : l'un de nos conseillers vous appellera pour rédiger votre présentation optimisée..." className="h-20" />
+                                    </div>
+
+                                    {/* Encadré rassurant Rappel Conseiller */}
+                                    <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200/90 flex items-start gap-3">
+                                        <PhoneCall className="w-5 h-5 text-[#D59B2B] shrink-0 mt-0.5" />
+                                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                                            <strong className="text-[#1F2D3D]">Accompagnement dédié inclus :</strong> dès votre inscription finalisée, <strong>l&apos;un de nos conseillers vous appellera</strong> pour la <strong>rédaction complète de votre présentation</strong> et la mise en place de toutes vos <strong>informations techniques</strong> (spécialités, marques, zone d&apos;intervention).
+                                        </p>
                                     </div>
                                 </div>
                             </div>
@@ -1026,6 +1064,10 @@ export function SignUpForm() {
                                                  <li className="flex gap-3 text-sm text-slate-300">
                                                      <CheckCircle2 className="w-5 h-5 text-[#D59B2B] shrink-0" />
                                                      <span>Visibilité immédiate dès validation</span>
+                                                 </li>
+                                                 <li className="flex gap-3 text-sm text-slate-300">
+                                                     <CheckCircle2 className="w-5 h-5 text-[#D59B2B] shrink-0" />
+                                                     <span>Appel d&apos;un conseiller dédié pour la rédaction et vos informations</span>
                                                  </li>
                                                  <li className="flex gap-3 text-sm text-slate-300">
                                                      <CheckCircle2 className="w-5 h-5 text-[#D59B2B] shrink-0" />
