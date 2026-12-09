@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
-import { findCommercialByCode } from "@/lib/commercial-codes";
+import {
+    resolveCommercialPromoCode,
+    ensureStripeCommercialCoupon,
+} from "@/lib/commercial-codes";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -27,75 +30,98 @@ export async function POST(req: NextRequest) {
 
     try {
         const body = await req.json();
-        const { planId, expertId, email, interval, promoCode, ref, returnUrl, cancelUrl } = body; // interval: 'yearly' | 'monthly'
+        const { planId, expertId, email, interval, promoCode, ref, returnUrl, cancelUrl } = body;
 
-        // Basic validation
         if (!planId) return NextResponse.json({ error: "Missing planId" }, { status: 400 });
 
-        // Resolve commercial code if passed
-        const targetCode = promoCode || ref;
+        // Resolve commercial promo code (-5%, -10% or base tracking code)
+        const targetCode = (promoCode || ref || "").trim();
         let commercialId: string | null = null;
+        let canonicalPromoCode = targetCode;
+        let discountPercent: 0 | 5 | 10 = 0;
+
         if (targetCode) {
-            const commercial = await findCommercialByCode(targetCode);
-            if (commercial) {
-                commercialId = commercial.id;
+            const resolved = await resolveCommercialPromoCode(targetCode);
+            if (resolved) {
+                commercialId = resolved.commercial.id;
+                canonicalPromoCode = resolved.canonicalCode;
+                discountPercent = resolved.discountPercent;
             }
         }
 
-        // Use Stripe catalog Price IDs (managed via Stripe Dashboard)
-        let priceId = '';
+        let priceId = "";
+        const origin = req.headers.get("origin") || "";
+        const host = req.headers.get("host") || "";
+        const isMorocco =
+            planId === "cvc_ma" ||
+            body.country === "MA" ||
+            origin.includes("gainable.ma") ||
+            host.includes("gainable.ma");
 
-        const origin = req.headers.get('origin') || '';
-        const host = req.headers.get('host') || '';
-        const isMorocco = planId === 'cvc_ma' || body.country === 'MA' || origin.includes('gainable.ma') || host.includes('gainable.ma');
-
-        if (isMorocco && (planId === 'cvc' || planId === 'cvc_ma')) {
-            // Anti-gruge / Anti-fraud check:
-            // Verify in DB that the expert is actually from Morocco
+        if (isMorocco && (planId === "cvc" || planId === "cvc_ma")) {
             if (expertId && expertId !== "pending_creation") {
                 const expert = await prisma.expert.findUnique({
                     where: { id: expertId },
-                    select: { pays: true, ville: true, code_postal: true }
+                    select: { pays: true, ville: true, code_postal: true },
                 });
-                const cleanPays = (expert?.pays || '').toLowerCase().trim();
-                const isMoroccoValid = cleanPays === 'maroc' || cleanPays === 'morocco' || cleanPays === 'ma';
+                const cleanPays = (expert?.pays || "").toLowerCase().trim();
+                const isMoroccoValid =
+                    cleanPays === "maroc" || cleanPays === "morocco" || cleanPays === "ma";
                 if (!isMoroccoValid) {
-                    return NextResponse.json({
-                        error: "Ce tarif d'adhésion en Dirhams (8 500 MAD) est strictement réservé aux entreprises immatriculées et domiciliées au Maroc. Votre compte est localisé hors du Maroc. Veuillez sélectionner le tarif Gainable.fr."
-                    }, { status: 403 });
+                    return NextResponse.json(
+                        {
+                            error: "Ce tarif d'adhésion en Dirhams (8 500 MAD) est strictement réservé aux entreprises immatriculées et domiciliées au Maroc. Votre compte est localisé hors du Maroc. Veuillez sélectionner le tarif Gainable.fr.",
+                        },
+                        { status: 403 }
+                    );
                 }
             }
 
-            if (interval === 'monthly') {
-                priceId = process.env.STRIPE_PRICE_CVC_MA_MONTHLY || 'price_1Uh8crGfw444kXxvg4ktAjar';
+            if (interval === "monthly") {
+                priceId =
+                    process.env.STRIPE_PRICE_CVC_MA_MONTHLY ||
+                    "price_1Uh8crGfw444kXxvg4ktAjar";
             } else {
-                priceId = process.env.STRIPE_PRICE_CVC_MA_YEARLY || 'price_1Uh8UlGfw444kXxvKFy2BP7F';
+                priceId =
+                    process.env.STRIPE_PRICE_CVC_MA_YEARLY ||
+                    "price_1Uh8UlGfw444kXxvKFy2BP7F";
             }
-        } else if (planId === 'cvc') {
-            if (interval === 'monthly') {
-                priceId = process.env.STRIPE_PRICE_CVC_MONTHLY_120 || 'price_1UXruXGfw444kXxvFJGU7dbA';
+        } else if (planId === "cvc") {
+            if (interval === "monthly") {
+                priceId =
+                    process.env.STRIPE_PRICE_CVC_MONTHLY_120 ||
+                    "price_1UXruXGfw444kXxvFJGU7dbA";
             } else {
-                priceId = process.env.STRIPE_PRICE_CVC_1200 || 'price_1UXru5Gfw444kXxv9AB77PIA';
+                priceId =
+                    process.env.STRIPE_PRICE_CVC_1200 ||
+                    "price_1UXru5Gfw444kXxv9AB77PIA";
             }
-        } else if (planId === 'diag') {
-            if (interval === 'monthly') {
-                priceId = process.env.STRIPE_PRICE_DIAG_MONTHLY || 'price_1ThvmEGfw444kXxvPDCsSip1';
+        } else if (planId === "diag") {
+            if (interval === "monthly") {
+                priceId =
+                    process.env.STRIPE_PRICE_DIAG_MONTHLY ||
+                    "price_1ThvmEGfw444kXxvPDCsSip1";
             } else {
-                priceId = process.env.STRIPE_PRICE_DIAG || 'price_1ThvldGfw444kXxv8MArvpef';
+                priceId =
+                    process.env.STRIPE_PRICE_DIAG ||
+                    "price_1ThvldGfw444kXxv8MArvpef";
             }
         } else {
-            return NextResponse.json({ error: "Invalid plan ID configuration" }, { status: 400 });
+            return NextResponse.json(
+                { error: "Invalid plan ID configuration" },
+                { status: 400 }
+            );
         }
 
-        // Determine base URL dynamically or use env
-        const baseUrl = isMorocco ? "https://www.gainable.ma" : (process.env.NEXT_PUBLIC_APP_URL || origin || "https://www.gainable.fr");
+        const baseUrl = isMorocco
+            ? "https://www.gainable.ma"
+            : process.env.NEXT_PUBLIC_APP_URL || origin || "https://www.gainable.fr";
 
-        // Check if existing customerId exists for expert
         let stripeCustomerId: string | undefined = undefined;
         if (expertId && expertId !== "pending_creation") {
             const existingExpert = await prisma.expert.findUnique({
                 where: { id: expertId },
-                select: { stripeCustomerId: true }
+                select: { stripeCustomerId: true },
             });
             if (existingExpert?.stripeCustomerId) {
                 stripeCustomerId = existingExpert.stripeCustomerId;
@@ -105,8 +131,12 @@ export async function POST(req: NextRequest) {
         const sanitizeRelativePath = (p: any, fallback: string) => {
             if (typeof p !== "string" || !p.trim()) return fallback;
             const trimmed = p.trim();
-            // Prevent protocol-relative (//evil.com) or absolute URL open redirects
-            if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+            if (
+                trimmed.startsWith("http://") ||
+                trimmed.startsWith("https://") ||
+                trimmed.startsWith("//") ||
+                trimmed.includes("\\")
+            ) {
                 return fallback;
             }
             return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
@@ -118,25 +148,43 @@ export async function POST(req: NextRequest) {
         const successUrl = `${baseUrl}${successPath}?success=true&session_id={CHECKOUT_SESSION_ID}`;
         const cancelUrlFull = `${baseUrl}${cancelPath}`;
 
+        const metaPayload = {
+            expertId: expertId || "pending_creation",
+            commercialId: commercialId || "",
+            promoCode: canonicalPromoCode || "",
+            discountPercent: String(discountPercent),
+            planId: String(planId),
+        };
+
         const sessionParams: any = {
-            mode: 'subscription',
-            payment_method_types: ['card'],
+            mode: "subscription",
+            payment_method_types: ["card"],
             line_items: [
                 {
                     price: priceId,
                     quantity: 1,
                 },
             ],
-            metadata: {
-                expertId: expertId || "pending_creation",
-                commercialId: commercialId || "",
-                promoCode: targetCode || ""
+            metadata: metaPayload,
+            subscription_data: {
+                metadata: metaPayload,
             },
-            allow_promotion_codes: true, // Enable promo codes
-            automatic_tax: { enabled: true }, // Verify VAT/Tax location
+            automatic_tax: { enabled: true },
             success_url: successUrl,
             cancel_url: cancelUrlFull,
         };
+
+        // Apply -5% or -10% commercial coupon automatically if valid promo code was entered
+        if (discountPercent === 5 || discountPercent === 10) {
+            const couponId = await ensureStripeCommercialCoupon(
+                stripe,
+                discountPercent,
+                interval === "monthly" ? "monthly" : "yearly"
+            );
+            sessionParams.discounts = [{ coupon: couponId }];
+        } else {
+            sessionParams.allow_promotion_codes = true;
+        }
 
         if (stripeCustomerId) {
             sessionParams.customer = stripeCustomerId;
@@ -147,7 +195,6 @@ export async function POST(req: NextRequest) {
         const session = await stripe.checkout.sessions.create(sessionParams);
 
         return NextResponse.json({ url: session.url }, { headers: CORS_HEADERS });
-
     } catch (error: any) {
         console.error("Stripe Checkout Error:", error);
         return NextResponse.json(

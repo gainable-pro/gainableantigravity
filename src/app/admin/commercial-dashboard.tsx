@@ -38,6 +38,11 @@ interface CommercialItem {
     commissionRate?: number;
     commissionTier?: string;
     canViewCvcCampaigns?: boolean;
+    promoCodes?: {
+        baseCode: string;
+        code5: string;
+        code10: string;
+    };
     createdAt: string;
     lastLoginAt?: string | null;
     lastActiveAt?: string | null;
@@ -521,6 +526,18 @@ export default function CommercialDashboard() {
                                                 <div className="text-[11px] text-amber-700 font-medium mt-1">
                                                     {c.statutLegal || "Commercial"}
                                                 </div>
+
+                                                {c.promoCodes && (
+                                                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                        <span className="text-slate-400 font-semibold">Codes suivi :</span>
+                                                        <span className="font-mono font-bold bg-slate-100 border border-slate-300 text-slate-800 px-1.5 py-0.5 rounded">
+                                                            {c.promoCodes.code5} (-5%)
+                                                        </span>
+                                                        <span className="font-mono font-bold bg-emerald-50 border border-emerald-300 text-emerald-800 px-1.5 py-0.5 rounded">
+                                                            {c.promoCodes.code10} (-10%)
+                                                        </span>
+                                                    </div>
+                                                )}
 
                                                 {/* Sélecteur de niveau : Débutant 10%, Confirmé 13%, Expert 17% */}
                                                 <div className="mt-2.5 pt-2 border-t border-slate-200/80 flex items-center gap-1.5">

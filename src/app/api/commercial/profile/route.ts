@@ -1,22 +1,31 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth";
+import {
+    getCommercialPromoCodesByUserId,
+    syncStripePromoCodesForCommercial,
+} from "@/lib/commercial-codes";
+import { stripe } from "@/lib/stripe";
 
-export async function GET(req: Request) {
+export async function GET() {
     const user = await verifyCommercial();
     if (!user) return unauthorizedCommercial();
 
     try {
-        let profile = await prisma.commercialProfile.findUnique({
-            where: { userId: user.id }
+        const [profile, promoCodes] = await Promise.all([
+            prisma.commercialProfile.findUnique({
+                where: { userId: user.id },
+            }),
+            getCommercialPromoCodesByUserId(user.id),
+        ]);
+
+        // Ensure Stripe PromotionCodes exist in background
+        syncStripePromoCodesForCommercial(stripe, user.id, promoCodes).catch(() => {});
+
+        return NextResponse.json({
+            profile: profile || {},
+            promoCodes,
         });
-
-        // Si le profil n'existe pas, on retourne un objet vide
-        if (!profile) {
-            return NextResponse.json({ profile: {} });
-        }
-
-        return NextResponse.json({ profile });
     } catch (error) {
         console.error("Error fetching profile:", error);
         return NextResponse.json({ message: "Erreur serveur" }, { status: 500 });
@@ -48,10 +57,13 @@ export async function PUT(req: Request) {
                 statutLegal: body.statutLegal || null,
                 telephone: body.telephone || null,
                 adresse: body.adresse || null,
-            }
+            },
         });
 
-        return NextResponse.json({ profile });
+        const promoCodes = await getCommercialPromoCodesByUserId(user.id);
+        syncStripePromoCodesForCommercial(stripe, user.id, promoCodes).catch(() => {});
+
+        return NextResponse.json({ profile, promoCodes });
     } catch (error) {
         console.error("Error updating profile:", error);
         return NextResponse.json({ message: "Erreur serveur" }, { status: 500 });

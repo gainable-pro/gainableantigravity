@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth";
+import { getCommercialPromoCodesByUserId } from "@/lib/commercial-codes";
 
 function getCommissionRate(salesCount: number): number {
     if (salesCount >= 5) return 0.17;
@@ -136,6 +137,8 @@ export async function GET(req: Request) {
             }
         });
 
+        const promoCodes = await getCommercialPromoCodesByUserId(targetCommercialId);
+
         return NextResponse.json({
             dailyCount,
             dailyCA,
@@ -150,7 +153,8 @@ export async function GET(req: Request) {
             history: historyDetails,
             isFixedRate: true,
             fixedRateValue: commercialRateInt,
-            commissionTier: commercialTierStr
+            commissionTier: commercialTierStr,
+            promoCodes,
         });
 
     } catch (error) {

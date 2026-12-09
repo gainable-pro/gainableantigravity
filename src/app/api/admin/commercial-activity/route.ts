@@ -5,6 +5,7 @@ import {
     getCommercialCvcAccessMap,
     setCommercialCvcCampaignAccess,
 } from "@/lib/cvc-campaign-permission";
+import { getAllCommercialsPromoMap } from "@/lib/commercial-codes";
 
 export async function GET(req: Request) {
     const admin = await verifyAdmin();
@@ -13,7 +14,10 @@ export async function GET(req: Request) {
     }
 
     try {
-        const cvcAccessMap = await getCommercialCvcAccessMap();
+        const [cvcAccessMap, promoMap] = await Promise.all([
+            getCommercialCvcAccessMap(),
+            getAllCommercialsPromoMap(),
+        ]);
 
         const commercials = await prisma.user.findMany({
             where: {
@@ -137,6 +141,11 @@ export async function GET(req: Request) {
                 commissionRate: c.commercialProfile?.commissionRate ?? 17,
                 commissionTier: c.commercialProfile?.commissionTier ?? 'expert',
                 canViewCvcCampaigns: Boolean(cvcAccessMap[c.id]),
+                promoCodes: promoMap.get(c.id)?.codes || {
+                    baseCode: "COMMERCIAL",
+                    code5: "COMMERCIAL5",
+                    code10: "COMMERCIAL10",
+                },
                 createdAt: c.created_at,
                 lastLoginAt: c.lastLoginAt ? c.lastLoginAt.toISOString() : null,
                 lastActiveAt: lastActiveDate ? lastActiveDate.toISOString() : null,

@@ -135,6 +135,8 @@ export default function EditProspect() {
 
     const [basePrice, setBasePrice] = useState<1200 | 750>(1200);
     const [discount, setDiscount] = useState<0 | 0.05 | 0.10>(0);
+    const [myPromoCodes, setMyPromoCodes] = useState<{ code5: string; code10: string } | null>(null);
+    const [copiedPromoText, setCopiedPromoText] = useState<string | null>(null);
 
     const [sales, setSales] = useState<any[]>([]);
     const [expiryInfo, setExpiryInfo] = useState<{
@@ -148,6 +150,13 @@ export default function EditProspect() {
     } | null>(null);
 
     useEffect(() => {
+        fetch("/api/commercial/profile")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+                if (d?.promoCodes) setMyPromoCodes(d.promoCodes);
+            })
+            .catch(() => {});
+
         const fetchProspect = async () => {
             try {
                 const res = await fetch(`/api/commercial/prospects/${id}`);
@@ -559,6 +568,58 @@ export default function EditProspect() {
                             </div>
                         )}
                     </div>
+
+                    {/* Codes Promo Texte du Commercial (-5% et -10%) */}
+                    {myPromoCodes && (
+                        <div className="bg-slate-900 text-white rounded-xl shadow-lg border border-slate-700 p-5 space-y-3">
+                            <div>
+                                <h3 className="text-sm font-bold text-white">
+                                    🎁 Vos Codes Promo Texte (-5 % / -10 %)
+                                </h3>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                    À dicter ou envoyer si le client souscrit lui-même sur gainable.fr/inscription :
+                                </p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(myPromoCodes.code5);
+                                        setCopiedPromoText("5");
+                                        setTimeout(() => setCopiedPromoText(null), 2000);
+                                    }}
+                                    className="bg-slate-800 hover:bg-slate-700 border border-amber-500/40 rounded-lg p-2.5 text-center transition"
+                                    title="Cliquer pour copier le code -5%"
+                                >
+                                    <div className="text-[10px] font-bold uppercase text-amber-400">Remise -5 %</div>
+                                    <div className="font-mono text-base font-black tracking-wider text-white mt-0.5">
+                                        {myPromoCodes.code5}
+                                    </div>
+                                    <div className="text-[10px] text-slate-400 mt-0.5">
+                                        {copiedPromoText === "5" ? "✓ Copié !" : "Copier"}
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(myPromoCodes.code10);
+                                        setCopiedPromoText("10");
+                                        setTimeout(() => setCopiedPromoText(null), 2000);
+                                    }}
+                                    className="bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 rounded-lg p-2.5 text-center transition"
+                                    title="Cliquer pour copier le code -10%"
+                                >
+                                    <div className="text-[10px] font-bold uppercase text-emerald-400">Remise -10 %</div>
+                                    <div className="font-mono text-base font-black tracking-wider text-emerald-300 mt-0.5">
+                                        {myPromoCodes.code10}
+                                    </div>
+                                    <div className="text-[10px] text-slate-400 mt-0.5">
+                                        {copiedPromoText === "10" ? "✓ Copié !" : "Copier"}
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Demande de Paiement Stripe */}
                     <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl shadow-lg border border-slate-700 p-6 space-y-4">

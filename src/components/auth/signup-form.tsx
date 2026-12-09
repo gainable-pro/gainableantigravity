@@ -87,6 +87,8 @@ export function SignUpForm() {
     const [isSuccess, setIsSuccess] = useState(false);
     const [isDiag100Success, setIsDiag100Success] = useState(false);
     const [diag100Remaining, setDiag100Remaining] = useState<number>(100);
+    const [commercialPromoDiscount, setCommercialPromoDiscount] = useState<0 | 5 | 10>(0);
+    const [commercialPromoValid, setCommercialPromoValid] = useState<boolean>(false);
     const [showErrors, setShowErrors] = useState(false);
 
     // CONSTANTS Imported
@@ -126,6 +128,33 @@ export function SignUpForm() {
                 .catch(() => {});
         }
     }, []);
+
+    // Validate commercial promo code (-5% or -10%) in real time
+    useEffect(() => {
+        const code = formData.promoCode.trim().toUpperCase();
+        if (!code || code === "DIAG100" || code.length < 3) {
+            setCommercialPromoDiscount(0);
+            setCommercialPromoValid(false);
+            return;
+        }
+        const timer = setTimeout(() => {
+            fetch(`/api/promo/validate?code=${encodeURIComponent(code)}`)
+                .then((r) => (r.ok ? r.json() : null))
+                .then((j) => {
+                    if (j && j.valid) {
+                        setCommercialPromoValid(true);
+                        setCommercialPromoDiscount(
+                            j.discountPercent === 10 ? 10 : j.discountPercent === 5 ? 5 : 0
+                        );
+                    } else {
+                        setCommercialPromoValid(false);
+                        setCommercialPromoDiscount(0);
+                    }
+                })
+                .catch(() => {});
+        }, 250);
+        return () => clearTimeout(timer);
+    }, [formData.promoCode]);
 
     // Scroll to form when plan selected
     useEffect(() => {
@@ -393,21 +422,54 @@ export function SignUpForm() {
     };
 
     const getTTCPrice = (p: string) => {
+        const factor = 1 - commercialPromoDiscount / 100;
+        const fmt = (n: number, unit: string) => {
+            const rounded = Math.round(n * 100) / 100;
+            const str = Number.isInteger(rounded)
+                ? rounded.toLocaleString("fr-FR")
+                : rounded.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return `${str} ${unit}`;
+        };
+
         if (p === 'societe') {
             if (isMaroc) {
-                return billingInterval === 'yearly'
-                    ? { ht: "8 500 MAD", tva: "1 700 MAD", ttc: "10 200 MAD", period: "/an" }
-                    : { ht: "1 000 MAD", tva: "200 MAD", ttc: "1 200 MAD", period: "/mois" };
+                const baseHt = billingInterval === 'yearly' ? 8500 : 1000;
+                const finalHt = baseHt * factor;
+                const tva = finalHt * 0.2;
+                return {
+                    baseHt: fmt(baseHt, "MAD"),
+                    discountLabel: commercialPromoDiscount > 0 ? `- ${fmt(baseHt - finalHt, "MAD")} (-${commercialPromoDiscount}%)` : null,
+                    ht: fmt(finalHt, "MAD"),
+                    tva: fmt(tva, "MAD"),
+                    ttc: fmt(finalHt + tva, "MAD"),
+                    period: billingInterval === 'yearly' ? "/an" : "/mois",
+                };
             }
-            return billingInterval === 'yearly'
-                ? { ht: "1 200 €", tva: "240 €", ttc: "1 440 €", period: "/an" }
-                : { ht: "120 €", tva: "24 €", ttc: "144 €", period: "/mois" };
+            const baseHt = billingInterval === 'yearly' ? 1200 : 120;
+            const finalHt = baseHt * factor;
+            const tva = finalHt * 0.2;
+            return {
+                baseHt: fmt(baseHt, "€"),
+                discountLabel: commercialPromoDiscount > 0 ? `- ${fmt(baseHt - finalHt, "€")} (-${commercialPromoDiscount}%)` : null,
+                ht: fmt(finalHt, "€"),
+                tva: fmt(tva, "€"),
+                ttc: fmt(finalHt + tva, "€"),
+                period: billingInterval === 'yearly' ? "/an" : "/mois",
+            };
         }
         if (p === 'diagnostiqueur') {
             if (isDiag100Active) return null;
-            return billingInterval === 'yearly'
-                ? { ht: "750 €", tva: "150 €", ttc: "900 €", period: "/an" }
-                : { ht: "90 €", tva: "18 €", ttc: "108 €", period: "/mois" };
+            const baseHt = billingInterval === 'yearly' ? 750 : 90;
+            const finalHt = baseHt * factor;
+            const tva = finalHt * 0.2;
+            return {
+                baseHt: fmt(baseHt, "€"),
+                discountLabel: commercialPromoDiscount > 0 ? `- ${fmt(baseHt - finalHt, "€")} (-${commercialPromoDiscount}%)` : null,
+                ht: fmt(finalHt, "€"),
+                tva: fmt(tva, "€"),
+                ttc: fmt(finalHt + tva, "€"),
+                period: billingInterval === 'yearly' ? "/an" : "/mois",
+            };
         }
         return null;
     };
@@ -986,16 +1048,11 @@ export function SignUpForm() {
                                         </div>
                                     </div>
 
-                                    <div className="space-y-2">
-                                        <Label>Description de l&apos;activité <span className="text-xs font-normal text-slate-400">(Optionnel — rédigée avec votre conseiller)</span></Label>
-                                        <Textarea name="description" value={formData.description} onChange={handleCommonChange} placeholder="Facultatif : l'un de nos conseillers vous appellera pour rédiger votre présentation optimisée..." className="h-20" />
-                                    </div>
-
-                                    {/* Encadré rassurant Rappel Conseiller */}
+                                    {/* Encadré rassurant Rappel Conseiller (sans champ Description) */}
                                     <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200/90 flex items-start gap-3">
                                         <PhoneCall className="w-5 h-5 text-[#D59B2B] shrink-0 mt-0.5" />
                                         <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                                            <strong className="text-[#1F2D3D]">Accompagnement dédié inclus :</strong> dès votre inscription finalisée, <strong>l&apos;un de nos conseillers vous appellera</strong> pour la <strong>rédaction complète de votre présentation</strong> et la mise en place de toutes vos <strong>informations techniques</strong> (spécialités, marques, zone d&apos;intervention).
+                                            <strong className="text-[#1F2D3D]">Accompagnement dédié inclus :</strong> dès votre inscription finalisée, <strong>l&apos;un de nos conseillers vous appellera</strong> pour la <strong>rédaction complète de votre présentation</strong> et la mise en place de toutes vos <strong>informations techniques</strong>.
                                         </p>
                                     </div>
                                 </div>
@@ -1039,7 +1096,19 @@ export function SignUpForm() {
                                                     const prices = getTTCPrice(selectedPlan)!;
                                                     return (
                                                         <div className="bg-slate-800/60 rounded-xl p-4 text-sm space-y-2">
-                                                            <div className="flex justify-between text-slate-400">
+                                                            {prices.discountLabel && (
+                                                                <>
+                                                                    <div className="flex justify-between text-slate-400">
+                                                                        <span>Tarif de base HT</span>
+                                                                        <span className="line-through">{prices.baseHt}</span>
+                                                                    </div>
+                                                                    <div className="flex justify-between text-emerald-400 font-semibold">
+                                                                        <span>Remise Code Promo</span>
+                                                                        <span>{prices.discountLabel}</span>
+                                                                    </div>
+                                                                </>
+                                                            )}
+                                                            <div className="flex justify-between text-slate-300">
                                                                 <span>Sous-total HT</span>
                                                                 <span>{prices.ht}</span>
                                                             </div>
@@ -1081,7 +1150,7 @@ export function SignUpForm() {
                                                  <div className="flex gap-2">
                                                      <Input
                                                          name="promoCode"
-                                                         placeholder={selectedPlan === 'diagnostiqueur' ? "Ex: DIAG100" : "Ex: EVANS, EMY, JEAN..."}
+                                                         placeholder={selectedPlan === 'diagnostiqueur' ? "Ex: DIAG100 ou Code -5% / -10%" : "Ex: Code Promo -5% ou -10%"}
                                                          value={formData.promoCode}
                                                          onChange={(e) => setFormData(prev => ({ ...prev, promoCode: e.target.value.toUpperCase() }))}
                                                          className="bg-slate-800 border-slate-600 text-white font-mono text-sm uppercase tracking-wider"
@@ -1092,7 +1161,11 @@ export function SignUpForm() {
                                                          <CheckCircle2 className="w-3.5 h-3.5" />{" "}
                                                          {isDiag100Active
                                                              ? `Code DIAG100 validé — Abonnement Premium 100 % Offert sans CB (${diag100Remaining}/100 places)`
-                                                             : `Code partenaire appliqué (${formData.promoCode})`}
+                                                             : commercialPromoDiscount > 0
+                                                             ? `Code promo validé : -${commercialPromoDiscount}% de remise immédiate appliquée (${formData.promoCode})`
+                                                             : commercialPromoValid
+                                                             ? `Code partenaire validé (${formData.promoCode})`
+                                                             : `Code saisi : ${formData.promoCode}`}
                                                      </div>
                                                  )}
                                              </div>
