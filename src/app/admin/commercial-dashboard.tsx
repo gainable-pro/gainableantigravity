@@ -235,8 +235,8 @@ export default function CommercialDashboard() {
         }).format(date);
     };
 
-    // Calculate chart data for maximum revenue per commercial
-    const maxSales = Math.max(...commercials.map(c => c.salesAmount), 1000);
+    // Calculate chart scale for contacts/sales activity per commercial (without CA)
+    const maxActivityCount = Math.max(...commercials.map(c => Math.max(c.prospectsCount, c.salesCount)), 5);
 
     return (
         <div className="space-y-6">
@@ -290,27 +290,7 @@ export default function CommercialDashboard() {
             </Card>
 
             {/* KPI Cards */}
-            <div className="grid gap-4 md:grid-cols-4">
-                {/* CA Total */}
-                <Card className="bg-gradient-to-br from-slate-900 to-slate-800 text-white border-slate-700 shadow-md">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                        <CardTitle className="text-xs font-semibold uppercase text-slate-300 tracking-wider">
-                            Chiffre d'Affaires Réalisé
-                        </CardTitle>
-                        <DollarSign className="w-5 h-5 text-emerald-400" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-bold text-emerald-400">
-                            {formatCurrency(summary?.totalSalesAmount || 0)}
-                        </div>
-                        <div className="flex items-center gap-2 mt-2 text-xs text-slate-300">
-                            <Badge variant="outline" className="border-emerald-500 text-emerald-400 bg-emerald-950/40">
-                                {summary?.totalSalesCount || 0} ventes validées
-                            </Badge>
-                        </div>
-                    </CardContent>
-                </Card>
-
+            <div className="grid gap-4 md:grid-cols-3">
                 {/* Effectif & Connexions aujourd'hui */}
                 <Card className="border-slate-200">
                     <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
@@ -368,30 +348,33 @@ export default function CommercialDashboard() {
 
             {/* Visual Charts & Performance Section */}
             <div className="grid gap-6 md:grid-cols-2">
-                {/* Sales distribution per commercial */}
+                {/* Activity & Sales count per commercial (no CA) */}
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-base font-semibold flex items-center gap-2">
                             <BarChart3 className="w-4 h-4 text-blue-600" />
-                            Palmarès des Ventes par Commercial (€)
+                            Activité &amp; Ventes par Commercial
                         </CardTitle>
-                        <CardDescription>Comparatif du chiffre d'affaires généré</CardDescription>
+                        <CardDescription>Suivi des contacts attribués et adhésions validées</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         {commercials.length === 0 ? (
                             <p className="text-sm text-slate-400 italic py-4">Aucun commercial trouvé.</p>
                         ) : (
                             commercials.map((c) => {
-                                const percent = Math.min(100, Math.round((c.salesAmount / maxSales) * 100));
+                                const activityVal = Math.max(c.prospectsCount, c.salesCount);
+                                const percent = Math.min(100, Math.round((activityVal / maxActivityCount) * 100));
                                 return (
                                     <div key={c.id} className="space-y-1.5">
                                         <div className="flex justify-between text-xs font-medium">
                                             <span className="text-slate-800 font-semibold">{c.name}</span>
-                                            <span className="text-slate-900 font-bold">{formatCurrency(c.salesAmount)} ({c.salesCount} ventes)</span>
+                                            <span className="text-slate-700 font-bold">
+                                                {c.prospectsCount} dossier{c.prospectsCount > 1 ? "s" : ""} • {c.salesCount} vente{c.salesCount > 1 ? "s" : ""}
+                                            </span>
                                         </div>
                                         <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                                             <div
-                                                className={`h-full rounded-full transition-all duration-500 ${c.salesAmount > 0 ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                                                className={`h-full rounded-full transition-all duration-500 ${c.salesCount > 0 ? 'bg-emerald-500' : c.prospectsCount > 0 ? 'bg-blue-500' : 'bg-slate-300'}`}
                                                 style={{ width: `${percent}%` }}
                                             />
                                         </div>
@@ -503,7 +486,6 @@ export default function CommercialDashboard() {
                                     <th className="p-4 font-semibold text-slate-600">Statut Connexion & Assiduité</th>
                                     <th className="p-4 font-semibold text-slate-600 text-center">Contacts Attribués</th>
                                     <th className="p-4 font-semibold text-slate-600 text-center">Ventes Validées</th>
-                                    <th className="p-4 font-semibold text-slate-600 text-right">CA Réalisé</th>
                                     <th className="p-4 font-semibold text-slate-600 text-center">Taux Conv.</th>
                                     <th className="p-4 font-semibold text-slate-600 text-right">Actions</th>
                                 </tr>
@@ -511,14 +493,14 @@ export default function CommercialDashboard() {
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan={7} className="p-8 text-center text-slate-500">
+                                        <td colSpan={6} className="p-8 text-center text-slate-500">
                                             <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
                                             Chargement des métriques commerciales...
                                         </td>
                                     </tr>
                                 ) : filteredCommercials.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="p-8 text-center text-slate-400 italic">
+                                        <td colSpan={6} className="p-8 text-center text-slate-400 italic">
                                             Aucun commercial ne correspond au filtre sélectionné.
                                         </td>
                                     </tr>
@@ -633,13 +615,6 @@ export default function CommercialDashboard() {
                                                 </Badge>
                                             </td>
 
-                                            {/* Sales Revenue */}
-                                            <td className="p-4 text-right">
-                                                <div className="text-base font-extrabold text-emerald-600 font-mono">
-                                                    {formatCurrency(c.salesAmount)}
-                                                </div>
-                                            </td>
-
                                             {/* Conversion Rate */}
                                             <td className="p-4 text-center">
                                                 <Badge className={`font-mono text-xs ${c.conversionRate > 20 ? 'bg-emerald-600' : c.conversionRate > 0 ? 'bg-blue-600' : 'bg-slate-400'}`}>
@@ -715,11 +690,11 @@ export default function CommercialDashboard() {
                             {/* Summary Cards inside Modal */}
                             <div className="grid grid-cols-3 gap-4 text-center">
                                 <div className="p-3 bg-slate-50 border rounded-lg">
-                                    <div className="text-xs text-slate-500 uppercase font-semibold">Chiffre d'Affaires</div>
+                                    <div className="text-xs text-slate-500 uppercase font-semibold">Ventes Validées</div>
                                     <div className="text-xl font-extrabold text-emerald-600 font-mono mt-1">
-                                        {formatCurrency(selectedCommercial.salesAmount)}
+                                        {selectedCommercial.salesCount}
                                     </div>
-                                    <div className="text-xs text-slate-400 mt-0.5">{selectedCommercial.salesCount} ventes</div>
+                                    <div className="text-xs text-slate-400 mt-0.5">Adhésions enregistrées</div>
                                 </div>
 
                                 <div className="p-3 bg-slate-50 border rounded-lg">
@@ -789,7 +764,7 @@ export default function CommercialDashboard() {
                                                     <th className="p-2 font-semibold">Prospect</th>
                                                     <th className="p-2 font-semibold">Date</th>
                                                     <th className="p-2 font-semibold">Paiement</th>
-                                                    <th className="p-2 font-semibold text-right">Montant</th>
+                                                    <th className="p-2 font-semibold text-right">Statut</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -798,7 +773,7 @@ export default function CommercialDashboard() {
                                                         <td className="p-2 font-medium">{s.prospectName}</td>
                                                         <td className="p-2 text-slate-500 font-mono">{new Date(s.dateVente).toLocaleDateString()}</td>
                                                         <td className="p-2 text-slate-600">{s.paiementType}</td>
-                                                        <td className="p-2 text-right font-bold text-emerald-600 font-mono">{formatCurrency(s.montant)}</td>
+                                                        <td className="p-2 text-right font-bold text-emerald-600">{s.status || "VALIDEE"}</td>
                                                     </tr>
                                                 ))}
                                             </tbody>
