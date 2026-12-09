@@ -1013,7 +1013,7 @@ export function SignUpForm() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label>Adresse du siège au Maroc / Entreprise <span className="text-red-500">*</span></Label>
+                                        <Label>Adresse <span className="text-red-500">*</span></Label>
                                         <Input 
                                             name="adresse" 
                                             value={formData.adresse} 
