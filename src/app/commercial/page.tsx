@@ -102,94 +102,80 @@ export default function CommercialDashboard() {
                 <p className="text-slate-500 mt-1">Suivez vos performances et commissions en temps réel.</p>
             </div>
 
-            {/* Codes Promo Personnels en Texte (-5% et -10%) */}
+            {/* Codes Promo Personnels — Barre compacte et claire */}
             {stats?.promoCodes && (
-                <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-md border border-slate-800 space-y-4">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                        <span className="w-2 h-2 rounded-full bg-[#D59B2B] shrink-0" />
                         <div>
-                            <span className="inline-block bg-[#D59B2B] text-white text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5">
-                                Suivi Automatique de vos Ventes
+                            <span className="text-sm font-semibold text-slate-800">
+                                Mes codes promo clients
                             </span>
-                            <h2 className="text-lg font-bold text-white">
-                                Vos Codes Promo Personnels (-5 % et -10 %)
-                            </h2>
-                            <p className="text-xs text-slate-300 mt-0.5">
-                                Donnez l&apos;un de ces codes texte à votre client s&apos;il souscrit directement sur <strong>www.gainable.fr/inscription</strong> : la remise s&apos;applique immédiatement et la vente vous est automatiquement attribuée.
-                            </p>
+                            <span className="hidden sm:inline text-xs text-slate-400 ml-2">
+                                (à saisir sur gainable.fr/inscription — suivi auto)
+                            </span>
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Code -5% */}
-                        <div className="bg-slate-800/90 border border-slate-700 rounded-xl p-4 flex flex-col justify-between gap-3">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                                    Code Promo Remise -5 %
-                                </span>
-                                <span className="text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded font-semibold">
-                                    -5 % immédiat
-                                </span>
-                            </div>
-                            <div className="bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 text-center font-mono text-2xl font-black tracking-widest text-white select-all">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        {/* Pill -5% */}
+                        <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                            <span className="text-[11px] font-bold text-amber-700 bg-amber-100/80 px-1.5 py-0.5 rounded">
+                                -5%
+                            </span>
+                            <span className="font-mono text-sm font-bold text-slate-900 tracking-wide px-1 select-all">
                                 {stats.promoCodes.code5}
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => copyText(stats.promoCodes!.code5, "c5")}
-                                    className="flex-1 py-2 px-3 bg-[#D59B2B] hover:bg-[#b88622] text-white text-xs font-bold rounded-lg transition"
-                                >
-                                    {copiedCode === "c5" ? "✓ Code copié !" : `Copier le code ${stats.promoCodes.code5}`}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        copyText(
-                                            `https://www.gainable.fr/inscription?promo=${stats.promoCodes!.code5}`,
-                                            "l5"
-                                        )
-                                    }
-                                    className="py-2 px-3 bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold rounded-lg transition"
-                                >
-                                    {copiedCode === "l5" ? "✓ Lien copié !" : "Copier lien -5%"}
-                                </button>
-                            </div>
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => copyText(stats.promoCodes!.code5, "c5")}
+                                className="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-100 px-2 py-0.5 rounded transition"
+                            >
+                                {copiedCode === "c5" ? "✓ Copié" : "Copier"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    copyText(
+                                        `https://www.gainable.fr/inscription?promo=${stats.promoCodes!.code5}`,
+                                        "l5"
+                                    )
+                                }
+                                className="text-xs text-slate-500 hover:text-blue-600 px-1.5 py-0.5 rounded transition"
+                                title="Copier le lien direct -5%"
+                            >
+                                {copiedCode === "l5" ? "✓ Lien" : "Lien"}
+                            </button>
                         </div>
 
-                        {/* Code -10% */}
-                        <div className="bg-slate-800/90 border border-emerald-600/40 rounded-xl p-4 flex flex-col justify-between gap-3">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                                    Code Promo Remise -10 %
-                                </span>
-                                <span className="text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-semibold">
-                                    -10 % immédiat
-                                </span>
-                            </div>
-                            <div className="bg-slate-950 border border-emerald-700/50 rounded-lg px-4 py-2.5 text-center font-mono text-2xl font-black tracking-widest text-emerald-300 select-all">
+                        {/* Pill -10% */}
+                        <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
+                                -10%
+                            </span>
+                            <span className="font-mono text-sm font-bold text-slate-900 tracking-wide px-1 select-all">
                                 {stats.promoCodes.code10}
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => copyText(stats.promoCodes!.code10, "c10")}
-                                    className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition"
-                                >
-                                    {copiedCode === "c10" ? "✓ Code copié !" : `Copier le code ${stats.promoCodes.code10}`}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        copyText(
-                                            `https://www.gainable.fr/inscription?promo=${stats.promoCodes!.code10}`,
-                                            "l10"
-                                        )
-                                    }
-                                    className="py-2 px-3 bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold rounded-lg transition"
-                                >
-                                    {copiedCode === "l10" ? "✓ Lien copié !" : "Copier lien -10%"}
-                                </button>
-                            </div>
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => copyText(stats.promoCodes!.code10, "c10")}
+                                className="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-100 px-2 py-0.5 rounded transition"
+                            >
+                                {copiedCode === "c10" ? "✓ Copié" : "Copier"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    copyText(
+                                        `https://www.gainable.fr/inscription?promo=${stats.promoCodes!.code10}`,
+                                        "l10"
+                                    )
+                                }
+                                className="text-xs text-slate-500 hover:text-blue-600 px-1.5 py-0.5 rounded transition"
+                                title="Copier le lien direct -10%"
+                            >
+                                {copiedCode === "l10" ? "✓ Lien" : "Lien"}
+                            </button>
                         </div>
                     </div>
                 </div>

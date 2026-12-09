@@ -569,18 +569,13 @@ export default function EditProspect() {
                         )}
                     </div>
 
-                    {/* Codes Promo Texte du Commercial (-5% et -10%) */}
+                    {/* Codes Promo Texte du Commercial (-5% et -10%) — Clair & Compact */}
                     {myPromoCodes && (
-                        <div className="bg-slate-900 text-white rounded-xl shadow-lg border border-slate-700 p-5 space-y-3">
-                            <div>
-                                <h3 className="text-sm font-bold text-white">
-                                    🎁 Vos Codes Promo Texte (-5 % / -10 %)
-                                </h3>
-                                <p className="text-[11px] text-slate-400 mt-0.5">
-                                    À dicter ou envoyer si le client souscrit lui-même sur gainable.fr/inscription :
-                                </p>
+                        <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-3.5 space-y-2">
+                            <div className="text-xs font-semibold text-slate-600">
+                                Mes codes promo texte (inscription directe) :
                             </div>
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-2 gap-2">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -588,16 +583,12 @@ export default function EditProspect() {
                                         setCopiedPromoText("5");
                                         setTimeout(() => setCopiedPromoText(null), 2000);
                                     }}
-                                    className="bg-slate-800 hover:bg-slate-700 border border-amber-500/40 rounded-lg p-2.5 text-center transition"
+                                    className="bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between transition"
                                     title="Cliquer pour copier le code -5%"
                                 >
-                                    <div className="text-[10px] font-bold uppercase text-amber-400">Remise -5 %</div>
-                                    <div className="font-mono text-base font-black tracking-wider text-white mt-0.5">
-                                        {myPromoCodes.code5}
-                                    </div>
-                                    <div className="text-[10px] text-slate-400 mt-0.5">
-                                        {copiedPromoText === "5" ? "✓ Copié !" : "Copier"}
-                                    </div>
+                                    <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">-5%</span>
+                                    <span className="font-mono text-xs font-bold text-slate-900">{myPromoCodes.code5}</span>
+                                    <span className="text-[10px] text-slate-400">{copiedPromoText === "5" ? "✓" : "Copier"}</span>
                                 </button>
                                 <button
                                     type="button"
@@ -606,16 +597,12 @@ export default function EditProspect() {
                                         setCopiedPromoText("10");
                                         setTimeout(() => setCopiedPromoText(null), 2000);
                                     }}
-                                    className="bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 rounded-lg p-2.5 text-center transition"
+                                    className="bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between transition"
                                     title="Cliquer pour copier le code -10%"
                                 >
-                                    <div className="text-[10px] font-bold uppercase text-emerald-400">Remise -10 %</div>
-                                    <div className="font-mono text-base font-black tracking-wider text-emerald-300 mt-0.5">
-                                        {myPromoCodes.code10}
-                                    </div>
-                                    <div className="text-[10px] text-slate-400 mt-0.5">
-                                        {copiedPromoText === "10" ? "✓ Copié !" : "Copier"}
-                                    </div>
+                                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">-10%</span>
+                                    <span className="font-mono text-xs font-bold text-slate-900">{myPromoCodes.code10}</span>
+                                    <span className="text-[10px] text-slate-400">{copiedPromoText === "10" ? "✓" : "Copier"}</span>
                                 </button>
                             </div>
                         </div>

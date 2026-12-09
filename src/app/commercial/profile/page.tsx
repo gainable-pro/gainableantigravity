@@ -106,83 +106,60 @@ export default function CommercialProfile() {
             {error && <div className="p-4 bg-red-50 text-red-600 rounded-lg">{error}</div>}
             {success && <div className="p-4 bg-emerald-50 text-emerald-600 rounded-lg flex items-center gap-2"><CheckCircle className="h-5 w-5" /> {success}</div>}
 
-            {/* Codes Promo Texte -5% et -10% & Liens Officiels */}
-            <div className="bg-slate-900 text-white rounded-xl shadow-lg border border-slate-800 p-6 space-y-4">
-                <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 bg-amber-500 text-slate-900 rounded-full flex items-center justify-center font-black text-lg">
-                        🎁
-                    </div>
-                    <div>
-                        <h2 className="text-lg font-bold text-white">Mes Codes Promo Texte (-5 % et -10 %)</h2>
-                        <p className="text-xs text-slate-400">
-                            Transmettez l&apos;un de ces codes texte à vos prospects s&apos;ils s&apos;inscrivent eux-mêmes sur www.gainable.fr/inscription : la remise s&apos;applique et la vente vous est attribuée automatiquement.
-                        </p>
-                    </div>
+            {/* Codes Promo Texte -5% et -10% (clair et compact) */}
+            <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <h2 className="text-sm font-bold text-slate-800">Mes Codes Promo Texte (-5 % et -10 %)</h2>
+                    <span className="text-xs text-slate-400">Suivi automatique sur www.gainable.fr/inscription</span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                    <div className="bg-slate-800/80 p-4 rounded-lg border border-slate-700 space-y-2.5">
-                        <div className="text-xs text-amber-400 font-bold uppercase tracking-wider">
-                            Code Promo -5 % (en texte)
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">-5%</span>
+                            <span className="font-mono text-base font-bold text-slate-900 select-all">{promoCodes.code5}</span>
                         </div>
-                        <div className="text-2xl font-black text-white tracking-widest font-mono bg-slate-950 px-3 py-2 rounded border border-slate-700 text-center select-all">
-                            {promoCodes.code5}
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono truncate">
-                            https://www.gainable.fr/inscription?promo={promoCodes.code5}
-                        </div>
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-1.5">
                             <button
                                 type="button"
                                 onClick={() => copyVal(promoCodes.code5, "code5")}
-                                className="flex-1 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded transition-colors"
+                                className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs rounded transition"
                             >
-                                {copiedKey === "code5" ? "✓ Copié !" : `Copier ${promoCodes.code5}`}
+                                {copiedKey === "code5" ? "✓ Copié" : "Copier"}
                             </button>
                             <button
                                 type="button"
                                 onClick={() =>
-                                    copyVal(
-                                        `https://www.gainable.fr/inscription?promo=${promoCodes.code5}`,
-                                        "link5"
-                                    )
+                                    copyVal(`https://www.gainable.fr/inscription?promo=${promoCodes.code5}`, "link5")
                                 }
-                                className="py-1.5 px-2.5 bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs rounded transition-colors"
+                                className="px-2 py-1 text-slate-500 hover:text-blue-600 text-xs rounded transition"
                             >
-                                {copiedKey === "link5" ? "✓ Lien copié" : "Lien -5%"}
+                                {copiedKey === "link5" ? "✓ Lien" : "Lien"}
                             </button>
                         </div>
                     </div>
 
-                    <div className="bg-slate-800/80 p-4 rounded-lg border border-emerald-600/40 space-y-2.5">
-                        <div className="text-xs text-emerald-400 font-bold uppercase tracking-wider">
-                            Code Promo -10 % (en texte)
+                    <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">-10%</span>
+                            <span className="font-mono text-base font-bold text-slate-900 select-all">{promoCodes.code10}</span>
                         </div>
-                        <div className="text-2xl font-black text-emerald-300 tracking-widest font-mono bg-slate-950 px-3 py-2 rounded border border-emerald-700/50 text-center select-all">
-                            {promoCodes.code10}
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono truncate">
-                            https://www.gainable.fr/inscription?promo={promoCodes.code10}
-                        </div>
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-1.5">
                             <button
                                 type="button"
                                 onClick={() => copyVal(promoCodes.code10, "code10")}
-                                className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded transition-colors"
+                                className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs rounded transition"
                             >
-                                {copiedKey === "code10" ? "✓ Copié !" : `Copier ${promoCodes.code10}`}
+                                {copiedKey === "code10" ? "✓ Copié" : "Copier"}
                             </button>
                             <button
                                 type="button"
                                 onClick={() =>
-                                    copyVal(
-                                        `https://www.gainable.fr/inscription?promo=${promoCodes.code10}`,
-                                        "link10"
-                                    )
+                                    copyVal(`https://www.gainable.fr/inscription?promo=${promoCodes.code10}`, "link10")
                                 }
-                                className="py-1.5 px-2.5 bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs rounded transition-colors"
+                                className="px-2 py-1 text-slate-500 hover:text-blue-600 text-xs rounded transition"
                             >
-                                {copiedKey === "link10" ? "✓ Lien copié" : "Lien -10%"}
+                                {copiedKey === "link10" ? "✓ Lien" : "Lien"}
                             </button>
                         </div>
                     </div>
