@@ -31,13 +31,14 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
                     'Google-Extended',
                     'Applebot-Extended',
                 ],
-                allow: '/',
+                allow: ['/', '/api/feeds/'],
                 disallow: ['/dashboard', '/api', '/admin'],
             },
             {
                 userAgent: '*',
                 allow: [
                     '/',
+                    '/api/feeds/',
                     '/_next/static/',
                     '/_next/image',
                 ],

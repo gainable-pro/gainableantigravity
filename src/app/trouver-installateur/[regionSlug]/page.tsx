@@ -6,8 +6,42 @@ import { CITIES_EXTENDED } from "@/data/cities-extended";
 import { CITIES_MEDIUM } from "@/data/cities-medium";
 import { slugify } from "@/lib/utils";
 import { ArrowRight, MapPin } from "lucide-react";
+import { unstable_cache } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { ItemListJsonLd, JsonLd } from "@/components/seo/JsonLd";
+import { GainableCountryCode, normalizeCountryIso } from "@/lib/seo-directory";
 
 const ALL_CITIES = [...CITIES_100, ...CITIES_EXTENDED, ...CITIES_MEDIUM];
+const SYSTEM_SLUGS_REGION = ['gainable-fr', 'redaction-gainable', 'bureau-etude-gainable'];
+
+const getCachedRegionExpertsPool = unstable_cache(
+    async () => {
+        return await prisma.expert.findMany({
+            where: {
+                status: 'active',
+                slug: { notIn: SYSTEM_SLUGS_REGION },
+            },
+            orderBy: [{ is_labeled: 'desc' }, { created_at: 'desc' }],
+            select: {
+                slug: true,
+                nom_entreprise: true,
+                ville: true,
+                code_postal: true,
+                adresse: true,
+                pays: true,
+                telephone: true,
+                lat: true,
+                lng: true,
+                logo_url: true,
+                expert_type: true,
+                is_labeled: true,
+                photos: { take: 1, select: { photo_url: true } },
+            },
+        });
+    },
+    ['region-directory-experts-pool-v1'],
+    { revalidate: 3600 }
+);
 
 interface PageProps {
     params: Promise<{ regionSlug: string }>;
@@ -29,6 +63,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     const regionName = citiesInRegion[0].region;
     const isMoroccoRegion = citiesInRegion.some(c => c.country === 'MA');
+    const isSwissRegion = citiesInRegion.some(c => c.country === 'CH');
+    const isBelgianRegion = citiesInRegion.some(c => c.country === 'BE');
     const baseUrl = isMoroccoRegion ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
 
     const title = isMoroccoRegion
@@ -44,12 +80,24 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         description,
         alternates: {
             canonical: `${baseUrl}/trouver-installateur/${regionSlug}`,
-            ...(isMoroccoRegion ? {
-                languages: {
+            languages: isMoroccoRegion
+                ? {
                     'fr-MA': `https://www.gainable.ma/trouver-installateur/${regionSlug}`,
                     'ar-MA': `https://www.gainable.ma/trouver-installateur/${regionSlug}?lang=ar`,
                 }
-            } : {})
+                : isSwissRegion
+                    ? {
+                        'fr-CH': `https://www.gainable.ch/trouver-installateur/${regionSlug}`,
+                        'fr-FR': `https://www.gainable.fr/trouver-installateur/${regionSlug}`,
+                    }
+                    : isBelgianRegion
+                        ? {
+                            'fr-BE': `https://www.gainable.be/trouver-installateur/${regionSlug}`,
+                            'fr-FR': `https://www.gainable.fr/trouver-installateur/${regionSlug}`,
+                        }
+                        : {
+                            'fr-FR': `https://www.gainable.fr/trouver-installateur/${regionSlug}`,
+                        }
         }
     };
 }
@@ -73,9 +121,75 @@ export default async function RegionPage({ params }: PageProps) {
 
     // Sort departments alphabetically
     const sortedDepartments = Object.keys(byDepartment).sort();
+    const regionCountry: GainableCountryCode = isMoroccoRegion
+        ? 'MA'
+        : citiesInRegion.some(c => c.country === 'CH')
+            ? 'CH'
+            : citiesInRegion.some(c => c.country === 'BE')
+                ? 'BE'
+                : 'FR';
+    const baseUrl = isMoroccoRegion ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+
+    let regionExperts: any[] = [];
+    try {
+        const pool = await getCachedRegionExpertsPool();
+        const deptSet = new Set(sortedDepartments.filter(Boolean));
+        const cityNamesLower = new Set(citiesInRegion.map(c => c.name.toLowerCase()));
+        const directMatches = pool.filter(e => {
+            const cpPrefix2 = (e.code_postal || '').slice(0, 2);
+            const cpPrefix3 = (e.code_postal || '').slice(0, 3);
+            return (
+                deptSet.has(cpPrefix2) ||
+                deptSet.has(cpPrefix3) ||
+                cityNamesLower.has((e.ville || '').toLowerCase())
+            );
+        });
+        const countryMatches = pool.filter(
+            e => normalizeCountryIso(e.pays, 'FR') === regionCountry && !directMatches.some(d => d.slug === e.slug)
+        );
+        const networkFallback = pool.filter(
+            e => !directMatches.some(d => d.slug === e.slug) && !countryMatches.some(c => c.slug === e.slug)
+        );
+        regionExperts = [...directMatches, ...countryMatches, ...networkFallback].slice(0, 10);
+    } catch {
+        regionExperts = [];
+    }
+
+    const breadcrumbSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Accueil', item: baseUrl },
+            { '@type': 'ListItem', position: 2, name: 'Annuaire Installateurs', item: `${baseUrl}/trouver-installateur` },
+            { '@type': 'ListItem', position: 3, name: regionName, item: `${baseUrl}/trouver-installateur/${regionSlug}` },
+        ],
+    };
 
     return (
         <div className="bg-slate-50 min-h-screen pt-32 pb-16">
+            <JsonLd data={breadcrumbSchema} />
+            {regionExperts.length >= 3 && (
+                <ItemListJsonLd
+                    name={`Installateurs Climatisation Gainable & PAC certifiés en ${regionName}`}
+                    description={`Annuaire des entreprises de climatisation, pompes à chaleur et bureaux d'études CVC vérifiés intervenant en ${regionName}.`}
+                    baseUrl={baseUrl}
+                    defaultCountry={regionCountry}
+                    items={regionExperts.map(e => ({
+                        name: e.nom_entreprise,
+                        slug: e.slug,
+                        city: e.ville,
+                        postalCode: e.code_postal,
+                        streetAddress: e.adresse,
+                        country: e.pays || regionCountry,
+                        image: e.photos?.[0]?.photo_url || e.logo_url || undefined,
+                        telephone: e.telephone,
+                        lat: e.lat,
+                        lng: e.lng,
+                        expertTypes: [e.expert_type],
+                        isLabeled: e.is_labeled,
+                    }))}
+                />
+            )}
             <div className="container mx-auto px-4 max-w-5xl">
                 <div className="mb-6 text-sm text-slate-500 flex items-center gap-2">
                     <Link href="/trouver-installateur" className="hover:text-[#D59B2B] transition-colors">Annuaire</Link>

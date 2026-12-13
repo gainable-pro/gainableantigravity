@@ -10,6 +10,7 @@ import { MapPin, ShieldCheck, Award, Globe2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { JsonLd, ItemListJsonLd } from '@/components/seo/JsonLd';
 import { HomeFaqAccordion } from '@/components/features/home-faq-accordion';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 
 const ALL_CITIES = [...CITIES_100, ...CITIES_EXTENDED];
 
@@ -33,19 +34,20 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     const targetCountryName = countryMap[targetCountryCode] || "France";
 
     const host = (headerList.get("host") || "").toLowerCase();
-    const isMorocco = host.includes("gainable.ma") || targetCountryCode === "MA";
+    const brand = resolveGainableBrand(host, targetCountryCode);
+    const isMorocco = brand.country === "MA";
 
     // Dynamic Title optimized for CTR (<60 chars) & Exact Match Keywords
     const title = isMorocco
         ? `Climatisation Gainable & VRV Maroc | Annuaire N°1 Installateurs CVC - Gainable.ma`
-        : `Installateur de Climatisation Réversible & PAC | Expert Gainable.fr`;
+        : `Installateur de Climatisation Réversible & PAC | Annuaire ${brand.siteName}`;
 
     // Meta Description optimized for CTR (150-160 chars)
     const description = isMorocco
         ? `Trouvez un installateur certifié de climatisation gainable, VRV/DRV et pompe à chaleur au Maroc. Devis gratuit pour villa, riad, commerce & tertiaire (Casablanca, Rabat, Marrakech, Tanger...).`
-        : `Trouvez un installateur de climatisation réversible, pompe à chaleur & gainable certifié RGE en ${targetCountryName}. Devis gratuit & pros CVC vérifiés.`;
+        : `Annuaire des installateurs de climatisation réversible, pompe à chaleur & gainable certifiés en ${targetCountryName}. Devis gratuit & pros CVC vérifiés.`;
 
-    const canonicalUrl = isMorocco ? 'https://www.gainable.ma/' : 'https://www.gainable.fr/';
+    const canonicalUrl = `${brand.baseUrl}/`;
 
     return {
         title,
@@ -100,7 +102,8 @@ export default async function SearchPage({
     const countryCode = headerList.get("x-vercel-ip-country") || "FR";
 
     const host = (headerList.get("host") || "").toLowerCase();
-    const isMorocco = host.includes("gainable.ma") || resolvedParams.country === "Maroc";
+    const brand = resolveGainableBrand(host, resolvedParams.country as string);
+    const isMorocco = brand.country === "MA";
 
     // Read IP latitude and longitude (or test query params)
     const latStr = headerList.get("x-vercel-ip-latitude");
@@ -209,13 +212,21 @@ export default async function SearchPage({
         <div className="flex flex-col min-h-screen">
             <JsonLd data={faqSchema} />
             <ItemListJsonLd
-                name="Experts et Installateurs Certifiés en Climatisation Gainable & CVC"
+                name={`Annuaire Experts et Installateurs Certifiés Climatisation Gainable & CVC — ${brand.siteName}`}
                 description="Répertoire officiel des installateurs RGE QualiPAC, bureaux d'études et diagnostiqueurs certifiés en France, Suisse, Belgique et Maroc."
-                items={initialExperts.map(expert => ({
+                baseUrl={brand.baseUrl}
+                defaultCountry={brand.country}
+                items={initialExperts.slice(0, 20).map(expert => ({
                     name: expert.name,
                     slug: expert.slug,
                     city: expert.city,
-                    country: expert.country || 'FR',
+                    postalCode: (expert as any).postalCode,
+                    streetAddress: (expert as any).streetAddress,
+                    country: expert.country || brand.country,
+                    image: expert.coverPhoto || expert.logoUrl,
+                    telephone: expert.telephone,
+                    lat: expert.lat,
+                    lng: expert.lng,
                     expertTypes: expert.expertTypes,
                     isLabeled: expert.isLabeled
                 }))}

@@ -15,9 +15,16 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { VerifiedExpertBadge } from "@/components/ui/verified-expert-badge";
 import { generateExpertMetaTitle, generateExpertMetaDescription } from "@/lib/seo-templates";
 import { unstable_cache } from "next/cache";
+import { headers } from "next/headers";
+import {
+    formatE164Phone,
+    normalizeCountryIso,
+    resolveAbsoluteImageUrl,
+    resolveGainableBrand,
+    STANDARD_HVAC_OPENING_HOURS,
+} from "@/lib/seo-directory";
 
-export const dynamic = "force-static";
-export const revalidate = 3600; // Cache static pages for 1 hour, auto-revalidated
+export const revalidate = 3600; // Cache via unstable_cache (0 extra DB load), host-aware canonicals
 
 export async function generateStaticParams() {
     return [];
@@ -79,12 +86,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         const { slug } = await params;
         const expert = await getExpertBySlug(slug);
 
+        const headerList = await headers();
+        const host = headerList.get("host") || "";
+        const brand = resolveGainableBrand(host, expert?.pays);
+
         if (!expert) {
             return {
-                title: "Expert introuvable - Gainable.fr",
+                title: `Expert introuvable - ${brand.siteName}`,
                 description: "Le profil de cet expert est introuvable.",
                 alternates: {
-                    canonical: `https://www.gainable.fr/pro/${slug}`,
+                    canonical: `${brand.baseUrl}/pro/${slug}`,
                 }
             };
         }
@@ -98,23 +109,28 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
         const title = expert.metaTitle || generateExpertMetaTitle(seoData) || `${expert.nom_entreprise} - Installateur Climatisation & PAC`;
         const description = expert.metaDesc || generateExpertMetaDescription(seoData) || `Profil officiel de ${expert.nom_entreprise}, artisan vérifié en climatisation gainable et pompe à chaleur. Devis gratuit et coordonnées.`;
-        const canonical = `https://www.gainable.fr/pro/${expert.slug}`;
+        const canonical = `${brand.baseUrl}/pro/${expert.slug}`;
 
         return {
             title,
             description,
             alternates: {
                 canonical,
+                languages: {
+                    'fr-FR': `https://www.gainable.fr/pro/${expert.slug}`,
+                    'fr-CH': `https://www.gainable.ch/pro/${expert.slug}`,
+                    'fr-BE': `https://www.gainable.be/pro/${expert.slug}`,
+                    'fr-MA': `https://www.gainable.ma/pro/${expert.slug}`,
+                    'x-default': `https://www.ductedexpert.com/en/pro/${expert.slug}`,
+                },
             },
             openGraph: {
                 title,
                 description,
                 url: canonical,
-                siteName: 'Gainable.fr',
+                siteName: brand.siteName,
                 images: [
-                    expert.logo_url 
-                        ? (expert.logo_url.startsWith('http') ? expert.logo_url : `https://www.gainable.fr${expert.logo_url.startsWith('/') ? '' : '/'}${expert.logo_url}`)
-                        : 'https://www.gainable.fr/assets/logo-share.png'
+                    resolveAbsoluteImageUrl(expert.photos?.[0]?.photo_url || expert.logo_url, brand.baseUrl, '/assets/logo-share.png')
                 ],
                 type: 'profile',
             }
@@ -178,36 +194,47 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         expert.youtube
     ].filter(Boolean).map(url => url!.startsWith('http') ? url! : `https://${url!}`);
 
-    // Normalize phone to E.164
-    const formattedPhone = expert.telephone 
-        ? (expert.telephone.startsWith('0') ? `+33${expert.telephone.substring(1).replace(/\s+/g, '')}` : expert.telephone)
-        : undefined;
+    const headerList = await headers();
+    const host = headerList.get("host") || "";
+    const countryIso = normalizeCountryIso(expert.pays, "FR");
+    const brand = resolveGainableBrand(host, countryIso);
 
-    const profileUrl = `https://www.gainable.fr/pro/${expert.slug}`;
+    // Normalize phone to E.164 across FR / CH / BE / MA
+    const formattedPhone = formatE164Phone(expert.telephone, countryIso);
+
+    const profileUrl = `${brand.baseUrl}/pro/${expert.slug}`;
+    const expertImages = [
+        ...(expert.photos || []).map((p: any) => resolveAbsoluteImageUrl(p.photo_url, brand.baseUrl)),
+        ...(expert.logo_url ? [resolveAbsoluteImageUrl(expert.logo_url, brand.baseUrl)] : []),
+    ];
+    if (expertImages.length === 0) {
+        expertImages.push(`${brand.baseUrl}/gainable-fr-climatisation-villa-residentiel.png`);
+    }
 
     // --- SEO: STRUCTURED DATA (JSON-LD) ---
-    // Helps AI & Google understand this is a Local Business & awards Rich Snippet stars
+    // Helps AI & Google EEA Aggregator / LocalBusiness parser recognize directory listing, map pin, hours & stars
     const businessJsonLd: any = {
         "@context": "https://schema.org",
         "@type": expert.expert_type === 'cvc_climatisation' ? ["HVACBusiness", "HomeAndConstructionBusiness"] :
             expert.expert_type === 'bureau_detude' ? "ProfessionalService" : "LocalBusiness",
         "name": expert.nom_entreprise,
-        "image": expert.logo_url || "https://www.gainable.fr/assets/logo-share.png",
+        "image": expertImages,
         "@id": `${profileUrl}#business`,
         "url": profileUrl,
-        "priceRange": "€€",
+        "priceRange": brand.priceRange,
         "address": {
             "@type": "PostalAddress",
             "streetAddress": expert.adresse || expert.ville,
             "addressLocality": expert.ville,
             "postalCode": expert.code_postal,
-            "addressCountry": "FR"
+            "addressCountry": countryIso
         },
         "geo": {
             "@type": "GeoCoordinates",
             "latitude": expert.lat || 46.2276,
             "longitude": expert.lng || 2.2137
         },
+        "openingHoursSpecification": STANDARD_HVAC_OPENING_HOURS,
         "hasMap": `https://maps.google.com/?q=${encodeURIComponent(expert.nom_entreprise + ' ' + (expert.ville || ''))}`,
         "description": expert.metaDesc || generateExpertMetaDescription({
             nomEntreprise: expert.nom_entreprise,
@@ -289,13 +316,13 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                 "@type": "ListItem",
                 "position": 1,
                 "name": "Accueil",
-                "item": "https://www.gainable.fr"
+                "item": brand.baseUrl
             },
             {
                 "@type": "ListItem",
                 "position": 2,
-                "name": "Installateurs PAC & Gainable",
-                "item": "https://www.gainable.fr/climatisation/villes"
+                "name": "Annuaire Installateurs CVC & Gainable",
+                "item": `${brand.baseUrl}/trouver-installateur`
             },
             {
                 "@type": "ListItem",

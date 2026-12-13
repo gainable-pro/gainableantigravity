@@ -296,6 +296,8 @@ export async function getExperts(filters: ExpertFilters) {
             slug: expert.slug,
             name: expert.nom_entreprise,
             city: ((expert as any).adresse_indep && (expert as any).ville_inter) ? (expert as any).ville_inter : expert.ville,
+            postalCode: ((expert as any).adresse_indep && (expert as any).cp_inter) ? (expert as any).cp_inter : expert.code_postal,
+            streetAddress: ((expert as any).adresse_indep && (expert as any).adresse_inter) ? (expert as any).adresse_inter : expert.adresse,
             country: expert.pays,
             description: expert.description,
             // Collect all tags

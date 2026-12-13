@@ -13,8 +13,22 @@ export async function generateMetadata(): Promise<Metadata> {
   const headerList = await headers();
   const host = (headerList.get("host") || "").toLowerCase();
   const isMaroc = host.includes("gainable.ma");
-  const baseUrl = isMaroc ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
-  const siteName = isMaroc ? 'Gainable.ma' : 'Gainable.fr';
+  const isSuisse = host.includes("gainable.ch");
+  const isBelgique = host.includes("gainable.be");
+  const baseUrl = isMaroc
+    ? 'https://www.gainable.ma'
+    : isSuisse
+      ? 'https://www.gainable.ch'
+      : isBelgique
+        ? 'https://www.gainable.be'
+        : 'https://www.gainable.fr';
+  const siteName = isMaroc
+    ? 'Gainable.ma'
+    : isSuisse
+      ? 'Gainable.ch'
+      : isBelgique
+        ? 'Gainable.be'
+        : 'Gainable.fr';
 
   return {
     appleWebApp: {
@@ -35,14 +49,16 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: {
       canonical: './',
       languages: {
+        'fr-FR': 'https://www.gainable.fr',
+        'fr-CH': 'https://www.gainable.ch',
+        'fr-BE': 'https://www.gainable.be',
         'fr-MA': 'https://www.gainable.ma',
         'ar-MA': 'https://www.gainable.ma?lang=ar',
-        'fr-FR': 'https://www.gainable.fr',
       }
     },
     openGraph: {
       type: 'website',
-      locale: isMaroc ? 'fr_MA' : 'fr_FR',
+      locale: isMaroc ? 'fr_MA' : isSuisse ? 'fr_CH' : isBelgique ? 'fr_BE' : 'fr_FR',
       url: baseUrl,
       siteName: siteName,
       images: [{ url: '/assets/logo-share.png', width: 1200, height: 630, alt: `${siteName} - Plateforme Climatisation Gainable & Pompes à Chaleur` }],
@@ -111,7 +127,7 @@ export default async function RootLayout({
           }
           rel="stylesheet"
         />
-        <OrganizationJsonLd />
+        <OrganizationJsonLd host={host} country={initialCountry} />
       </head>
       <body className="font-sans">
         <CountryProvider initialCountry={initialCountry}>

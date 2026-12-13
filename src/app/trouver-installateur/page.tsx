@@ -6,26 +6,36 @@ import { CITIES_100 } from "@/data/cities-100";
 import { CITIES_EXTENDED } from "@/data/cities-extended";
 import { slugify } from '@/lib/utils';
 import { prisma, withDbRetry } from '@/lib/prisma';
-import { ItemListJsonLd } from '@/components/seo/JsonLd';
+import { ItemListJsonLd, JsonLd } from '@/components/seo/JsonLd';
+import { normalizeCountryIso, resolveGainableBrand } from '@/lib/seo-directory';
 
 export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
     const headerList = await headers();
     const host = (headerList.get('host') || '').toLowerCase();
-    const isMorocco = host.includes('gainable.ma');
+    const brand = resolveGainableBrand(host);
+    const isMorocco = brand.country === 'MA';
+    const isSuisse = brand.country === 'CH';
+    const isBelgique = brand.country === 'BE';
 
     const title = isMorocco
         ? "Annuaire Installateurs Climatisation Gainable & VRV Maroc | Gainable.ma"
-        : "Annuaire Installateurs Climatisation Gainable RGE | Gainable.fr";
+        : isSuisse
+            ? "Annuaire Installateurs Climatisation Gainable & PAC Suisse | Gainable.ch"
+            : isBelgique
+                ? "Annuaire Installateurs Climatisation Gainable & PAC Belgique | Gainable.be"
+                : "Annuaire Installateurs Climatisation Gainable RGE | Gainable.fr";
 
     const description = isMorocco
         ? "Trouvez un installateur certifié de climatisation gainable, VRV/DRV ou pompe à chaleur au Maroc. Annuaire des professionnels CVC par ville et région (Casablanca, Rabat, Marrakech, Tanger...)."
-        : "Trouvez un installateur de climatisation réversible & pompe à chaleur gainable qualifié RGE près de chez vous. Annuaire vérifié par région.";
+        : isSuisse
+            ? "Trouvez un installateur certifié de climatisation gainable et pompe à chaleur en Suisse (Genève, Lausanne, Vaud, Valais, Fribourg...). Annuaire CVC vérifié."
+            : isBelgique
+                ? "Trouvez un installateur certifié de climatisation gainable et pompe à chaleur en Belgique (Bruxelles, Liège, Namur, Hainaut...). Annuaire CVC vérifié."
+                : "Trouvez un installateur de climatisation réversible & pompe à chaleur gainable qualifié RGE près de chez vous. Annuaire vérifié par région.";
 
-    const canonicalUrl = isMorocco
-        ? 'https://www.gainable.ma/trouver-installateur'
-        : 'https://www.gainable.fr/trouver-installateur';
+    const canonicalUrl = `${brand.baseUrl}/trouver-installateur`;
 
     return {
         title,
@@ -46,17 +56,20 @@ export async function generateMetadata(): Promise<Metadata> {
         alternates: {
             canonical: canonicalUrl,
             languages: {
+                'fr-FR': 'https://www.gainable.fr/trouver-installateur',
+                'fr-CH': 'https://www.gainable.ch/trouver-installateur',
+                'fr-BE': 'https://www.gainable.be/trouver-installateur',
                 'fr-MA': 'https://www.gainable.ma/trouver-installateur',
                 'ar-MA': 'https://www.gainable.ma/trouver-installateur?lang=ar',
-                'fr-FR': 'https://www.gainable.fr/trouver-installateur',
+                'x-default': 'https://www.ductedexpert.com/en/find-installer',
             }
         },
         openGraph: {
             title,
             description,
             url: canonicalUrl,
-            siteName: isMorocco ? 'Gainable.ma' : 'Gainable.fr',
-            locale: isMorocco ? 'fr_MA' : 'fr_FR'
+            siteName: brand.siteName,
+            locale: isMorocco ? 'fr_MA' : isSuisse ? 'fr_CH' : isBelgique ? 'fr_BE' : 'fr_FR'
         }
     };
 }
@@ -64,12 +77,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DirectoryPage() {
     const headerList = await headers();
     const host = (headerList.get('host') || '').toLowerCase();
-    const isMorocco = host.includes('gainable.ma');
+    const brand = resolveGainableBrand(host);
+    const isMorocco = brand.country === 'MA';
 
     const allRaw = [...CITIES_100, ...CITIES_EXTENDED];
     const ALL_CITIES = isMorocco
         ? allRaw.filter(c => c.country === 'MA')
-        : allRaw.filter(c => c.country !== 'MA');
+        : brand.country === 'CH'
+            ? allRaw.filter(c => c.country === 'CH')
+            : brand.country === 'BE'
+                ? allRaw.filter(c => c.country === 'BE')
+                : allRaw.filter(c => c.country !== 'MA');
     
     // Group cities by region
     const regionsMap = new Map<string, typeof ALL_CITIES>();
@@ -81,38 +99,69 @@ export default async function DirectoryPage() {
         regionsMap.get(region)!.push(city);
     });
 
-    const activeExperts = await withDbRetry(() =>
+    const allActivePool = await withDbRetry(() =>
         prisma.expert.findMany({
             where: {
                 status: 'active',
-                ...(isMorocco ? {
-                    OR: [
-                        { pays: { equals: 'Maroc', mode: 'insensitive' } },
-                        { pays: { equals: 'Morocco', mode: 'insensitive' } },
-                        { pays: { equals: 'MA', mode: 'insensitive' } }
-                    ]
-                } : {})
+                slug: { notIn: ['gainable-fr', 'redaction-gainable', 'bureau-etude-gainable'] },
             },
-            take: 12,
+            orderBy: [{ is_labeled: 'desc' }, { created_at: 'desc' }],
+            take: 50,
             select: {
                 slug: true,
                 nom_entreprise: true,
                 ville: true,
+                code_postal: true,
+                adresse: true,
+                pays: true,
+                telephone: true,
+                lat: true,
+                lng: true,
+                logo_url: true,
                 expert_type: true,
-                is_labeled: true
+                is_labeled: true,
+                photos: { take: 1, select: { photo_url: true } },
             }
         })
     );
 
+    const countryMatched = allActivePool.filter(e => normalizeCountryIso(e.pays, 'FR') === brand.country);
+    const activeExperts = countryMatched.length >= 3
+        ? countryMatched.slice(0, 12)
+        : [
+            ...countryMatched,
+            ...allActivePool.filter(e => !countryMatched.some(m => m.slug === e.slug)),
+        ].slice(0, 12);
+
+    const breadcrumbSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Accueil', item: brand.baseUrl },
+            { '@type': 'ListItem', position: 2, name: 'Annuaire Installateurs CVC', item: `${brand.baseUrl}/trouver-installateur` },
+        ],
+    };
+
     return (
         <div className="bg-slate-50 min-h-screen pb-20">
+            <JsonLd data={breadcrumbSchema} />
             <ItemListJsonLd
-                name={isMorocco ? "Annuaire Installateurs Climatisation Gainable & VRV Maroc" : "Annuaire Installateurs Climatisation Gainable RGE"}
-                description={isMorocco ? "Liste des installateurs certifiés CVC et frigoristes répertoriés sur Gainable.ma" : "Liste des installateurs certifiés RGE répertoriés sur Gainable.fr"}
+                name={isMorocco ? "Annuaire Installateurs Climatisation Gainable & VRV Maroc" : `Annuaire Installateurs Climatisation Gainable & PAC — ${brand.siteName}`}
+                description={isMorocco ? "Liste des installateurs certifiés CVC et frigoristes répertoriés sur Gainable.ma" : `Liste des installateurs certifiés répertoriés sur ${brand.siteName}`}
+                baseUrl={brand.baseUrl}
+                defaultCountry={brand.country}
                 items={activeExperts.map(e => ({
                     name: e.nom_entreprise,
                     slug: e.slug,
                     city: e.ville,
+                    postalCode: e.code_postal,
+                    streetAddress: e.adresse,
+                    country: e.pays,
+                    image: e.photos?.[0]?.photo_url || e.logo_url || undefined,
+                    telephone: e.telephone,
+                    lat: e.lat,
+                    lng: e.lng,
+                    expertTypes: [e.expert_type],
                     isLabeled: e.is_labeled
                 }))}
             />

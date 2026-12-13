@@ -15,6 +15,8 @@ import path from 'path';
 import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { getMoroccoCityProfile } from "@/data/morocco-cities-profiles";
 import { unstable_cache } from "next/cache";
+import { ItemListJsonLd } from "@/components/seo/JsonLd";
+import { GainableCountryCode, normalizeCountryIso } from "@/lib/seo-directory";
 
 // Force SSG for these pages (24h ISR to prevent crawler storms from exhausting Supabase Disk IO)
 export const dynamic = 'force-static';
@@ -38,9 +40,16 @@ const getCachedCitySeoPool = unstable_cache(
                 nom_entreprise: true,
                 ville: true,
                 code_postal: true,
+                adresse: true,
+                pays: true,
+                telephone: true,
+                lat: true,
+                lng: true,
+                is_labeled: true,
                 logo_url: true,
                 slug: true,
                 expert_type: true,
+                photos: { take: 1, select: { photo_url: true } },
                 certifications: { select: { value: true } },
             },
         });
@@ -68,7 +77,7 @@ const getCachedCitySeoPool = unstable_cache(
                 : [];
         return { experts, artisanArticles };
     },
-    ['city-seo-pool-v3'],
+    ['city-seo-pool-v4'],
     { revalidate: 3600 }
 );
 
@@ -428,9 +437,18 @@ export default async function CityPage({ params }: PageProps) {
     };
 
     let localExperts: any[] = [];
+    let carouselExperts: any[] = [];
     let totalDeptExperts = 0;
     let globalExpertsCount = 50;
     let relatedArticles: any[] = [];
+    const cityCountry: GainableCountryCode =
+        city.country === 'MA'
+            ? 'MA'
+            : city.country === 'CH'
+                ? 'CH'
+                : city.country === 'BE'
+                    ? 'BE'
+                    : 'FR';
 
     const SYSTEM_SLUGS = ['gainable-fr', 'redaction-gainable', 'bureau-etude-gainable'];
 
@@ -445,6 +463,17 @@ export default async function CityPage({ params }: PageProps) {
         );
 
         localExperts = deptMatches.slice(0, 3);
+        const countryMatches = allActiveExperts.filter(
+            (e) =>
+                normalizeCountryIso(e.pays, 'FR') === cityCountry &&
+                !deptMatches.some((d) => d.slug === e.slug)
+        );
+        const remainingMatches = allActiveExperts.filter(
+            (e) =>
+                !deptMatches.some((d) => d.slug === e.slug) &&
+                !countryMatches.some((c) => c.slug === e.slug)
+        );
+        carouselExperts = [...deptMatches, ...countryMatches, ...remainingMatches].slice(0, 6);
         totalDeptExperts = city.department
             ? allActiveExperts.filter((e) => (e.code_postal || '').startsWith(city.department)).length
             : deptMatches.length;
@@ -490,16 +519,6 @@ export default async function CityPage({ params }: PageProps) {
     }
 
 
-    const breadcrumbJsonLd = {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Accueil", "item": siteDomain },
-            { "@type": "ListItem", "position": 2, "name": "Climatisation", "item": `${siteDomain}/climatisation` },
-            { "@type": "ListItem", "position": 3, "name": `Climatisation ${city.name}`, "item": `${siteDomain}/climatisation/${city.slug}` }
-        ]
-    };
-
     const nearbyCities = getNearbyCities(city);
     const moroccoProfile = isMorocco ? getMoroccoCityProfile(city.slug) : null;
     const cityImagePath = path.join(process.cwd(), 'public', 'city-images', `${city.slug}.jpg`);
@@ -518,7 +537,29 @@ export default async function CityPage({ params }: PageProps) {
 
     return (
         <div className="bg-slate-50 min-h-screen font-sans">
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumbJsonLd]) }} />
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+            {carouselExperts.length >= 3 && (
+                <ItemListJsonLd
+                    name={`Installateurs de climatisation gainable & PAC recommandés à ${city.name}`}
+                    description={`Sélection d'entreprises certifiées en climatisation réversible, gainable et pompes à chaleur intervenant à ${city.name}.`}
+                    baseUrl={siteDomain}
+                    defaultCountry={cityCountry}
+                    items={carouselExperts.map((exp) => ({
+                        name: exp.nom_entreprise,
+                        slug: exp.slug,
+                        city: exp.ville,
+                        postalCode: exp.code_postal,
+                        streetAddress: exp.adresse,
+                        country: exp.pays || cityCountry,
+                        image: exp.photos?.[0]?.photo_url || exp.logo_url || undefined,
+                        telephone: exp.telephone,
+                        lat: exp.lat,
+                        lng: exp.lng,
+                        expertTypes: [exp.expert_type],
+                        isLabeled: exp.is_labeled,
+                    }))}
+                />
+            )}
 
             <section className="relative h-[500px] lg:h-[600px] flex items-center justify-center overflow-hidden">
                 <div className="absolute inset-0 z-0">
