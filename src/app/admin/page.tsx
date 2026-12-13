@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import AdminDashboardClient from "./dashboard-client";
+import { listAdminPaymentIssues } from "@/lib/registration-flow";
 
 // Force dynamic because we check auth and DB
 export const dynamic = 'force-dynamic';
@@ -54,10 +55,26 @@ export default async function AdminPage() {
             password_hash: undefined // Do not send hash
         }));
 
+        const rawPaymentIssues = await listAdminPaymentIssues(true).catch(() => []);
+        const serializedPaymentIssues = rawPaymentIssues.map((issue) => ({
+            ...issue,
+            createdAt:
+                issue.createdAt instanceof Date
+                    ? issue.createdAt.toISOString()
+                    : String(issue.createdAt),
+            updatedAt:
+                issue.updatedAt instanceof Date
+                    ? issue.updatedAt.toISOString()
+                    : String(issue.updatedAt),
+        }));
+
         return (
             <div className="container mx-auto py-10">
                 <h1 className="text-3xl font-bold mb-8">Admin Dashboard</h1>
-                <AdminDashboardClient initialUsers={serializedUsers as any} />
+                <AdminDashboardClient
+                    initialUsers={serializedUsers as any}
+                    initialPaymentIssues={serializedPaymentIssues as any}
+                />
             </div>
         );
     } catch (error) {

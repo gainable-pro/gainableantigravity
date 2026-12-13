@@ -29,14 +29,14 @@ export default function LoginPage() {
             });
 
             if (res.ok) {
-                // Login successful
-                // We don't need to fetch user manually here, the cookie is set.
-                // We can let the dashboard redirect or handle state.
-                // But generally good to refresh to update Header state.
                 router.refresh();
-                // Check if there is a callback URL or default to dashboard
-                // For now default to dashboard
-                router.push("/dashboard");
+                const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+                const redirectParam = params?.get("redirect");
+                const safeRedirect =
+                    redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//")
+                        ? redirectParam
+                        : "/dashboard";
+                router.push(safeRedirect);
             } else {
                 const data = await res.json();
                 setError(data.message || "Identifiants incorrects.");

@@ -34,18 +34,30 @@ export async function POST(req: NextRequest) {
 
         if (!planId) return NextResponse.json({ error: "Missing planId" }, { status: 400 });
 
-        // Resolve commercial promo code (-5%, -10% or base tracking code)
+        // Resolve commercial promo code (-5%, -10% or base tracking code) OR Stripe promotion code
         const targetCode = (promoCode || ref || "").trim();
         let commercialId: string | null = null;
         let canonicalPromoCode = targetCode;
         let discountPercent: 0 | 5 | 10 = 0;
-
+        let stripePromotionCodeId: string | null = null;
         if (targetCode) {
             const resolved = await resolveCommercialPromoCode(targetCode);
             if (resolved) {
                 commercialId = resolved.commercial.id;
                 canonicalPromoCode = resolved.canonicalCode;
                 discountPercent = resolved.discountPercent;
+            }
+            try {
+                const promoList = await stripe.promotionCodes.list({
+                    code: String(targetCode).trim(),
+                    active: true,
+                    limit: 1,
+                });
+                if (promoList.data.length > 0) {
+                    stripePromotionCodeId = promoList.data[0].id;
+                }
+            } catch {
+                // Ignore promo lookup failure and fall back to allow_promotion_codes
             }
         }
 
@@ -174,7 +186,7 @@ export async function POST(req: NextRequest) {
             cancel_url: cancelUrlFull,
         };
 
-        // Apply -5% or -10% commercial coupon automatically if valid promo code was entered
+        // Apply -5% or -10% commercial coupon automatically if valid promo code was entered, else Stripe PromotionCode if found
         if (discountPercent === 5 || discountPercent === 10) {
             const couponId = await ensureStripeCommercialCoupon(
                 stripe,
@@ -182,6 +194,8 @@ export async function POST(req: NextRequest) {
                 interval === "monthly" ? "monthly" : "yearly"
             );
             sessionParams.discounts = [{ coupon: couponId }];
+        } else if (stripePromotionCodeId) {
+            sessionParams.discounts = [{ promotion_code: stripePromotionCodeId }];
         } else {
             sessionParams.allow_promotion_codes = true;
         }

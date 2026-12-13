@@ -42,7 +42,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     useEffect(() => {
         fetch('/api/dashboard/profile')
-            .then(res => res.json())
+            .then(res => {
+                if (res.status === 401) {
+                    const nextPath = typeof window !== "undefined" ? window.location.pathname : "/dashboard";
+                    window.location.href = `/auth/login?redirect=${encodeURIComponent(nextPath)}`;
+                    return null;
+                }
+                return res.json();
+            })
             .then(data => {
                 if (data?.user?.role?.toLowerCase() === 'admin') {
                     setIsAdmin(true);
@@ -87,7 +94,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </nav>
 
             <div className="p-3 border-t border-slate-200/80">
-                <Button variant="ghost" className="w-full justify-start gap-2.5 text-slate-600 hover:text-red-700 hover:bg-red-50/80 rounded-lg text-sm font-medium">
+                <Button
+                    variant="ghost"
+                    onClick={async () => {
+                        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+                        window.location.href = "/auth/login";
+                    }}
+                    className="w-full justify-start gap-2.5 text-slate-600 hover:text-red-700 hover:bg-red-50/80 rounded-lg text-sm font-medium"
+                >
                     <LogOut className="w-4 h-4" />
                     Déconnexion
                 </Button>

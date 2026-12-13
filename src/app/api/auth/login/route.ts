@@ -68,11 +68,11 @@ export async function POST(req: Request) {
             { expiresIn: tokenDurationStr }
         );
 
-        // 4. Set Cookie
+        // 4. Set Cookie (sameSite: lax so session persists when clicking links from confirmation emails or returning from Stripe)
         const serialized = serialize("auth_token", token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
+            sameSite: "lax",
             maxAge: tokenDurationSec,
             path: "/",
         });

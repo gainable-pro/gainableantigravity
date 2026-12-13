@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Search, Building, Trash2, Mail, ExternalLink, Loader2, Pencil, Eye, FileText, Check, X, Shield, CheckCircle, XCircle, LogIn, LogOut, UserX, Sparkles, Globe } from "lucide-react";
+import { Search, Building, Trash2, Mail, ExternalLink, Loader2, Pencil, Eye, FileText, Check, X, Shield, CheckCircle, XCircle, LogIn, LogOut, UserX, Sparkles, Globe, AlertTriangle, CreditCard, Phone } from "lucide-react";
 import SeoDashboard from "./seo-dashboard";
 import CommercialDashboard from "./commercial-dashboard";
 import AiSalesDashboard from "./ai-sales-dashboard";
@@ -42,12 +42,70 @@ interface User {
     } | null;
 }
 
-export default function AdminDashboardClient({ initialUsers }: { initialUsers: User[] }) {
+interface PaymentIssue {
+    id: string;
+    email: string;
+    nomEntreprise: string;
+    representativeName: string;
+    telephone: string | null;
+    siret: string | null;
+    ville: string | null;
+    pays: string | null;
+    expertType: string;
+    planId: string;
+    billingInterval: string;
+    promoCode: string | null;
+    status: string; // PAYMENT_FAILED | CANCELED | EXPIRED
+    errorMessage: string | null;
+    adminResolved: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export default function AdminDashboardClient({
+    initialUsers,
+    initialPaymentIssues = [],
+}: {
+    initialUsers: User[];
+    initialPaymentIssues?: PaymentIssue[];
+}) {
     const [users, setUsers] = useState<User[]>(initialUsers);
+    const [paymentIssues, setPaymentIssues] = useState<PaymentIssue[]>(initialPaymentIssues);
+    const [showResolvedIssues, setShowResolvedIssues] = useState<boolean>(false);
     const [loadingMap, setLoadingMap] = useState<Record<string, string | null>>({});
     const [filterType, setFilterType] = useState<string>("all");
-    const [activeTab, setActiveTab] = useState<"users" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
+    const [activeTab, setActiveTab] = useState<"users" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
     const router = useRouter();
+
+    const unresolvedIssuesCount = paymentIssues.filter(i => !i.adminResolved).length;
+    const displayedIssues = showResolvedIssues
+        ? paymentIssues
+        : paymentIssues.filter(i => !i.adminResolved);
+
+    const handlePaymentIssueAction = async (id: string, action: "resolve" | "reopen" | "delete") => {
+        if (action === "delete" && !confirm("Supprimer cette alerte de paiement ?")) return;
+        setLoadingMap(prev => ({ ...prev, [id]: action }));
+        try {
+            const res = await fetch("/api/admin/payment-errors", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id, action }),
+            });
+            if (res.ok) {
+                if (action === "delete") {
+                    setPaymentIssues(prev => prev.filter(i => i.id !== id));
+                } else {
+                    setPaymentIssues(prev =>
+                        prev.map(i => (i.id === id ? { ...i, adminResolved: action === "resolve" } : i))
+                    );
+                }
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Erreur lors de la mise à jour");
+        }
+        setLoadingMap(prev => ({ ...prev, [id]: null }));
+    };
 
     const filteredUsers = users.filter(user => {
         if (filterType === "all") return true;
@@ -138,6 +196,30 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
 
     return (
         <div className="space-y-6">
+            {/* Banner Alert if unresolved payment failures exist */}
+            {unresolvedIssuesCount > 0 && activeTab !== "payment_errors" && (
+                <div className="p-4 rounded-xl bg-red-50 border border-red-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+                    <div className="flex items-start gap-3">
+                        <AlertTriangle className="w-6 h-6 text-red-600 shrink-0 mt-0.5" />
+                        <div>
+                            <div className="font-bold text-red-900 text-sm">
+                                {unresolvedIssuesCount} erreur{unresolvedIssuesCount > 1 ? "s" : ""} / échec{unresolvedIssuesCount > 1 ? "s" : ""} de paiement d&apos;inscription à traiter
+                            </div>
+                            <p className="text-xs text-red-800 mt-0.5">
+                                Des professionnels ont tenté de s&apos;inscrire mais leur paiement Stripe n&apos;est pas passé (aucun compte incomplet n&apos;a été créé). Vous pouvez les recontacter.
+                            </p>
+                        </div>
+                    </div>
+                    <Button
+                        size="sm"
+                        className="bg-red-600 hover:bg-red-700 text-white font-bold shrink-0"
+                        onClick={() => setActiveTab("payment_errors")}
+                    >
+                        Voir les erreurs de paiement ➜
+                    </Button>
+                </div>
+            )}
+
             {/* Tab navigation */}
             <div className="flex flex-wrap border-b border-slate-200 mb-6 gap-6 select-none">
                 <button
@@ -145,6 +227,16 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
                     className={`pb-3 text-sm font-semibold transition-all relative ${activeTab === "users" ? "text-slate-900 border-b-2 border-slate-900 font-bold" : "text-slate-400 hover:text-slate-600"}`}
                 >
                     Utilisateurs
+                </button>
+                <button
+                    onClick={() => setActiveTab("payment_errors")}
+                    className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "payment_errors" ? "text-red-600 border-b-2 border-red-600 font-bold" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                    <CreditCard className="h-4 w-4 text-red-600" />
+                    Erreurs Paiement
+                    <Badge className={`${unresolvedIssuesCount > 0 ? "bg-red-600 animate-pulse" : "bg-slate-400"} text-white font-mono text-[10px] px-1.5 py-0`}>
+                        {unresolvedIssuesCount}
+                    </Badge>
                 </button>
                 <button
                     onClick={() => setActiveTab("commercials")}
@@ -185,6 +277,154 @@ export default function AdminDashboardClient({ initialUsers }: { initialUsers: U
 
             {activeTab === "seo" ? (
                 <SeoDashboard experts={users.filter(u => u.expert).map(u => u.expert!)} />
+            ) : activeTab === "payment_errors" ? (
+                <Card>
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <CardTitle className="flex items-center gap-2 text-red-900">
+                                <AlertTriangle className="w-5 h-5 text-red-600" />
+                                Erreurs &amp; Échecs de Paiement d&apos;Inscription
+                            </CardTitle>
+                            <p className="text-sm text-slate-500 mt-1">
+                                Tentatives d&apos;inscription dont le paiement Stripe a échoué, expiré ou été annulé (aucun compte utilisateur créé tant que le paiement n&apos;est pas validé).
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowResolvedIssues(prev => !prev)}
+                            >
+                                {showResolvedIssues ? "Masquer les traités" : "Afficher aussi les traités"}
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        {displayedIssues.length === 0 ? (
+                            <div className="p-10 text-center text-slate-500 border rounded-xl bg-slate-50">
+                                Aucune erreur de paiement en attente de traitement.
+                            </div>
+                        ) : (
+                            <div className="rounded-md border overflow-x-auto">
+                                <table className="w-full text-sm text-left">
+                                    <thead className="bg-slate-50 border-b">
+                                        <tr>
+                                            <th className="p-4 font-medium text-slate-500">Date</th>
+                                            <th className="p-4 font-medium text-slate-500">Entreprise</th>
+                                            <th className="p-4 font-medium text-slate-500">Contact</th>
+                                            <th className="p-4 font-medium text-slate-500">Offre / Code</th>
+                                            <th className="p-4 font-medium text-slate-500">Statut &amp; Motif Stripe</th>
+                                            <th className="p-4 font-medium text-slate-500 text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {displayedIssues.map((issue) => (
+                                            <tr key={issue.id} className={`border-b last:border-0 ${issue.adminResolved ? "bg-slate-50/70 opacity-65" : "hover:bg-red-50/20"}`}>
+                                                <td className="p-4 whitespace-nowrap text-xs text-slate-600">
+                                                    <div className="font-semibold text-slate-800">
+                                                        {new Date(issue.updatedAt).toLocaleDateString("fr-FR")}
+                                                    </div>
+                                                    <div>
+                                                        {new Date(issue.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                                                    </div>
+                                                </td>
+                                                <td className="p-4">
+                                                    <div className="font-bold text-slate-900">{issue.nomEntreprise}</div>
+                                                    <div className="text-xs text-slate-500">
+                                                        {issue.ville || "-"}{issue.pays ? ` (${issue.pays})` : ""}
+                                                    </div>
+                                                    {issue.siret && (
+                                                        <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                                                            SIRET/ID : {issue.siret}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="p-4">
+                                                    <div className="font-medium text-slate-800">{issue.representativeName}</div>
+                                                    <a href={`mailto:${issue.email}`} className="text-xs text-blue-600 hover:underline block">
+                                                        {issue.email}
+                                                    </a>
+                                                    {issue.telephone && (
+                                                        <a href={`tel:${issue.telephone}`} className="text-xs font-mono text-slate-700 hover:underline inline-flex items-center gap-1 mt-0.5">
+                                                            <Phone className="w-3 h-3 text-emerald-600" />
+                                                            {issue.telephone}
+                                                        </a>
+                                                    )}
+                                                </td>
+                                                <td className="p-4">
+                                                    <Badge variant="outline" className="mb-1">
+                                                        {issue.expertType === "societe"
+                                                            ? "Installateur CVC"
+                                                            : issue.expertType === "diagnostiqueur"
+                                                              ? "Diagnostiqueur"
+                                                              : issue.expertType}
+                                                    </Badge>
+                                                    <div className="text-xs text-slate-500">
+                                                        {issue.billingInterval === "monthly" ? "Mensuel" : "Annuel"}
+                                                    </div>
+                                                    {issue.promoCode && (
+                                                        <div className="text-[11px] font-mono text-amber-700 font-bold mt-0.5">
+                                                            Code : {issue.promoCode}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="p-4 max-w-xs">
+                                                    {issue.status === "PAYMENT_FAILED" ? (
+                                                        <Badge className="bg-red-600 text-white mb-1">Échec Paiement Carte</Badge>
+                                                    ) : issue.status === "CANCELED" ? (
+                                                        <Badge className="bg-amber-600 text-white mb-1">Paiement Annulé</Badge>
+                                                    ) : (
+                                                        <Badge variant="secondary" className="mb-1">Session Expirée</Badge>
+                                                    )}
+                                                    <div className="text-xs text-red-800 leading-snug">
+                                                        {issue.errorMessage || "Paiement non abouti sur Stripe."}
+                                                    </div>
+                                                </td>
+                                                <td className="p-4 text-right whitespace-nowrap space-x-2">
+                                                    {issue.adminResolved ? (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            disabled={!!loadingMap[issue.id]}
+                                                            onClick={() => handlePaymentIssueAction(issue.id, "reopen")}
+                                                        >
+                                                            Rouvrir
+                                                        </Button>
+                                                    ) : (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                                                            disabled={!!loadingMap[issue.id]}
+                                                            onClick={() => handlePaymentIssueAction(issue.id, "resolve")}
+                                                        >
+                                                            {loadingMap[issue.id] === "resolve" ? (
+                                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                                            ) : (
+                                                                <>
+                                                                    <Check className="w-4 h-4 mr-1" />
+                                                                    Traité
+                                                                </>
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                                    <Button
+                                                        size="sm"
+                                                        variant="destructive"
+                                                        disabled={!!loadingMap[issue.id]}
+                                                        onClick={() => handlePaymentIssueAction(issue.id, "delete")}
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
             ) : activeTab === "commercials" ? (
                 <CommercialDashboard />
             ) : activeTab === "email_tracking" ? (

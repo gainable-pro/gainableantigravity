@@ -12,12 +12,14 @@ export async function sendEmail({
     to,
     subject,
     html,
-    text
+    text,
+    forceFrom
 }: {
     to: string | string[];
     subject: string;
     html: string;
     text?: string;
+    forceFrom?: string;
 }) {
     const resendApiKey = process.env.RESEND_API_KEY;
 
@@ -29,7 +31,7 @@ export async function sendEmail({
     const resend = new Resend(resendApiKey);
 
     try {
-        const primaryFrom = process.env.RESEND_FROM_EMAIL || 'Gainable.fr <contact@gainable.fr>';
+        const primaryFrom = forceFrom || process.env.RESEND_FROM_EMAIL || 'Gainable.fr <contact@gainable.fr>';
         const result = await resend.emails.send({
             from: primaryFrom,
             to,

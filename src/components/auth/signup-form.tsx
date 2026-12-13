@@ -90,6 +90,7 @@ export function SignUpForm() {
     const [commercialPromoDiscount, setCommercialPromoDiscount] = useState<0 | 5 | 10>(0);
     const [commercialPromoValid, setCommercialPromoValid] = useState<boolean>(false);
     const [showErrors, setShowErrors] = useState(false);
+    const [paymentCanceledBanner, setPaymentCanceledBanner] = useState(false);
 
     // CONSTANTS Imported
     const TECH_LIST = EXPERT_TECHNOLOGIES.map(t => ({ id: t, label: t }));
@@ -106,6 +107,19 @@ export function SignUpForm() {
             const params = new URLSearchParams(window.location.search);
             const refParam = (params.get("promo") || params.get("ref") || "").trim().toUpperCase();
             const typeParam = (params.get("type") || params.get("plan") || "").trim().toLowerCase();
+            const isCanceled = params.get("payment_canceled") === "1" || params.get("canceled") === "true";
+            const canceledAttemptId = params.get("attempt_id");
+
+            if (isCanceled) {
+                setPaymentCanceledBanner(true);
+                if (canceledAttemptId) {
+                    fetch("/api/stripe/report-cancel", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ attemptId: canceledAttemptId }),
+                    }).catch(() => {});
+                }
+            }
 
             if (refParam) {
                 setFormData(prev => ({ ...prev, promoCode: refParam }));
@@ -286,6 +300,7 @@ export function SignUpForm() {
         const payload = {
             ...formData,
             description: autoDescription,
+            billingInterval,
             country: isMaroc ? 'MA' : 'FR',
             isMorocco: isMaroc,
             expertType: selectedPlan,
@@ -300,7 +315,6 @@ export function SignUpForm() {
         };
 
         try {
-            // 1. Register User & Expert (DB)
             const res = await fetch("/api/auth/register", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -315,77 +329,75 @@ export function SignUpForm() {
                 return;
             }
 
-            const { expertId, freeActivated } = data;
-
-            // FREE PLAN OR DIAG100 PROMO -> Direct Success (Zero Credit Card!)
-            if (selectedPlan === 'bureau_etude' || freeActivated) {
-                if (freeActivated) setIsDiag100Success(true);
-                setIsSuccess(true);
-                setIsSubmitting(false);
+            // CASE 1: PAID PLANS (or discount promo codes < 100%) -> Redirect to Stripe BEFORE creating any account
+            if (data.mode === "STRIPE_CHECKOUT" && data.checkoutUrl) {
+                window.location.href = data.checkoutUrl;
                 return;
             }
 
-            // PAID PLANS -> Stripe Checkout
-            let planMap = '';
-            if (selectedPlan === 'societe') planMap = isMaroc ? 'cvc_ma' : 'cvc';
-            if (selectedPlan === 'diagnostiqueur') planMap = 'diag';
-
-            try {
-                const checkoutRes = await fetch("/api/stripe/checkout", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        planId: planMap,
-                        interval: billingInterval,
-                        expertId: expertId,
-                        email: formData.email,
-                        promoCode: formData.promoCode,
-                        country: isMaroc ? 'MA' : 'FR'
-                    })
-                });
-
-                const checkoutData = await checkoutRes.json();
-
-                if (checkoutRes.ok && checkoutData.url) {
-                    window.location.href = checkoutData.url;
-                } else {
-                    console.error("Stripe Error:", checkoutData);
-                    alert("Erreur lors de la redirection vers le paiement. Votre compte est créé mais en attente de paiement.");
-                    setIsSubmitting(false);
-                }
-
-            } catch (stripeError) {
-                console.error("Stripe Fetch Error:", stripeError);
-                alert("Erreur de connexion au service de paiement.");
-                setIsSubmitting(false);
+            // CASE 2: FREE PLAN (Bureau d'étude) OR 100% PROMO (DIAG100) -> Account created + Email sent + Auto-connected!
+            if (data.freeActivated) {
+                setIsDiag100Success(true);
             }
-
+            setIsSuccess(true);
+            setIsSubmitting(false);
+            if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
         } catch (error) {
             console.error(error);
-            alert("Une erreur est survenue.");
+            alert("Une erreur est survenue lors de la connexion au serveur.");
             setIsSubmitting(false);
         }
     };
 
     if (isSuccess) {
         return (
-            <div className="p-12 text-center max-w-2xl mx-auto">
-                <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
+            <div className="p-8 md:p-12 text-center max-w-2xl mx-auto bg-white rounded-3xl shadow-xl border border-slate-100 my-8">
+                <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-5">
                     <CheckCircle2 className="w-10 h-10" />
                 </div>
-                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4">
+
+                <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold mb-4">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Vous êtes automatiquement connecté(e) à votre compte
+                </div>
+
+                <h2 className="text-2xl md:text-3xl font-bold text-[#1F2D3D] mb-4">
                     {isDiag100Success
-                        ? "Votre Abonnement Premium (Code DIAG100) est activé !"
-                        : "Inscription reçue !"}
+                        ? "Inscription confirmée — Abonnement Premium (DIAG100) activé !"
+                        : "Inscription Bureau d'étude confirmée !"}
                 </h2>
-                <p className="text-slate-600 mb-8 text-lg">
+
+                <p className="text-slate-600 mb-6 text-base md:text-lg leading-relaxed">
                     {isDiag100Success
-                        ? "Félicitations ! Votre compte Diagnostiqueur Immobilier bénéficie gratuitement de l'intégralité des fonctionnalités Premium (0 € — sans Carte Bancaire). L'un de nos conseillers vous appellera très rapidement pour la rédaction de votre fiche et la mise en place de vos informations."
-                        : "Votre inscription a bien été enregistrée. L'un de nos conseillers Gainable.fr vous appellera très rapidement pour s'occuper avec vous de la rédaction de votre présentation et compléter les informations de votre fiche."}
+                        ? `Félicitations ! Votre compte Diagnostiqueur Immobilier (${formData.nomEntreprise}) bénéficie gratuitement de l'intégralité des fonctionnalités Premium (0 € — sans Carte Bancaire). L'un de nos conseillers vous appellera très rapidement pour vous accompagner.`
+                        : `Bienvenue ! Votre inscription Bureau d'étude (${formData.nomEntreprise}) a bien été enregistrée. L'un de nos conseillers Gainable.fr vous appellera très rapidement pour vous accompagner.`}
                 </p>
-                <div className="flex justify-center gap-4">
-                    <Button variant="outline" onClick={() => window.location.href = '/'}>Retour à l'accueil</Button>
-                    <Button className="bg-[#1F2D3D] text-white" onClick={() => window.location.href = '/auth/login'}>Se connecter à mon Espace Pro</Button>
+
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 mb-8 text-left space-y-2.5 text-sm text-slate-700">
+                    <p className="font-bold text-[#1F2D3D]">
+                        📩 Un e-mail de confirmation vient de vous être envoyé par <span className="text-[#D59B2B]">contact@gainable.fr</span>.
+                    </p>
+                    <p>
+                        <strong>Prochaine étape importante :</strong> accédez dès maintenant à votre Espace Pro pour <strong>finaliser votre fiche entreprise</strong> (ajouter votre logo, vos photos de réalisations, vérifier votre rayon d&apos;intervention et publier vos premiers articles SEO).
+                    </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row justify-center gap-3">
+                    <Button
+                        className="bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold px-8 py-6 text-base rounded-xl shadow-lg"
+                        onClick={() => (window.location.href = '/dashboard')}
+                    >
+                        Finaliser ma fiche dans mon Espace Pro ➜
+                    </Button>
+                    <Button
+                        variant="outline"
+                        className="py-6 rounded-xl"
+                        onClick={() => (window.location.href = '/')}
+                    >
+                        Retour à l&apos;accueil
+                    </Button>
                 </div>
             </div>
         );
@@ -479,6 +491,20 @@ export function SignUpForm() {
 
             {/* --- SECTION 1: CHOIX DE L'OFFRE (Grid Cards) --- */}
             <div className="max-w-7xl mx-auto px-4 py-12 mb-16">
+                {paymentCanceledBanner && (
+                    <div className="max-w-3xl mx-auto mb-10 p-5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 shadow-sm">
+                        <div className="font-bold text-base mb-1">
+                            ⚠️ Votre paiement n&apos;a pas été finalisé
+                        </div>
+                        <p className="text-sm text-amber-900 leading-relaxed">
+                            Aucun montant n&apos;a été débité et aucun compte incomplet n&apos;a été créé. Vous pouvez reprendre votre inscription librement ci-dessous, ou contacter notre équipe à{" "}
+                            <a href="mailto:contact@gainable.fr" className="underline font-bold">
+                                contact@gainable.fr
+                            </a>{" "}
+                            si vous avez rencontré un blocage bancaire.
+                        </p>
+                    </div>
+                )}
                 <div className="text-center max-w-3xl mx-auto mb-16">
                     <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-black mb-4 uppercase tracking-wider shadow-xs">
                         <span className="text-amber-600 animate-pulse">⚡</span>
@@ -1158,7 +1184,7 @@ export function SignUpForm() {
                                                  </div>
                                                  {formData.promoCode && (
                                                      <div className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
-                                                         <CheckCircle2 className="w-3.5 h-3.5" />{" "}
+                                                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />{" "}
                                                          {isDiag100Active
                                                              ? `Code DIAG100 validé — Abonnement Premium 100 % Offert sans CB (${diag100Remaining}/100 places)`
                                                              : commercialPromoDiscount > 0

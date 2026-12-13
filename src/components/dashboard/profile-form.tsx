@@ -86,6 +86,10 @@ export default function ProfileForm() {
         async function fetchProfile() {
             try {
                 const res = await fetch('/api/dashboard/profile');
+                if (res.status === 401) {
+                    window.location.href = '/auth/login?redirect=/dashboard';
+                    return;
+                }
                 if (!res.ok) {
                     const errPayload = await res.json().catch(() => ({}));
                     throw new Error(errPayload.message || "Impossible de charger le profil (Erreur Serveur)");
