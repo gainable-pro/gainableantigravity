@@ -3,17 +3,22 @@ import { CITIES_EXTENDED } from "@/data/cities-extended";
 import { CITIES_MEDIUM } from "@/data/cities-medium";
 import Link from "next/link";
 import { Metadata } from "next";
+import { headers } from "next/headers";
 import { slugify } from "@/lib/utils";
+import { resolveGainableBrand } from "@/lib/seo-directory";
 
-export const metadata: Metadata = {
-    title: "Plan du site & Zones d'intervention | Gainable.fr",
-    description: "Retrouvez l'ensemble de nos zones d'intervention pour l'installation de climatisation gainable en France, Belgique, Suisse et au Maroc.",
-    alternates: {
-        canonical: "https://www.gainable.fr/plan-du-site",
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const brand = resolveGainableBrand(headerList.get("host"));
 
-export const dynamic = 'force-static';
+    return {
+        title: `Plan du site & Zones d'intervention | ${brand.siteName}`,
+        description: "Retrouvez l'ensemble de nos zones d'intervention pour l'installation de climatisation gainable en France, Belgique, Suisse et au Maroc.",
+        alternates: {
+            canonical: `${brand.baseUrl}/plan-du-site`,
+        },
+    };
+}
 
 const ALL_CITIES = [...CITIES_100, ...CITIES_EXTENDED, ...CITIES_MEDIUM];
 

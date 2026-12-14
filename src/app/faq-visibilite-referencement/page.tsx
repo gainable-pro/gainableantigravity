@@ -1,14 +1,21 @@
 import { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { CheckCircle2, XCircle, AlertTriangle, HelpCircle } from "lucide-react";
+import { resolveGainableBrand } from "@/lib/seo-directory";
 
-export const metadata: Metadata = {
-    title: "FAQ Visibilité & Référencement | Gainable.fr",
-    description: "Tout comprendre sur le fonctionnement de la visibilité et du référencement des professionnels sur Gainable.fr.",
-    alternates: {
-        canonical: "https://www.gainable.fr/faq-visibilite-referencement",
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const brand = resolveGainableBrand(headerList.get("host"));
+
+    return {
+        title: `FAQ Visibilité & Référencement | ${brand.siteName}`,
+        description: `Tout comprendre sur le fonctionnement de la visibilité et du référencement des professionnels sur ${brand.siteName}.`,
+        alternates: {
+            canonical: `${brand.baseUrl}/faq-visibilite-referencement`,
+        },
+    };
+}
 
 export default function FAQVisibilityPage() {
     return (

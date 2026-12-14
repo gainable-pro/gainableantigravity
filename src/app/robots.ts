@@ -48,7 +48,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
                     '/admin',
                     '/_next/data/',
                     '/*?dpl=*',
-                    '/*?*',
                 ],
             },
             {

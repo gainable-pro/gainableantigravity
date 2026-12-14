@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
             locale: isMorocco ? 'fr_MA' : 'fr_FR'
         },
         robots: {
-            index: false,
+            index: true,
             follow: true,
         },
         alternates: {

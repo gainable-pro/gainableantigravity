@@ -28,13 +28,15 @@ export async function GET(
                 '',
                 '/trouver-installateur',
                 '/espace-pro',
+                '/inscription',
+                '/demo',
                 '/bureau-etude',
                 ...(isMoroccoHost ? [] : ['/diagnostic-immobilier']),
                 '/la-solution-gainable',
                 '/pourquoi-gainable',
                 '/faq-visibilite-referencement',
                 '/labels',
-                '/materiel',
+                ...(isMoroccoHost ? [] : ['/materiel']),
                 ...(isMoroccoHost ? [] : ['/articles']),
                 '/plan-du-site',
                 '/contact',
@@ -79,8 +81,8 @@ export async function GET(
                 `  <url><loc>${baseUrl}/entreprise/${a.expert.slug}/articles/${a.slug}</loc><lastmod>${a.updatedAt.toISOString()}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
             );
 
-            // 3. Catalogue Products
-            const rawCatalog = await import('@/data/sonepar_catalog.json').then(m => m.default || m);
+            // 3. Catalogue Products (French Euro Sonepar catalog — excluded on gainable.ma to avoid cross-domain canonical conflicts)
+            const rawCatalog = isMoroccoHost ? [] : await import('@/data/sonepar_catalog.json').then(m => m.default || m);
             const toSlug = (sku: string) => sku.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
             const productUrls = (rawCatalog as any[]).map(p =>
                 `  <url><loc>${baseUrl}/materiel/${toSlug(p.manufacturerSku)}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.85</priority></url>`

@@ -1,4 +1,6 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -25,17 +27,22 @@ import { DemoBookingWidget } from "@/components/features/demo/DemoBookingWidget"
 import { StickyMobileCta } from "@/components/features/demo/StickyMobileCta";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 
-export const metadata: Metadata = {
-    title: "Démonstration Pro Gainable.fr | Réservez votre créneau en direct",
-    description: "Découvrez en 15 minutes comment rejoindre le réseau de référence en climatisation gainable et génie climatique. Zéro commission, contacts directs et qualifiés.",
-    robots: {
-        index: false,
-        follow: false,
-    },
-    alternates: {
-        canonical: "https://www.gainable.fr/demo",
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const headerList = await headers();
+    const brand = resolveGainableBrand(headerList.get('host'));
+
+    return {
+        title: `Démonstration Pro ${brand.siteName} | Réservez votre créneau en direct`,
+        description: "Découvrez en 15 minutes comment rejoindre le réseau de référence en climatisation gainable et génie climatique. Zéro commission, contacts directs et qualifiés.",
+        robots: {
+            index: true,
+            follow: true,
+        },
+        alternates: {
+            canonical: `${brand.baseUrl}/demo`,
+        },
+    };
+}
 
 export default function DemoPage() {
     return (

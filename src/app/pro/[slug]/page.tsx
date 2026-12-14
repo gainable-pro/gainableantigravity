@@ -24,11 +24,7 @@ import {
     STANDARD_HVAC_OPENING_HOURS,
 } from "@/lib/seo-directory";
 
-export const revalidate = 3600; // Cache via unstable_cache (0 extra DB load), host-aware canonicals
-
-export async function generateStaticParams() {
-    return [];
-}
+export const dynamic = "force-dynamic"; // Uses unstable_cache (0 extra DB load) + host-aware canonicals across .fr/.ma/.ch/.be
 
 const getExpertBySlugCached = unstable_cache(
     async (slug: string) => {
