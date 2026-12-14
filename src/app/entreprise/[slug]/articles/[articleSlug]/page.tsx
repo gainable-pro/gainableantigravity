@@ -63,30 +63,73 @@ const fetchArticleFromDbCached = unstable_cache(
             if (!article || article.status !== 'PUBLISHED') return null;
 
             const isSystemAccount = SYSTEM_EXPERT_SLUGS.has(expert.slug) || expert.slug.includes('redaction');
-            const otherArticles = !isSystemAccount
-                ? await prisma.article.findMany({
-                      where: {
-                          expertId: expert.id,
-                          status: 'PUBLISHED',
-                          slug: { not: articleSlug }
-                      },
-                      orderBy: { createdAt: 'desc' },
-                      take: 6,
-                      select: {
-                          slug: true,
-                          title: true,
-                          targetCity: true,
-                          mainImage: true,
-                          publishedAt: true,
-                          createdAt: true
-                      }
-                  })
-                : [];
+            let otherArticles: any[] = [];
+            if (!isSystemAccount) {
+                otherArticles = await prisma.article.findMany({
+                    where: {
+                        expertId: expert.id,
+                        status: 'PUBLISHED',
+                        slug: { not: articleSlug }
+                    },
+                    orderBy: { createdAt: 'desc' },
+                    take: 6,
+                    select: {
+                        slug: true,
+                        title: true,
+                        targetCity: true,
+                        mainImage: true,
+                        publishedAt: true,
+                        createdAt: true
+                    }
+                });
+            } else {
+                // Uses @@unique([expertId, slug]) B-tree index range seek in <0.2ms (0 seq scan)
+                // Creates a complete circular internal link mesh across all 56,000+ articles
+                const nextNeighbors = await prisma.article.findMany({
+                    where: {
+                        expertId: expert.id,
+                        slug: { gt: articleSlug },
+                        status: 'PUBLISHED',
+                    },
+                    orderBy: { slug: 'asc' },
+                    take: 6,
+                    select: {
+                        slug: true,
+                        title: true,
+                        targetCity: true,
+                        mainImage: true,
+                        publishedAt: true,
+                        createdAt: true,
+                    },
+                });
+                if (nextNeighbors.length < 6) {
+                    const wrapNeighbors = await prisma.article.findMany({
+                        where: {
+                            expertId: expert.id,
+                            slug: { gt: '', lt: articleSlug },
+                            status: 'PUBLISHED',
+                        },
+                        orderBy: { slug: 'asc' },
+                        take: 6 - nextNeighbors.length,
+                        select: {
+                            slug: true,
+                            title: true,
+                            targetCity: true,
+                            mainImage: true,
+                            publishedAt: true,
+                            createdAt: true,
+                        },
+                    });
+                    otherArticles = [...nextNeighbors, ...wrapNeighbors];
+                } else {
+                    otherArticles = nextNeighbors;
+                }
+            }
 
             return { expert, article, otherArticles };
         });
     },
-    ["public-article-detail-v2"],
+    ["public-article-detail-v3"],
     { revalidate: 3600 }
 );
 
@@ -696,13 +739,19 @@ export default async function PublicArticlePage({ params }: PageProps) {
                         <section className="mt-16 bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
                             <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
                                 <h2 className="text-2xl font-bold text-[#1F2D3D]">
-                                    Autres chantiers & conseils de {expert.nom_entreprise}
+                                    {(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable')
+                                        ? "Guides techniques & études CVC associés"
+                                        : `Autres chantiers & conseils de ${expert.nom_entreprise}`}
                                 </h2>
                                 <Link
-                                    href={`/pro/${expert.slug}`}
+                                    href={(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable')
+                                        ? "/articles"
+                                        : `/pro/${expert.slug}`}
                                     className="text-sm font-bold text-[#D59B2B] hover:underline flex items-center gap-1"
                                 >
-                                    Voir le profil complet <ArrowRight className="w-4 h-4" />
+                                    {(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable')
+                                        ? "Tous les dossiers techniques"
+                                        : "Voir le profil complet"} <ArrowRight className="w-4 h-4" />
                                 </Link>
                             </div>
                             <div className="grid sm:grid-cols-2 gap-4">

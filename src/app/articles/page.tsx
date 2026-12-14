@@ -11,10 +11,23 @@ const SYSTEM_SLUGS = ["gainable-fr", "redaction-gainable", "bureau-etude-gainabl
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-    title: "Outils & Conseils en Climatisation Gainable | Gainable.fr",
-    description: "Retrouvez tous nos guides, conseils d'experts et articles sur la climatisation gainable. Isolation, prix, installation, fonctionnement.",
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ page?: string }> }): Promise<Metadata> {
+    const params = await searchParams;
+    const currentPage = Math.max(1, parseInt(params?.page || '1', 10) || 1);
+    const canonical = currentPage > 1
+        ? `https://www.gainable.fr/articles?page=${currentPage}`
+        : 'https://www.gainable.fr/articles';
+
+    return {
+        title: currentPage > 1
+            ? `Outils & Conseils en Climatisation Gainable — Page ${currentPage} | Gainable.fr`
+            : "Outils & Conseils en Climatisation Gainable | Gainable.fr",
+        description: "Retrouvez tous nos guides, conseils d'experts et articles sur la climatisation gainable. Isolation, prix, installation, fonctionnement.",
+        alternates: {
+            canonical,
+        },
+    };
+}
 
 const getArticlesData = unstable_cache(
     async (page: number) => {
@@ -262,6 +275,32 @@ export default async function ArticlesPage({ searchParams }: { searchParams: Pro
                         <p className="text-slate-500 text-lg">Aucun article publié pour le moment.</p>
                     </div>
                 )}
+
+                {/* COMPLETE HTML DIRECTORY HUB (2-CLICK CRAWL PATH TO ALL 56,000+ ARTICLES) */}
+                <section className="mt-16 bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+                    <div className="max-w-3xl mb-6">
+                        <h2 className="text-2xl font-bold text-[#1F2D3D] mb-2">
+                            Index complet de la bibliothèque technique CVC &amp; Génie Climatique
+                        </h2>
+                        <p className="text-sm text-slate-600">
+                            Accédez directement à l&apos;ensemble de nos {totalCount.toLocaleString('fr-FR')} guides locaux, études thermiques RE2020, comparatifs de pompes à chaleur et tarifs de climatisation gainable par commune :
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        {Array.from({ length: Math.max(1, Math.ceil(totalCount / 1000)) }, (_, idx) => {
+                            const vol = idx + 1;
+                            return (
+                                <Link
+                                    key={vol}
+                                    href={`/articles/index/${vol}`}
+                                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-[#FFF8ED] text-slate-700 hover:text-[#D59B2B] border border-slate-200 hover:border-[#D59B2B] transition-all"
+                                >
+                                    Volume {vol} ({((vol - 1) * 1000 + 1).toLocaleString('fr-FR')} – {Math.min(vol * 1000, totalCount).toLocaleString('fr-FR')})
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </section>
             </div>
         </div>
     );

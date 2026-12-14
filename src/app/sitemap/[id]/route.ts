@@ -42,8 +42,8 @@ export async function GET(
                 '/contact',
             ].map(r => `  <url><loc>${baseUrl}${r}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>${r === '' ? '1.0' : '0.8'}</priority></url>`);
 
-            // 2. Active Experts + Real Artisan Articles in Sitemap 0 (Priority Crawl)
-            const [experts, artisanArticles] = await withDbRetry(() =>
+            // 2. Active Experts + Real Artisan Articles + HTML Article Volume Directories in Sitemap 0 (Priority Crawl)
+            const [experts, artisanArticles, approxRes] = await withDbRetry(() =>
                 Promise.all([
                     prisma.expert.findMany({
                         where: {
@@ -69,8 +69,16 @@ export async function GET(
                             updatedAt: true,
                             expert: { select: { slug: true } }
                         }
-                    })
+                    }),
+                    isMoroccoHost
+                        ? Promise.resolve([{ approx: 0 }])
+                        : prisma.$queryRaw<Array<{ approx: number }>>`SELECT GREATEST(1000, reltuples::int) AS approx FROM pg_class WHERE relname = 'Article' LIMIT 1`,
                 ])
+            );
+
+            const totalVolumes = isMoroccoHost ? 0 : Math.ceil((approxRes?.[0]?.approx || 57000) / 1000);
+            const articleIndexUrls = Array.from({ length: totalVolumes }, (_, i) =>
+                `  <url><loc>${baseUrl}/articles/index/${i + 1}</loc><lastmod>${nowStr}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`
             );
 
             const expertUrls = experts.map(e =>
@@ -113,7 +121,7 @@ export async function GET(
                 `  <url><loc>${baseUrl}/climatisation/${c.slug}</loc><lastmod>${nowStr}</lastmod><changefreq>weekly</changefreq><priority>0.90</priority></url>`
             );
 
-            const all = [...staticUrls, ...expertUrls, ...artisanArticleUrls, ...productUrls, ...regionUrls, ...cityUrls];
+            const all = [...staticUrls, ...articleIndexUrls, ...expertUrls, ...artisanArticleUrls, ...productUrls, ...regionUrls, ...cityUrls];
             xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.join('\n')}\n</urlset>`;
 
         } else if (id >= 1) {

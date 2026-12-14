@@ -441,6 +441,7 @@ export default async function CityPage({ params }: PageProps) {
     let totalDeptExperts = 0;
     let globalExpertsCount = 50;
     let relatedArticles: any[] = [];
+    let extraCityArticles: any[] = [];
     const cityCountry: GainableCountryCode =
         city.country === 'MA'
             ? 'MA'
@@ -491,20 +492,21 @@ export default async function CityPage({ params }: PageProps) {
 
         relatedArticles = [...matchedArtisan];
 
-        // 2. Supplement with indexed exact targetCity lookup (uses B-tree index on targetCity + status, 0 seq scan)
-        if (relatedArticles.length < 3) {
-            const existingIds = relatedArticles.map((a) => a.id);
-            const cityArticles = await prisma.article.findMany({
-                where: {
-                    status: 'PUBLISHED',
-                    targetCity: city.name,
-                    ...(existingIds.length > 0 ? { id: { notIn: existingIds } } : {}),
-                },
-                take: 3 - relatedArticles.length,
-                select: { id: true, title: true, slug: true, mainImage: true, introduction: true, expert: { select: { slug: true } } },
-            });
-            relatedArticles = [...relatedArticles, ...cityArticles];
-        }
+        // 2. Always fetch local articles targeting this exact city (de-orphans local guides, cached 24h via ISR)
+        const existingArtisanIds = relatedArticles.map((a) => a.id);
+        const cityArticles = await prisma.article.findMany({
+            where: {
+                status: 'PUBLISHED',
+                targetCity: city.name,
+                ...(existingArtisanIds.length > 0 ? { id: { notIn: existingArtisanIds } } : {}),
+            },
+            take: 12,
+            select: { id: true, title: true, slug: true, mainImage: true, introduction: true, expert: { select: { slug: true } } },
+        });
+
+        const neededForCards = Math.max(0, 3 - relatedArticles.length);
+        relatedArticles = [...relatedArticles, ...cityArticles.slice(0, neededForCards)];
+        extraCityArticles = cityArticles.slice(neededForCards);
 
         // 3. Final fallback to latest real artisan articles nationwide (from cached pool, 0 Disk IO)
         if (relatedArticles.length < 3) {
@@ -943,6 +945,30 @@ export default async function CityPage({ params }: PageProps) {
                                 </Link>
                             ))}
                         </div>
+                        {extraCityArticles.length > 0 && (
+                            <div className="mt-10 pt-8 border-t border-slate-100">
+                                <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+                                    <h3 className="text-base font-bold text-[#1F2D3D]">
+                                        Dossiers techniques &amp; études locales complémentaires à {city.name}
+                                    </h3>
+                                    <Link href="/articles" className="text-xs font-semibold text-[#D59B2B] hover:underline">
+                                        Toute la bibliothèque technique →
+                                    </Link>
+                                </div>
+                                <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    {extraCityArticles.map((art) => (
+                                        <li key={art.id}>
+                                            <Link
+                                                href={`/entreprise/${art.expert.slug}/articles/${art.slug}`}
+                                                className="block p-3.5 rounded-xl bg-slate-50 hover:bg-[#FFF8ED] border border-slate-100 hover:border-[#D59B2B] text-sm font-medium text-slate-700 hover:text-[#D59B2B] transition-all line-clamp-2"
+                                            >
+                                                {art.title}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                     </div>
                 </section>
             )}
