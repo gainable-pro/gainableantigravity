@@ -17,17 +17,27 @@ function createBrandIcon(size: number) {
     });
 }
 
-// Compact cluster badge when zoomed out so overlapping pins never hide the map
-function createClusterIcon(count: number, zoom: number) {
-    const size = zoom <= 4 ? 20 : 22;
-    const half = Math.round(size / 2);
-    const fontSize = count >= 100 ? 9 : 10;
-    return L.divIcon({
-        className: "gainable-cluster-icon",
-        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:#1F2D3D;color:#ffffff;border:1.5px solid #D59B2B;box-shadow:0 1px 4px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:${fontSize}px;font-weight:800;line-height:1;font-family:Inter,system-ui,sans-serif;">${count}</div>`,
-        iconSize: [size, size],
-        iconAnchor: [half, half],
-    });
+function ClusterZoomMarker({
+    position,
+    icon,
+    zoomLevel,
+}: {
+    position: [number, number];
+    icon: L.Icon;
+    zoomLevel: number;
+}) {
+    const map = useMap();
+    return (
+        <Marker
+            position={position}
+            icon={icon}
+            eventHandlers={{
+                click: () => {
+                    map.flyTo(position, Math.min(zoomLevel + 3, 11), { duration: 0.45 });
+                },
+            }}
+        />
+    );
 }
 
 function ZoomWatcher({ onZoomChange }: { onZoomChange: (z: number) => void }) {
@@ -75,30 +85,6 @@ export const COUNTRY_MAP_VIEWS: Record<string, { center: [number, number]; zoom:
     "Qatar": { center: [25.3548, 51.1839], zoom: 8 },
     "qa": { center: [25.3548, 51.1839], zoom: 8 },
 };
-
-function ClusterZoomMarker({
-    position,
-    count,
-    zoomLevel,
-}: {
-    position: [number, number];
-    count: number;
-    zoomLevel: number;
-}) {
-    const map = useMap();
-    const icon = useMemo(() => createClusterIcon(count, zoomLevel), [count, zoomLevel]);
-    return (
-        <Marker
-            position={position}
-            icon={icon}
-            eventHandlers={{
-                click: () => {
-                    map.flyTo(position, Math.min(zoomLevel + 3, 11), { duration: 0.45 });
-                },
-            }}
-        />
-    );
-}
 
 // Helper to center map on results
 function MapUpdater({
@@ -275,9 +261,9 @@ export default function SearchMap({
                 if (item.type === "cluster") {
                     return (
                         <ClusterZoomMarker
-                            key={item.key}
+                            key={`${item.key}-${markerSize}`}
                             position={item.position}
-                            count={item.count}
+                            icon={iconBrand}
                             zoomLevel={zoomLevel}
                         />
                     );
