@@ -74,7 +74,7 @@ const getExpertBySlugCached = unstable_cache(
             })
         );
     },
-    ["expert-profile-by-slug-v2"],
+    ["expert-profile-by-slug-v3"],
     { revalidate: 1800 }
 );
 
