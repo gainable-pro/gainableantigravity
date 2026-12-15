@@ -143,8 +143,10 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const [selectedTechs, setSelectedTechs] = useState<string[]>(getListParam('technologies').filter(Boolean));
     const [selectedDiags, setSelectedDiags] = useState<string[]>(getListParam('interventions').filter(Boolean));
     const [selectedBatiments, setSelectedBatiments] = useState<string[]>(getListParam('batiments').filter(Boolean));
-    const [currentPage, setCurrentPage] = useState(1);
-    const ITEMS_PER_PAGE = 10;
+    const INITIAL_BATCH = 12;
+    const SCROLL_BATCH = 16;
+    const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH);
+    const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
     // Pre-filter initialExperts synchronously for SSR consistency (page.tsx already puts FR first, MA last)
     const [experts, setExperts] = useState<any[]>(() => {
@@ -362,7 +364,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             if (res.ok) {
                 const data = await res.json();
                 setExperts(data);
-                setCurrentPage(1);
+                setVisibleCount(INITIAL_BATCH);
             }
         } catch (error) {
             console.error("Error fetching experts:", error);
@@ -370,6 +372,24 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             setIsLoading(false);
         }
     };
+
+    // Infinite scroll: automatically append next batch seamlessly before reaching bottom (keeps SSR HTML < 130 KB)
+    useEffect(() => {
+        const sentinel = loadMoreRef.current;
+        if (!sentinel || visibleCount >= experts.length) return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0]?.isIntersecting) {
+                    setVisibleCount((prev) => Math.min(prev + SCROLL_BATCH, experts.length));
+                }
+            },
+            { rootMargin: "800px 0px" }
+        );
+
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, [visibleCount, experts.length]);
 
     // -- URL SYNC & FETCH LOGIC --
     const isFirstRender = useRef(true);
@@ -642,7 +662,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                 <p>{t.loadingExperts}</p>
                             ) : experts.length > 0 ? (
                                 experts
-                                    .slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+                                    .slice(0, visibleCount)
                                     .map((pro) => (
                                     <ProCard
                                         key={pro.id}
@@ -681,46 +701,9 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                             )}
                         </div>
 
-                        {/* Functional client pagination (keeps initial SSR HTML lightweight < 150 KB while SearchMap shows all pins) */}
-                        {experts.length > ITEMS_PER_PAGE && (
-                            <div className="flex flex-wrap items-center justify-center gap-2 pt-8 pb-4">
-                                <Button
-                                    variant="outline"
-                                    disabled={currentPage <= 1}
-                                    onClick={() => {
-                                        setCurrentPage((p) => Math.max(1, p - 1));
-                                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                                    }}
-                                >
-                                    Précédent
-                                </Button>
-                                {Array.from({ length: Math.ceil(experts.length / ITEMS_PER_PAGE) }, (_, idx) => {
-                                    const p = idx + 1;
-                                    return (
-                                        <Button
-                                            key={p}
-                                            variant="outline"
-                                            onClick={() => {
-                                                setCurrentPage(p);
-                                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                                            }}
-                                            className={p === currentPage ? "bg-[#1F2D3D] text-white border-[#1F2D3D] hover:bg-[#2c3e50] hover:text-white" : ""}
-                                        >
-                                            {p}
-                                        </Button>
-                                    );
-                                })}
-                                <Button
-                                    variant="outline"
-                                    disabled={currentPage >= Math.ceil(experts.length / ITEMS_PER_PAGE)}
-                                    onClick={() => {
-                                        setCurrentPage((p) => Math.min(Math.ceil(experts.length / ITEMS_PER_PAGE), p + 1));
-                                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                                    }}
-                                >
-                                    Suivant
-                                </Button>
-                            </div>
+                        {/* Seamless infinite-scroll sentinel (no 1..9 pagination buttons, keeps SSR HTML fast & light) */}
+                        {visibleCount < experts.length && (
+                            <div ref={loadMoreRef} className="h-8 w-full" aria-hidden="true" />
                         )}
                     </main>
 
