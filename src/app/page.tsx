@@ -114,19 +114,19 @@ export default async function SearchPage() {
                 }))}
             />
 
-            {/* VISIBLE ABOVE-THE-FOLD H1 BANNER */}
-            <section className="bg-[#162230] text-white py-5 md:py-6 border-b border-slate-800">
-                <div className="container mx-auto px-4 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                    <div>
-                        <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-white leading-snug">
+            {/* VISIBLE ABOVE-THE-FOLD H1 BANNER — LIGHT BRAND PALETTE */}
+            <section className="bg-gradient-to-r from-slate-50/90 via-white to-[#FFFDF7] border-b border-slate-200/80 py-3.5 md:py-4">
+                <div className="container mx-auto px-4 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+                    <div className="border-l-[3px] border-[#D59B2B] pl-3.5">
+                        <h1 className="text-base sm:text-lg md:text-xl font-bold text-[#1F2D3D] leading-snug tracking-tight">
                             Installateur de Climatisation Gainable &amp; Pompe à Chaleur : Annuaire d&apos;Experts Vérifiés
                         </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
                             Contactez en direct des installateurs CVC, bureaux d&apos;études thermiques et diagnostiqueurs certifiés — 0 % de commission.
                         </p>
                     </div>
-                    <div className="hidden lg:flex items-center gap-2 shrink-0 text-xs font-semibold text-[#D59B2B] bg-white/5 border border-[#D59B2B]/30 px-3.5 py-1.5 rounded-full">
-                        <ShieldCheck className="w-4 h-4" />
+                    <div className="hidden lg:flex items-center gap-2 shrink-0 text-xs font-semibold text-[#B88622] bg-[#FFF8ED] border border-[#D59B2B]/35 px-3.5 py-1.5 rounded-full shadow-2xs">
+                        <ShieldCheck className="w-4 h-4 text-[#D59B2B]" />
                         <span>Entreprises &amp; assurances vérifiées</span>
                     </div>
                 </div>
