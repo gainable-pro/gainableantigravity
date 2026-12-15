@@ -369,12 +369,12 @@ export const CvcRequestForm = ({ onSubmit, isSubmitting = false, defaultCity, de
                 <div className="space-y-1">
                     <Label
                         htmlFor="acceptTerms_cvc"
-                        className="text-sm font-medium leading-relaxed text-slate-600 cursor-pointer"
+                        className="text-sm font-medium leading-relaxed text-slate-700 cursor-pointer"
                     >
-                        J'accepte que mes données soient traitées pour répondre à ma demande et j'ai lu la{" "}
+                        Je demande à Gainable de transmettre mes coordonnées, les informations de mon projet et mes éventuelles pièces jointes aux professionnels sélectionnés afin d&apos;obtenir des devis. Je reconnais avoir pris connaissance de la{" "}
                         <Link href="/politique-confidentialite" className="text-[#D59B2B] hover:underline font-semibold">
-                            politique de confidentialité
-                        </Link>.
+                            politique de confidentialité.
+                        </Link>
                     </Label>
                     {errors.acceptTerms && (
                         <p className="text-xs text-red-500 font-medium">
@@ -388,13 +388,20 @@ export const CvcRequestForm = ({ onSubmit, isSubmitting = false, defaultCity, de
             <div className="pt-4">
                 <Button
                     type="submit"
-                    className="w-full bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold h-14 text-lg shadow-md"
+                    className="w-full bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold h-14 text-lg shadow-md flex items-center justify-center gap-2"
                     disabled={isSubmitting || uploading}
                 >
-                    {isSubmitting || uploading ? "Envoi en cours..." : "📨 Envoyer ma demande de devis"}
+                    {isSubmitting || uploading ? (
+                        "Envoi en cours..."
+                    ) : (
+                        <>
+                            <Mail className="w-5 h-5" />
+                            <span>Envoyer ma demande de devis</span>
+                        </>
+                    )}
                 </Button>
-                <p className="text-xs text-center text-slate-400 mt-4">
-                    En envoyant ce formulaire, vous acceptez que vos informations soient transmises aux sociétés sélectionnées.
+                <p className="text-xs text-center text-slate-500 mt-3.5">
+                    Demande gratuite et sans engagement.
                 </p>
             </div>
 

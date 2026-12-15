@@ -12,10 +12,10 @@ const shadowUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png
 
 const defaultIcon = new L.Icon({
     iconUrl: "/assets/map-marker-g.jpg",
-    iconSize: [50, 50],
-    iconAnchor: [25, 25],
-    popupAnchor: [0, -25],
-    className: "rounded-full border-2 border-white shadow-lg object-cover"
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14],
+    className: "rounded-full border border-white shadow-md object-cover"
 });
 
 // Draggable Marker Component

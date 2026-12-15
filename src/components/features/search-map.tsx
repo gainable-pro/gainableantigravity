@@ -1,23 +1,44 @@
 "use client";
 
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-// Fix Leaflet Default Icon in Next.js
-const iconUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png";
-const iconRetinaUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png";
-const shadowUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png";
+// Ultra-compact, zoom-adaptive Brand Marker (12px zoomed out -> 16px country -> 20-24px city, instead of 50px)
+function createBrandIcon(size: number) {
+    const half = Math.round(size / 2);
+    return new L.Icon({
+        iconUrl: "/assets/map-marker-g.jpg",
+        iconSize: [size, size],
+        iconAnchor: [half, half],
+        popupAnchor: [0, -half],
+        className: "rounded-full border border-white shadow-sm object-cover",
+    });
+}
 
-// Custom Brand Marker
-const iconBrand = new L.Icon({
-    iconUrl: "/assets/map-marker-g.jpg",
-    iconSize: [50, 50],
-    iconAnchor: [25, 25],
-    popupAnchor: [0, -25],
-    className: "rounded-full border-2 border-white shadow-lg object-cover"
-});
+// Compact cluster badge when zoomed out so overlapping pins never hide the map
+function createClusterIcon(count: number, zoom: number) {
+    const size = zoom <= 4 ? 20 : 22;
+    const half = Math.round(size / 2);
+    const fontSize = count >= 100 ? 9 : 10;
+    return L.divIcon({
+        className: "gainable-cluster-icon",
+        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:#1F2D3D;color:#ffffff;border:1.5px solid #D59B2B;box-shadow:0 1px 4px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:${fontSize}px;font-weight:800;line-height:1;font-family:Inter,system-ui,sans-serif;">${count}</div>`,
+        iconSize: [size, size],
+        iconAnchor: [half, half],
+    });
+}
+
+function ZoomWatcher({ onZoomChange }: { onZoomChange: (z: number) => void }) {
+    const map = useMapEvents({
+        zoomend: () => onZoomChange(map.getZoom()),
+    });
+    useEffect(() => {
+        onZoomChange(map.getZoom());
+    }, [map, onZoomChange]);
+    return null;
+}
 
 export const COUNTRY_MAP_VIEWS: Record<string, { center: [number, number]; zoom: number }> = {
     "France": { center: [46.603354, 1.888334], zoom: 6 },
@@ -55,6 +76,30 @@ export const COUNTRY_MAP_VIEWS: Record<string, { center: [number, number]; zoom:
     "qa": { center: [25.3548, 51.1839], zoom: 8 },
 };
 
+function ClusterZoomMarker({
+    position,
+    count,
+    zoomLevel,
+}: {
+    position: [number, number];
+    count: number;
+    zoomLevel: number;
+}) {
+    const map = useMap();
+    const icon = useMemo(() => createClusterIcon(count, zoomLevel), [count, zoomLevel]);
+    return (
+        <Marker
+            position={position}
+            icon={icon}
+            eventHandlers={{
+                click: () => {
+                    map.flyTo(position, Math.min(zoomLevel + 3, 11), { duration: 0.45 });
+                },
+            }}
+        />
+    );
+}
+
 // Helper to center map on results
 function MapUpdater({
     experts,
@@ -62,7 +107,7 @@ function MapUpdater({
     hasLocationFilter,
     initialView,
     searchCoords,
-    countryFilter
+    countryFilter,
 }: {
     experts: any[];
     geocodedCoords: Record<string, [number, number]>;
@@ -73,22 +118,19 @@ function MapUpdater({
 }) {
     const map = useMap();
     useEffect(() => {
-        // PRIORITY 1: Explicit Search Coords (e.g. from City Search)
         if (searchCoords) {
             map.setView(searchCoords, 10);
             return;
         }
 
-        // PRIORITY 2: Country Filter selected by user (e.g. "Morocco", "Switzerland", etc.)
         if (countryFilter && COUNTRY_MAP_VIEWS[countryFilter]) {
             const cv = COUNTRY_MAP_VIEWS[countryFilter];
             map.setView(cv.center as [number, number], cv.zoom);
             return;
         }
 
-        // PRIORITY 3: City location filter with valid expert
         if (hasLocationFilter) {
-            const firstValid = experts.find(e => {
+            const firstValid = experts.find((e) => {
                 const hasDbCoords = e.lat && e.lat !== 46.2276;
                 const hasGeoCoords = !!geocodedCoords[e.id];
                 return hasDbCoords || hasGeoCoords;
@@ -104,7 +146,6 @@ function MapUpdater({
             }
         }
 
-        // PRIORITY 4: Dynamic default view
         map.setView(initialView.center as [number, number], initialView.zoom);
     }, [experts, geocodedCoords, map, hasLocationFilter, initialView, searchCoords, countryFilter]);
     return null;
@@ -115,7 +156,7 @@ export default function SearchMap({
     hasLocationFilter = false,
     initialView,
     searchCoords,
-    countryFilter
+    countryFilter,
 }: {
     experts: any[];
     hasLocationFilter?: boolean;
@@ -123,23 +164,104 @@ export default function SearchMap({
     searchCoords?: [number, number];
     countryFilter?: string;
 }) {
-    const [geocodedCoords, setGeocodedCoords] = useState<Record<string, [number, number]>>({});
+    const [geocodedCoords] = useState<Record<string, [number, number]>>({});
 
-    // Dynamic country cadrage fallback
     const countryView = countryFilter && COUNTRY_MAP_VIEWS[countryFilter];
     const defaultView = countryView || initialView || { center: [46.603354, 1.888334], zoom: 6 };
+    const [zoomLevel, setZoomLevel] = useState<number>(defaultView.zoom);
 
-    useEffect(() => {
-        // ... (existing logic)
-    }, [experts]);
+    // Small, discreet pin sizes so map labels & borders remain clearly readable
+    const markerSize =
+        zoomLevel <= 3 ? 11 : zoomLevel <= 4 ? 13 : zoomLevel <= 5 ? 15 : zoomLevel <= 6 ? 17 : zoomLevel <= 8 ? 20 : 24;
+    const iconBrand = useMemo(() => createBrandIcon(markerSize), [markerSize]);
+
+    // Group closely overlapping markers when zoomed out (zoom <= 7)
+    const renderItems = useMemo(() => {
+        const validPoints: { expert: any; lat: number; lng: number }[] = [];
+        for (const expert of experts) {
+            if (expert.lat && expert.lng && expert.lat !== 46.2276) {
+                validPoints.push({ expert, lat: expert.lat, lng: expert.lng });
+            } else if (geocodedCoords[expert.id]) {
+                validPoints.push({
+                    expert,
+                    lat: geocodedCoords[expert.id][0],
+                    lng: geocodedCoords[expert.id][1],
+                });
+            }
+        }
+
+        if (zoomLevel >= 8) {
+            return validPoints.map((pt) => ({
+                type: "single" as const,
+                key: `${pt.expert.id}-${markerSize}`,
+                position: [pt.lat, pt.lng] as [number, number],
+                expert: pt.expert,
+            }));
+        }
+
+        // Geographic grid cell in degrees based on zoom level
+        const cellDeg =
+            zoomLevel <= 3 ? 2.6 : zoomLevel === 4 ? 1.35 : zoomLevel === 5 ? 0.7 : zoomLevel === 6 ? 0.35 : 0.16;
+
+        const buckets = new Map<
+            string,
+            { items: { expert: any; lat: number; lng: number }[]; sumLat: number; sumLng: number }
+        >();
+
+        for (const pt of validPoints) {
+            const gx = Math.floor(pt.lat / cellDeg);
+            const gy = Math.floor(pt.lng / cellDeg);
+            const bKey = `${gx}:${gy}`;
+            const existing = buckets.get(bKey);
+            if (existing) {
+                existing.items.push(pt);
+                existing.sumLat += pt.lat;
+                existing.sumLng += pt.lng;
+            } else {
+                buckets.set(bKey, { items: [pt], sumLat: pt.lat, sumLng: pt.lng });
+            }
+        }
+
+        const out: Array<
+            | { type: "single"; key: string; position: [number, number]; expert: any }
+            | { type: "cluster"; key: string; position: [number, number]; count: number }
+        > = [];
+
+        for (const [bKey, bucket] of buckets.entries()) {
+            if (bucket.items.length === 1) {
+                const only = bucket.items[0];
+                out.push({
+                    type: "single",
+                    key: `${only.expert.id}-${markerSize}`,
+                    position: [only.lat, only.lng],
+                    expert: only.expert,
+                });
+            } else {
+                const count = bucket.items.length;
+                out.push({
+                    type: "cluster",
+                    key: `cluster-${zoomLevel}-${bKey}-${count}`,
+                    position: [bucket.sumLat / count, bucket.sumLng / count],
+                    count,
+                });
+            }
+        }
+
+        return out;
+    }, [experts, geocodedCoords, zoomLevel, markerSize]);
 
     return (
-        <MapContainer center={defaultView.center as [number, number]} zoom={defaultView.zoom} scrollWheelZoom={false} className="w-full h-full z-0">
-            {/* Google Maps Tiles (Standard) */}
+        <MapContainer
+            center={defaultView.center as [number, number]}
+            zoom={defaultView.zoom}
+            scrollWheelZoom={false}
+            className="w-full h-full z-0"
+        >
             <TileLayer
-                attribution='&copy; Google Maps'
+                attribution="&copy; Google Maps"
                 url="https://mt0.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}"
             />
+            <ZoomWatcher onZoomChange={setZoomLevel} />
             <MapUpdater
                 experts={experts}
                 geocodedCoords={geocodedCoords}
@@ -149,33 +271,30 @@ export default function SearchMap({
                 countryFilter={countryFilter}
             />
 
-            {experts.map((expert) => {
-                let position: [number, number] | null = null;
-
-                // Use DB coords if they differ from the "default mock" value (46.2276)
-                if (expert.lat && expert.lng && expert.lat !== 46.2276) {
-                    position = [expert.lat, expert.lng];
-                } else if (geocodedCoords[expert.id]) {
-                    position = geocodedCoords[expert.id];
+            {renderItems.map((item) => {
+                if (item.type === "cluster") {
+                    return (
+                        <ClusterZoomMarker
+                            key={item.key}
+                            position={item.position}
+                            count={item.count}
+                            zoomLevel={zoomLevel}
+                        />
+                    );
                 }
 
-                // IF NO POSITION FOUND, DO NOT RENDER A MARKER AT A RANDOM PLACE.
-                if (!position) return null;
-
-                // Select Icon
-                const selectedIcon = iconBrand;
-
+                const { expert, position } = item;
                 return (
                     <Marker
-                        key={expert.id}
+                        key={item.key}
                         position={position}
-                        icon={selectedIcon}
+                        icon={iconBrand}
                         eventHandlers={{
                             click: () => {
                                 if (expert.slug) {
-                                    window.open(`/pro/${expert.slug}`, '_blank');
+                                    window.open(`/pro/${expert.slug}`, "_blank");
                                 }
-                            }
+                            },
                         }}
                     >
                         <Popup>
