@@ -26,6 +26,9 @@ interface User {
         status: string;
         is_labeled?: boolean;
         ville: string;
+        pays?: string | null;
+        site_web?: string | null;
+        logo_url?: string | null;
         slug: string;
         representant_nom?: string;
         representant_prenom?: string;
@@ -74,8 +77,38 @@ export default function AdminDashboardClient({
     const [showResolvedIssues, setShowResolvedIssues] = useState<boolean>(false);
     const [loadingMap, setLoadingMap] = useState<Record<string, string | null>>({});
     const [filterType, setFilterType] = useState<string>("all");
+    const [filterCountry, setFilterCountry] = useState<string>("all");
+    const [searchQuery, setSearchQuery] = useState<string>("");
     const [activeTab, setActiveTab] = useState<"users" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
     const router = useRouter();
+
+    const normalizeAdminCountry = (pays?: string | null): "FR" | "MA" | "CH" | "BE" | "OTHER" => {
+        const raw = (pays || "").trim().toLowerCase();
+        if (!raw || raw === "fr" || raw.includes("france")) return "FR";
+        if (raw === "ma" || raw.includes("maroc") || raw.includes("morocco")) return "MA";
+        if (raw === "ch" || raw.includes("suisse") || raw.includes("switzerland")) return "CH";
+        if (raw === "be" || raw.includes("belgique") || raw.includes("belgium")) return "BE";
+        return "OTHER";
+    };
+
+    const getCountryBadge = (pays?: string | null) => {
+        const code = normalizeAdminCountry(pays);
+        if (code === "MA") return { flag: "🇲🇦", label: "Maroc", cls: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+        if (code === "CH") return { flag: "🇨🇭", label: "Suisse", cls: "border-red-200 bg-red-50 text-red-700" };
+        if (code === "BE") return { flag: "🇧🇪", label: "Belgique", cls: "border-amber-200 bg-amber-50 text-amber-800" };
+        if (code === "OTHER") return { flag: "🌍", label: pays || "International", cls: "border-slate-200 bg-slate-50 text-slate-700" };
+        return { flag: "🇫🇷", label: "France", cls: "border-blue-200 bg-blue-50 text-blue-700" };
+    };
+
+    const countryCounts = users.reduce(
+        (acc, u) => {
+            if (!u.expert) return acc;
+            const c = normalizeAdminCountry(u.expert.pays);
+            acc[c] = (acc[c] || 0) + 1;
+            return acc;
+        },
+        { FR: 0, MA: 0, CH: 0, BE: 0, OTHER: 0 } as Record<string, number>
+    );
 
     const unresolvedIssuesCount = paymentIssues.filter(i => !i.adminResolved).length;
     const displayedIssues = showResolvedIssues
@@ -108,10 +141,43 @@ export default function AdminDashboardClient({
     };
 
     const filteredUsers = users.filter(user => {
-        if (filterType === "all") return true;
-        if (filterType === "commercial") return user.role === "commercial" || !!user.commercialProfile;
-        if (filterType === "no_expert") return !user.expert && user.role !== "commercial" && !user.commercialProfile;
-        return user.expert?.expert_type === filterType;
+        // 1. Country filter
+        if (filterCountry !== "all") {
+            if (!user.expert) return false;
+            const userCountry = normalizeAdminCountry(user.expert.pays);
+            if (userCountry !== filterCountry) return false;
+        }
+
+        // 2. Role / Expert Type filter
+        if (filterType !== "all") {
+            if (filterType === "commercial") {
+                if (!(user.role === "commercial" || !!user.commercialProfile)) return false;
+            } else if (filterType === "no_expert") {
+                if (!(!user.expert && user.role !== "commercial" && !user.commercialProfile)) return false;
+            } else if (user.expert?.expert_type !== filterType) {
+                return false;
+            }
+        }
+
+        // 3. Text search
+        if (searchQuery.trim()) {
+            const q = searchQuery.trim().toLowerCase();
+            const hay = [
+                user.email,
+                user.expert?.nom_entreprise,
+                user.expert?.ville,
+                user.expert?.pays,
+                user.expert?.telephone,
+                user.commercialProfile?.nom,
+                user.commercialProfile?.prenom,
+            ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+
+        return true;
     });
 
     const handleImpersonate = async (userId: string) => {
@@ -537,26 +603,53 @@ export default function AdminDashboardClient({
                     </div>
 
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
-                            <div>
+                        <CardHeader className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div className="space-y-2 w-full">
                                 <CardTitle>Gestion des Utilisateurs</CardTitle>
-                                <div className="mt-2">
+                                <div className="flex flex-wrap items-center gap-3 pt-1">
+                                    <Select value={filterCountry} onValueChange={setFilterCountry}>
+                                        <SelectTrigger className="w-[220px] bg-slate-50 font-medium">
+                                            <SelectValue placeholder="Filtrer par pays..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">🌍 Tous les pays ({users.length})</SelectItem>
+                                            <SelectItem value="FR">🇫🇷 France ({countryCounts.FR})</SelectItem>
+                                            <SelectItem value="MA">🇲🇦 Maroc ({countryCounts.MA})</SelectItem>
+                                            <SelectItem value="CH">🇨🇭 Suisse ({countryCounts.CH})</SelectItem>
+                                            <SelectItem value="BE">🇧🇪 Belgique ({countryCounts.BE})</SelectItem>
+                                            {countryCounts.OTHER > 0 && (
+                                                <SelectItem value="OTHER">🌐 Autres pays ({countryCounts.OTHER})</SelectItem>
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+
                                     <Select value={filterType} onValueChange={setFilterType}>
-                                        <SelectTrigger className="w-[250px] bg-slate-50">
+                                        <SelectTrigger className="w-[230px] bg-slate-50">
                                             <SelectValue placeholder="Filtrer par métier..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="all">Tous les utilisateurs</SelectItem>
+                                            <SelectItem value="all">Tous les métiers</SelectItem>
                                             <SelectItem value="cvc_climatisation">Installateurs CVC</SelectItem>
                                             <SelectItem value="diagnostics_dpe">Diagnostiqueurs</SelectItem>
-                                            <SelectItem value="bureau_detude">Bureaux d'Études</SelectItem>
+                                            <SelectItem value="bureau_detude">Bureaux d&apos;Études</SelectItem>
                                             <SelectItem value="commercial">Commerciaux</SelectItem>
                                             <SelectItem value="no_expert">Autres sans profil expert</SelectItem>
                                         </SelectContent>
                                     </Select>
+
+                                    <div className="relative flex-1 min-w-[220px] max-w-sm">
+                                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                        <input
+                                            type="text"
+                                            value={searchQuery}
+                                            onChange={(e) => setSearchQuery(e.target.value)}
+                                            placeholder="Rechercher entreprise, email, ville..."
+                                            className="w-full h-9 pl-9 pr-3 rounded-md border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+                                        />
+                                    </div>
                                 </div>
                             </div>
-                            <div className="text-sm text-muted-foreground">
+                            <div className="text-sm text-muted-foreground whitespace-nowrap">
                                 {filteredUsers.length} affichés
                             </div>
                         </CardHeader>
@@ -596,8 +689,29 @@ export default function AdminDashboardClient({
                                                 <td className="p-4">
                                                     {user.expert ? (
                                                         <div>
-                                                            <div className="font-semibold text-slate-700">{user.expert.nom_entreprise}</div>
-                                                            <div className="text-xs text-slate-500">{user.expert.ville}</div>
+                                                            <div className="flex items-center gap-2">
+                                                                <a
+                                                                    href={`${normalizeAdminCountry(user.expert.pays) === "MA" ? "https://www.gainable.ma" : ""}/pro/${user.expert.slug}`}
+                                                                    target="_blank"
+                                                                    rel="noreferrer"
+                                                                    className="font-semibold text-slate-700 hover:text-[#D59B2B] hover:underline inline-flex items-center gap-1"
+                                                                >
+                                                                    {user.expert.nom_entreprise}
+                                                                    <ExternalLink className="w-3 h-3 opacity-60" />
+                                                                </a>
+                                                            </div>
+                                                            <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+                                                                <span>{user.expert.ville}</span>
+                                                                {(() => {
+                                                                    const cb = getCountryBadge(user.expert.pays);
+                                                                    return (
+                                                                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded border text-[10px] font-semibold ${cb.cls}`}>
+                                                                            <span>{cb.flag}</span>
+                                                                            <span>{cb.label}</span>
+                                                                        </span>
+                                                                    );
+                                                                })()}
+                                                            </div>
                                                         </div>
                                                     ) : (user.role === 'commercial' || user.commercialProfile) ? (
                                                         <div>

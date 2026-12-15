@@ -137,12 +137,22 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
 
-    // Pre-filter initialExperts synchronously when URL params (e.g. ?filter=bureau_etude or ?filter=diagnostiqueur) are present on ISR homepage
+    const isMoroccanExpert = (countryVal?: string | null) => {
+        const c = (countryVal || "").trim().toLowerCase();
+        return c === "ma" || c.includes("maroc") || c.includes("morocco");
+    };
+
+    // Pre-filter initialExperts synchronously when URL params (e.g. ?filter=bureau_etude or ?filter=diagnostiqueur) or domain (gainable.ma vs gainable.fr) are active
     const [experts, setExperts] = useState<any[]>(() => {
-        if (isDefault && !getParam('city') && !getParam('country')) {
-            return initialExperts;
-        }
+        const urlCountry = (getParam('country') || '').trim();
         return initialExperts.filter((e) => {
+            if (!urlCountry) {
+                if (isMaroc && !isMoroccanExpert(e.country)) return false;
+                if (!isMaroc && isMoroccanExpert(e.country)) return false;
+            }
+            if (isDefault && !getParam('city') && !urlCountry) {
+                return true;
+            }
             const types: string[] = e.expertTypes || [];
             const typeMatch =
                 (initialSociete && types.includes('cvc_climatisation')) ||
@@ -154,6 +164,24 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             return true;
         });
     });
+
+    // Keep SSR->CSR domain switch in sync when gainable.ma is hydrated client-side
+    useEffect(() => {
+        if (!countryFilter && !locationFilter && selectedTechs.length === 0 && selectedDiags.length === 0 && selectedBatiments.length === 0) {
+            setExperts(
+                initialExperts.filter((e) => {
+                    if (isMaroc && !isMoroccanExpert(e.country)) return false;
+                    if (!isMaroc && isMoroccanExpert(e.country)) return false;
+                    const types: string[] = e.expertTypes || [];
+                    return (
+                        (expertFilters.societe && types.includes('cvc_climatisation')) ||
+                        (expertFilters.bureau && types.includes('bureau_detude')) ||
+                        (expertFilters.diag && types.includes('diagnostics_dpe'))
+                    );
+                })
+            );
+        }
+    }, [isMaroc]);
     const [isLoading, setIsLoading] = useState(false);
 
     const [selectedExperts, setSelectedExperts] = useState<any[]>([]);
@@ -277,7 +305,11 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                     console.error("Geocoding failed for search:", e);
                 }
             }
-            if (countryFilter) params.append('country', countryFilter);
+            if (countryFilter) {
+                params.append('country', countryFilter);
+            } else if (isMaroc) {
+                params.append('country', 'Maroc');
+            }
             if (selectedTechs.length) params.append('technologies', selectedTechs.join(','));
 
             if (selectedDiags.length) params.append('interventions', selectedDiags.join(','));

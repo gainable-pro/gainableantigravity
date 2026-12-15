@@ -26,7 +26,7 @@ const getAllActiveExpertsCached = unstable_cache(
             },
         });
     },
-    ["active-experts-directory-v4"],
+    ["active-experts-directory-v5"],
     { revalidate: 3600, tags: ["active-experts"] }
 );
 
