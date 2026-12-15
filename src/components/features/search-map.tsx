@@ -156,12 +156,12 @@ export default function SearchMap({
     const defaultView = countryView || initialView || { center: [46.603354, 1.888334], zoom: 6 };
     const [zoomLevel, setZoomLevel] = useState<number>(defaultView.zoom);
 
-    // Small, discreet pin sizes so map labels & borders remain clearly readable
+    // Balanced, clearly visible G pin sizes (~2x previous mini size, still ~3-4x lighter than old 50px)
     const markerSize =
-        zoomLevel <= 3 ? 11 : zoomLevel <= 4 ? 13 : zoomLevel <= 5 ? 15 : zoomLevel <= 6 ? 17 : zoomLevel <= 8 ? 20 : 24;
+        zoomLevel <= 3 ? 20 : zoomLevel <= 4 ? 24 : zoomLevel <= 5 ? 26 : zoomLevel <= 7 ? 28 : 32;
     const iconBrand = useMemo(() => createBrandIcon(markerSize), [markerSize]);
 
-    // Group closely overlapping markers when zoomed out (zoom <= 7)
+    // Only deduplicate pins sitting on the exact same city spot when zoomed out so every city appears full & rich
     const renderItems = useMemo(() => {
         const validPoints: { expert: any; lat: number; lng: number }[] = [];
         for (const expert of experts) {
@@ -176,7 +176,7 @@ export default function SearchMap({
             }
         }
 
-        if (zoomLevel >= 8) {
+        if (zoomLevel >= 7) {
             return validPoints.map((pt) => ({
                 type: "single" as const,
                 key: `${pt.expert.id}-${markerSize}`,
@@ -185,9 +185,9 @@ export default function SearchMap({
             }));
         }
 
-        // Geographic grid cell in degrees based on zoom level
+        // Tight city-level grid so distinct cities all show their G icon while exact same-city duplicates stay clean
         const cellDeg =
-            zoomLevel <= 3 ? 2.6 : zoomLevel === 4 ? 1.35 : zoomLevel === 5 ? 0.7 : zoomLevel === 6 ? 0.35 : 0.16;
+            zoomLevel <= 3 ? 0.45 : zoomLevel === 4 ? 0.22 : zoomLevel === 5 ? 0.11 : 0.05;
 
         const buckets = new Map<
             string,
