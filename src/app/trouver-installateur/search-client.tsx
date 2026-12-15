@@ -16,6 +16,7 @@ import { NoResultsForm } from "./no-results-form";
 import { useCountry } from "@/components/layout/country-provider";
 import { GAINABLE_MA_I18N } from "@/lib/morocco-i18n";
 import { CountryFlag } from "@/components/ui/country-flag";
+import { sortExpertsByIpGeo, normalizeExpertCountryIso } from "@/lib/geo-sort";
 
 const INTERNATIONAL_COUNTRIES = [
     { value: "United Kingdom", label: "United Kingdom", code: "gb" },
@@ -93,10 +94,18 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const pathname = usePathname();
     const { isMaroc, language } = useCountry();
 
-    // Cadrage carte : si Maroc détecté, garantir le cadrage Maroc [32.8, -6.8] zoom 6
-    const activeView = isMaroc
-        ? { center: [32.8, -6.8], zoom: 6 }
-        : initialView;
+    const [geoCountry, setGeoCountry] = useState<string | null>(null);
+
+    // Cadrage carte selon le domaine ou le pays de l'IP détecté
+    const effectiveMapCountry = isMaroc ? "MA" : (geoCountry || "FR");
+    const activeView =
+        effectiveMapCountry === "MA"
+            ? { center: [32.8, -6.8], zoom: 6 }
+            : effectiveMapCountry === "CH"
+              ? { center: [46.8182, 8.2275], zoom: 7 }
+              : effectiveMapCountry === "BE"
+                ? { center: [50.5039, 4.4699], zoom: 7 }
+                : initialView;
 
     const t = isMaroc
         ? (language === "ar" ? GAINABLE_MA_I18N.ar.home : GAINABLE_MA_I18N.fr.home)
@@ -137,21 +146,15 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
 
-    const isMoroccanExpert = (countryVal?: string | null) => {
-        const c = (countryVal || "").trim().toLowerCase();
-        return c === "ma" || c.includes("maroc") || c.includes("morocco");
-    };
-
-    // Pre-filter initialExperts synchronously when URL params (e.g. ?filter=bureau_etude or ?filter=diagnostiqueur) or domain (gainable.ma vs gainable.fr) are active
+    // Pre-filter initialExperts synchronously for SSR consistency (page.tsx already puts FR first, MA last)
     const [experts, setExperts] = useState<any[]>(() => {
         const urlCountry = (getParam('country') || '').trim();
+        if (isDefault && !getParam('city') && !urlCountry) {
+            return initialExperts;
+        }
         return initialExperts.filter((e) => {
-            if (!urlCountry) {
-                if (isMaroc && !isMoroccanExpert(e.country)) return false;
-                if (!isMaroc && isMoroccanExpert(e.country)) return false;
-            }
-            if (isDefault && !getParam('city') && !urlCountry) {
-                return true;
+            if (urlCountry) {
+                if (normalizeExpertCountryIso(e.country) !== normalizeExpertCountryIso(urlCountry)) return false;
             }
             const types: string[] = e.expertTypes || [];
             const typeMatch =
@@ -165,22 +168,59 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
         });
     });
 
-    // Keep SSR->CSR domain switch in sync when gainable.ma is hydrated client-side
+    // Live Geo-IP 3-tier ordering on client mount:
+    //   1) Near user's IP (<= 130 km in user's country),
+    //   2) Rest of user's country in random order,
+    //   3) Other countries in random order at the end.
     useEffect(() => {
-        if (!countryFilter && !locationFilter && selectedTechs.length === 0 && selectedDiags.length === 0 && selectedBatiments.length === 0) {
-            setExperts(
-                initialExperts.filter((e) => {
-                    if (isMaroc && !isMoroccanExpert(e.country)) return false;
-                    if (!isMaroc && isMoroccanExpert(e.country)) return false;
-                    const types: string[] = e.expertTypes || [];
-                    return (
-                        (expertFilters.societe && types.includes('cvc_climatisation')) ||
-                        (expertFilters.bureau && types.includes('bureau_detude')) ||
-                        (expertFilters.diag && types.includes('diagnostics_dpe'))
-                    );
-                })
-            );
+        if (countryFilter || locationFilter || selectedTechs.length > 0 || selectedDiags.length > 0 || selectedBatiments.length > 0 || getParam('q')) {
+            return;
         }
+        let cancelled = false;
+
+        const baseFiltered = initialExperts.filter((e) => {
+            const types: string[] = e.expertTypes || [];
+            return (
+                (expertFilters.societe && types.includes('cvc_climatisation')) ||
+                (expertFilters.bureau && types.includes('bureau_detude')) ||
+                (expertFilters.diag && types.includes('diagnostics_dpe'))
+            );
+        });
+
+        // Immediate domain-level pass while /api/geo resolves in ~15ms
+        if (isMaroc) {
+            setExperts(sortExpertsByIpGeo(baseFiltered, { ipCountry: "MA" }));
+        }
+
+        const geoParams = new URLSearchParams();
+        const testCountry = searchParams?.get("testCountry");
+        const testLat = searchParams?.get("testLat");
+        const testLng = searchParams?.get("testLng");
+        if (testCountry) geoParams.set("testCountry", testCountry);
+        if (testLat) geoParams.set("testLat", testLat);
+        if (testLng) geoParams.set("testLng", testLng);
+
+        const qs = geoParams.toString();
+        fetch(`/api/geo${qs ? `?${qs}` : ""}`, { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((geo) => {
+                if (cancelled || !geo) return;
+                const resolvedCountry = isMaroc && !testCountry ? "MA" : (geo.country || "FR");
+                setGeoCountry(resolvedCountry);
+                setExperts(
+                    sortExpertsByIpGeo(baseFiltered, {
+                        ipCountry: resolvedCountry,
+                        ipLat: typeof geo.lat === "number" ? geo.lat : undefined,
+                        ipLng: typeof geo.lng === "number" ? geo.lng : undefined,
+                        nearbyRadiusKm: 130,
+                    })
+                );
+            })
+            .catch(() => {});
+
+        return () => {
+            cancelled = true;
+        };
     }, [isMaroc]);
     const [isLoading, setIsLoading] = useState(false);
 
@@ -272,8 +312,10 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             const params = new URLSearchParams();
 
             // Support test coordinates in query params for local testing
+            const testCountry = searchParams?.get('testCountry');
             const testLat = searchParams?.get('testLat');
             const testLng = searchParams?.get('testLng');
+            if (testCountry) params.append('testCountry', testCountry);
             if (testLat) params.append('testLat', testLat);
             if (testLng) params.append('testLng', testLng);
 
@@ -307,8 +349,6 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             }
             if (countryFilter) {
                 params.append('country', countryFilter);
-            } else if (isMaroc) {
-                params.append('country', 'Maroc');
             }
             if (selectedTechs.length) params.append('technologies', selectedTechs.join(','));
 

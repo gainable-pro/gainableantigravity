@@ -2,6 +2,7 @@ import { PrismaClient, Prisma, ExpertType } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 import { prisma } from "./prisma";
 import activeExpertsFallback from "@/data/active-experts-fallback.json";
+import { sortExpertsByIpGeo } from "./geo-sort";
 
 const SYSTEM_SLUGS_EXCLUDED = ['gainable-fr', 'redaction-gainable', 'gainable-redaction', 'bureau-etude-gainable'];
 
@@ -44,6 +45,7 @@ export type ExpertFilters = {
     lng?: number;
     ipLat?: number;
     ipLng?: number;
+    ipCountry?: string;
 };
 
 // Haversine Distance Helper
@@ -269,28 +271,16 @@ export async function getExperts(filters: ExpertFilters) {
 
                 return distA - distB;
             });
-        } else if (hasIpCoords) {
-            const ipLat = filters.ipLat!;
-            const ipLng = filters.ipLng!;
-
-            // 8c. Sort by distance from IP coordinates (without radial filtering)
-            experts.sort((a, b) => {
-                const aLat = a.lat || 0;
-                const aLng = a.lng || 0;
-                const bLat = b.lat || 0;
-                const bLng = b.lng || 0;
-
-                const aHasCoords = aLat !== 0 && aLng !== 0;
-                const bHasCoords = bLat !== 0 && bLng !== 0;
-
-                if (!aHasCoords && !bHasCoords) return 0;
-                if (!aHasCoords) return 1;
-                if (!bHasCoords) return -1;
-
-                const distA = getDistance(ipLat, ipLng, aLat, aLng);
-                const distB = getDistance(ipLat, ipLng, bLat, bLng);
-
-                return distA - distB;
+        } else {
+            // 8c. 3-tier Geo-IP order:
+            //   1) Near visitor's IP (<= 130 km in visitor's country),
+            //   2) Remaining companies in visitor's country in RANDOM order,
+            //   3) Companies from other countries in RANDOM order at the end.
+            experts = sortExpertsByIpGeo(experts, {
+                ipCountry: filters.ipCountry || "FR",
+                ipLat: filters.ipLat,
+                ipLng: filters.ipLng,
+                nearbyRadiusKm: 130,
             });
         }
 

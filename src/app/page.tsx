@@ -45,6 +45,7 @@ export default async function SearchPage() {
 
     const allExperts = await getExperts({
         types: ['societe', 'bureau', 'diag'],
+        ipCountry: 'FR',
     });
 
     // Lean client payload: strip unused long-form descriptions & street addresses so initial HTML stays < 150 KB
