@@ -30,6 +30,7 @@ interface CvcCompany {
     nombreAvis?: number;
     chiffreAffaires?: string;
     accroche?: string;
+    isAlreadyClient?: boolean;
 }
 
 const REGIONS_LIST = [
@@ -401,6 +402,12 @@ export default function ProspecterCvcPage() {
                         {companies.map((comp) => (
                             <div key={comp.id} className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:border-[#D59B2B]/60 transition-all flex flex-col justify-between space-y-4 shadow-sm group">
                                 <div className="space-y-3">
+                                    {comp.isAlreadyClient && (
+                                        <div className="bg-emerald-600 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg flex items-center justify-between">
+                                            <span>✅ DÉJÀ CLIENT — NE PAS APPELER</span>
+                                            <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">Protégé</span>
+                                        </div>
+                                    )}
                                     {/* Company Title & Clean Real Rating */}
                                     <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
                                         <div>
@@ -441,9 +448,15 @@ export default function ProspecterCvcPage() {
                                                     <Phone className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                                                     <span className="font-sans font-medium text-slate-600">Tél :</span> {comp.telephone}
                                                 </div>
-                                                <a href={`tel:${comp.telephone}`} className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded-md hover:bg-emerald-100 transition-colors font-sans">
-                                                    Appeler 📞
-                                                </a>
+                                                {comp.isAlreadyClient ? (
+                                                    <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-md font-sans font-bold">
+                                                        Déjà client
+                                                    </span>
+                                                ) : (
+                                                    <a href={`tel:${comp.telephone}`} className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded-md hover:bg-emerald-100 transition-colors font-sans">
+                                                        Appeler 📞
+                                                    </a>
+                                                )}
                                             </div>
                                         ) : (
                                             <div className="text-slate-400 font-sans italic text-[11px]">
@@ -475,7 +488,11 @@ export default function ProspecterCvcPage() {
                                         Vérification & Aperçu Google Live 🌐
                                     </button>
 
-                                    {(comp as any).isLocked ? (
+                                    {comp.isAlreadyClient ? (
+                                        <div className="w-full py-2.5 px-3 bg-emerald-50 border-2 border-emerald-500 text-emerald-800 text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed">
+                                            ✅ Déjà client Gainable — Ne pas appeler
+                                        </div>
+                                    ) : (comp as any).isLocked ? (
                                         <div className="w-full py-2.5 px-3 bg-slate-100 border border-slate-300 text-slate-500 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed">
                                             🔒 Attribué à {(comp as any).assignedTo || 'autre commercial'}
                                         </div>

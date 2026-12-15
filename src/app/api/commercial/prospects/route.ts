@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth";
 import { releaseExpiredProspects, computeProspectExpiry } from "@/lib/commercial-expiration";
+import { loadExistingClientsIndex } from "@/lib/existing-clients-matcher";
 
 // GET: Liste des prospects du commercial connecté (ou tous si admin) avec calcul du chrono 40j
 export async function GET(req: Request) {
@@ -43,11 +44,24 @@ export async function GET(req: Request) {
             orderBy: { createdAt: 'desc' }
         });
 
-        // Enrichir chaque prospect avec son chrono 40 jours
+        const clientsIndex = await loadExistingClientsIndex();
+
+        // Enrichir chaque prospect avec son chrono 40 jours + statut Déjà client
         const prospects = rawProspects.map(p => {
             const expiry = computeProspectExpiry(p);
+            const isAlreadyClient =
+                p.status === "DEJA_CLIENT" ||
+                clientsIndex.isAlreadyClient({
+                    siret: p.siret,
+                    email: p.email,
+                    phone: p.telephone,
+                    website: p.siteWeb,
+                    name: p.nomEntreprise,
+                });
             return {
                 ...p,
+                status: isAlreadyClient && p.status !== "VENTE_EFFECTUEE" ? "DEJA_CLIENT" : p.status,
+                isAlreadyClient,
                 assignedAt: p.assignedAt || p.createdAt,
                 daysRemaining: expiry.daysRemaining,
                 daysElapsed: expiry.daysElapsed,
@@ -97,6 +111,26 @@ export async function POST(req: Request) {
             ? body.email.trim().toLowerCase()
             : null;
         const resolvedComment = body.commentaire || body.notes || null;
+
+        // 0. Blocage "Déjà client" : empêcher les commerciaux de démarcher un client déjà actif sur Gainable
+        const clientsIndex = await loadExistingClientsIndex();
+        if (
+            clientsIndex.isAlreadyClient({
+                siret: body.siret,
+                email: cleanEmail,
+                phone: body.telephone,
+                website: body.siteWeb,
+                name: body.nomEntreprise,
+            })
+        ) {
+            return NextResponse.json(
+                {
+                    message: `Déjà client : L'entreprise "${body.nomEntreprise}" est déjà cliente sur Gainable — merci de ne pas l'appeler ni la démarcher.`,
+                    isAlreadyClient: true,
+                },
+                { status: 409 }
+            );
+        }
 
         // 1. Anti-Duplicate Exclusivity Check (Vérification d'exclusivité par SIRET ou Email)
         const orFilters: any[] = [];

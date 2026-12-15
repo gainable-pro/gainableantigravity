@@ -77,9 +77,9 @@ export default function AdminDashboardClient({
     const [showResolvedIssues, setShowResolvedIssues] = useState<boolean>(false);
     const [loadingMap, setLoadingMap] = useState<Record<string, string | null>>({});
     const [filterType, setFilterType] = useState<string>("all");
-    const [filterCountry, setFilterCountry] = useState<string>("all");
+    const [filterCountry, setFilterCountry] = useState<string>("FR_EUR");
     const [searchQuery, setSearchQuery] = useState<string>("");
-    const [activeTab, setActiveTab] = useState<"users" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
+    const [activeTab, setActiveTab] = useState<"users" | "morocco" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
     const router = useRouter();
 
     const normalizeAdminCountry = (pays?: string | null): "FR" | "MA" | "CH" | "BE" | "OTHER" => {
@@ -141,8 +141,13 @@ export default function AdminDashboardClient({
     };
 
     const filteredUsers = users.filter(user => {
-        // 1. Country filter
-        if (filterCountry !== "all") {
+        // 1. Tab & Country filter
+        if (activeTab === "morocco") {
+            if (!user.expert) return false;
+            if (normalizeAdminCountry(user.expert.pays) !== "MA") return false;
+        } else if (filterCountry === "FR_EUR") {
+            if (user.expert && normalizeAdminCountry(user.expert.pays) === "MA") return false;
+        } else if (filterCountry !== "all") {
             if (!user.expert) return false;
             const userCountry = normalizeAdminCountry(user.expert.pays);
             if (userCountry !== filterCountry) return false;
@@ -289,10 +294,28 @@ export default function AdminDashboardClient({
             {/* Tab navigation */}
             <div className="flex flex-wrap border-b border-slate-200 mb-6 gap-6 select-none">
                 <button
-                    onClick={() => setActiveTab("users")}
-                    className={`pb-3 text-sm font-semibold transition-all relative ${activeTab === "users" ? "text-slate-900 border-b-2 border-slate-900 font-bold" : "text-slate-400 hover:text-slate-600"}`}
+                    onClick={() => {
+                        setActiveTab("users");
+                        if (filterCountry === "MA") setFilterCountry("FR_EUR");
+                    }}
+                    className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "users" ? "text-slate-900 border-b-2 border-slate-900 font-bold" : "text-slate-400 hover:text-slate-600"}`}
                 >
                     Utilisateurs
+                    <Badge className="bg-slate-700 text-white font-mono text-[10px] px-1.5 py-0">
+                        {users.length - countryCounts.MA}
+                    </Badge>
+                </button>
+                <button
+                    onClick={() => {
+                        setActiveTab("morocco");
+                        setSearchQuery("");
+                    }}
+                    className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "morocco" ? "text-emerald-700 border-b-2 border-emerald-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                    <span>🇲🇦 Maroc</span>
+                    <Badge className="bg-emerald-600 text-white font-mono text-[10px] px-1.5 py-0">
+                        {countryCounts.MA}
+                    </Badge>
                 </button>
                 <button
                     onClick={() => setActiveTab("payment_errors")}
@@ -605,23 +628,37 @@ export default function AdminDashboardClient({
                     <Card>
                         <CardHeader className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                             <div className="space-y-2 w-full">
-                                <CardTitle>Gestion des Utilisateurs</CardTitle>
+                                <CardTitle className="flex items-center gap-2">
+                                    {activeTab === "morocco" ? (
+                                        <>
+                                            <span>🇲🇦 Entreprises Maroc — Gainable.ma</span>
+                                            <Badge className="bg-emerald-600 text-white text-xs">
+                                                {countryCounts.MA} entreprises
+                                            </Badge>
+                                        </>
+                                    ) : (
+                                        "Gestion des Utilisateurs"
+                                    )}
+                                </CardTitle>
                                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                                    <Select value={filterCountry} onValueChange={setFilterCountry}>
-                                        <SelectTrigger className="w-[220px] bg-slate-50 font-medium">
-                                            <SelectValue placeholder="Filtrer par pays..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">🌍 Tous les pays ({users.length})</SelectItem>
-                                            <SelectItem value="FR">🇫🇷 France ({countryCounts.FR})</SelectItem>
-                                            <SelectItem value="MA">🇲🇦 Maroc ({countryCounts.MA})</SelectItem>
-                                            <SelectItem value="CH">🇨🇭 Suisse ({countryCounts.CH})</SelectItem>
-                                            <SelectItem value="BE">🇧🇪 Belgique ({countryCounts.BE})</SelectItem>
-                                            {countryCounts.OTHER > 0 && (
-                                                <SelectItem value="OTHER">🌐 Autres pays ({countryCounts.OTHER})</SelectItem>
-                                            )}
-                                        </SelectContent>
-                                    </Select>
+                                    {activeTab !== "morocco" && (
+                                        <Select value={filterCountry} onValueChange={setFilterCountry}>
+                                            <SelectTrigger className="w-[245px] bg-slate-50 font-medium">
+                                                <SelectValue placeholder="Filtrer par pays..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="FR_EUR">🇫🇷 France &amp; Europe ({users.length - countryCounts.MA})</SelectItem>
+                                                <SelectItem value="all">🌍 Tous les pays ({users.length})</SelectItem>
+                                                <SelectItem value="FR">🇫🇷 France ({countryCounts.FR})</SelectItem>
+                                                <SelectItem value="MA">🇲🇦 Maroc ({countryCounts.MA})</SelectItem>
+                                                <SelectItem value="CH">🇨🇭 Suisse ({countryCounts.CH})</SelectItem>
+                                                <SelectItem value="BE">🇧🇪 Belgique ({countryCounts.BE})</SelectItem>
+                                                {countryCounts.OTHER > 0 && (
+                                                    <SelectItem value="OTHER">🌐 Autres pays ({countryCounts.OTHER})</SelectItem>
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                    )}
 
                                     <Select value={filterType} onValueChange={setFilterType}>
                                         <SelectTrigger className="w-[230px] bg-slate-50">
@@ -781,9 +818,14 @@ export default function AdminDashboardClient({
                                                 </td>
                                                 <td className="p-4">
                                                     {user.expert ? (
-                                                        <Badge variant={user.expert.status === 'active' ? 'default' : 'secondary'} className={user.expert.status === 'active' ? 'bg-green-600' : ''}>
-                                                            {user.expert.status}
-                                                        </Badge>
+                                                        <div className="flex flex-col items-start gap-1">
+                                                            <Badge variant={user.expert.status === 'active' ? 'default' : 'secondary'} className={user.expert.status === 'active' ? 'bg-green-600' : ''}>
+                                                                {user.expert.status}
+                                                            </Badge>
+                                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800 whitespace-nowrap">
+                                                                ✅ Déjà client (Ne pas appeler)
+                                                            </span>
+                                                        </div>
                                                     ) : (user.role === 'commercial' || user.commercialProfile) ? (
                                                         <Badge variant="default" className="bg-emerald-600">Actif</Badge>
                                                     ) : (

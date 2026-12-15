@@ -18,7 +18,7 @@ export function computeProspectExpiry(prospect: {
     status?: string;
     sales?: any[];
 }): ProspectExpiryInfo {
-    const isSold = prospect.status === "VENTE_EFFECTUEE" || (Array.isArray(prospect.sales) && prospect.sales.some(s => s.status === "VALIDEE" || s.status === "EN_LIGNE"));
+    const isSold = prospect.status === "VENTE_EFFECTUEE" || prospect.status === "DEJA_CLIENT" || (Array.isArray(prospect.sales) && prospect.sales.some(s => s.status === "VALIDEE" || s.status === "EN_LIGNE"));
     
     const rawAssigned = prospect.assignedAt || prospect.createdAt || new Date();
     const assignedAt = new Date(rawAssigned);
@@ -64,7 +64,7 @@ export async function releaseExpiredProspects() {
 
         const expiredProspects = await prisma.commercialProspect.findMany({
             where: {
-                status: { not: "VENTE_EFFECTUEE" },
+                status: { notIn: ["VENTE_EFFECTUEE", "DEJA_CLIENT", "NE_PLUS_DEMARCHER"] },
                 OR: [
                     { assignedAt: { lt: fortyDaysAgo } },
                     { assignedAt: null, createdAt: { lt: fortyDaysAgo } }

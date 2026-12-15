@@ -82,6 +82,7 @@ interface ApifyCompany {
     certifications: string[];
     salesDiagnostic: SalesDiagnostic;
     isLocked?: boolean;
+    isAlreadyClient?: boolean;
     isAssignedToMe?: boolean;
     assignedTo?: string | null;
     daysRemaining?: number | null;
@@ -1020,13 +1021,22 @@ export default function ProspecterApifyInternationalPage() {
                                     className={`bg-white border-2 ${style.cardBorder} rounded-2xl overflow-hidden hover:shadow-xl transition-all flex flex-col justify-between shadow-sm group`}
                                 >
                                     <div>
-                                        {/* Bandeau Indicateur d'Opportunité */}
-                                        <div className={`${style.banner} px-4 py-2 flex items-center justify-between gap-2 text-[11px] font-extrabold`}>
-                                            <span className="truncate">{comp.salesDiagnostic.badge}</span>
-                                            <span className="px-2 py-0.5 rounded-full bg-black/20 text-white font-mono text-[10px] shrink-0">
-                                                {comp.salesDiagnostic.score}/100
-                                            </span>
-                                        </div>
+                                        {/* Bandeau Indicateur d'Opportunité ou Déjà Client */}
+                                        {comp.isAlreadyClient ? (
+                                            <div className="bg-emerald-600 text-white px-4 py-2 flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                                                <span>✅ DÉJÀ CLIENT GAINABLE — NE PAS APPELER</span>
+                                                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white font-mono text-[10px] shrink-0">
+                                                    CLIENT ACTIF
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <div className={`${style.banner} px-4 py-2 flex items-center justify-between gap-2 text-[11px] font-extrabold`}>
+                                                <span className="truncate">{comp.salesDiagnostic.badge}</span>
+                                                <span className="px-2 py-0.5 rounded-full bg-black/20 text-white font-mono text-[10px] shrink-0">
+                                                    {comp.salesDiagnostic.score}/100
+                                                </span>
+                                            </div>
+                                        )}
 
                                         <div className="p-5 space-y-3.5">
                                             {/* Titre, Pays/Région/Ville & Note Google */}
@@ -1102,12 +1112,18 @@ export default function ProspecterApifyInternationalPage() {
                                                                     <Copy className="h-3 w-3" />
                                                                 )}
                                                             </button>
-                                                            <a
-                                                                href={`tel:${comp.phone}`}
-                                                                className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded-md hover:bg-emerald-100 transition-colors font-bold"
-                                                            >
-                                                                Appeler 📞
-                                                            </a>
+                                                            {comp.isAlreadyClient ? (
+                                                                <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-md font-bold">
+                                                                    Déjà client
+                                                                </span>
+                                                            ) : (
+                                                                <a
+                                                                    href={`tel:${comp.phone}`}
+                                                                    className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded-md hover:bg-emerald-100 transition-colors font-bold"
+                                                                >
+                                                                    Appeler 📞
+                                                                </a>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 ) : (
@@ -1239,7 +1255,11 @@ export default function ProspecterApifyInternationalPage() {
                                             Vérification & Aperçu Google Live 🌐
                                         </button>
 
-                                        {comp.isLocked ? (
+                                        {comp.isAlreadyClient ? (
+                                            <div className="w-full py-2.5 px-3 bg-emerald-50 border-2 border-emerald-500 text-emerald-800 text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed">
+                                                ✅ Déjà client Gainable — Ne pas appeler
+                                            </div>
+                                        ) : comp.isLocked ? (
                                             <div className="w-full py-2.5 px-3 bg-slate-100 border border-slate-300 text-slate-500 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed">
                                                 🔒 Attribué à {comp.assignedTo || "autre commercial"}{" "}
                                                 {comp.daysRemaining ? `(${comp.daysRemaining}j)` : ""}

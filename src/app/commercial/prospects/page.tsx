@@ -39,6 +39,7 @@ export default function ProspectsList() {
             case "CONTACTE": return <span className="px-2 py-1 bg-blue-100 text-blue-600 rounded text-xs font-medium">Contacté</span>;
             case "INTERESSE": return <span className="px-2 py-1 bg-purple-100 text-purple-600 rounded text-xs font-medium">Intéressé</span>;
             case "VENTE_EFFECTUEE": return <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-medium">Vente effectuée</span>;
+            case "DEJA_CLIENT": return <span className="px-2.5 py-1 bg-emerald-600 text-white rounded text-xs font-extrabold">✅ Déjà client — Ne pas appeler</span>;
             case "REFUSE": return <span className="px-2 py-1 bg-orange-100 text-orange-600 rounded text-xs font-medium">Refusé</span>;
             case "NE_PLUS_DEMARCHER": return <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold border border-red-200">Ne plus démarcher</span>;
             default: return <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs">{status}</span>;

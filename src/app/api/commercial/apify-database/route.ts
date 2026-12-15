@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth";
 import { releaseExpiredProspects, computeProspectExpiry } from "@/lib/commercial-expiration";
+import { loadExistingClientsIndex } from "@/lib/existing-clients-matcher";
 
 export const dynamic = "force-dynamic";
 
@@ -521,7 +522,18 @@ export async function GET(req: Request) {
         if (normTel.length >= 8) claimedPhoneMap.set(normTel, info);
     }
 
+    const clientsIndex = await loadExistingClientsIndex();
+
     const enrichedCompanies = rows.map((c) => {
+        const isAlreadyClient = clientsIndex.isAlreadyClient({
+            existingExpertId: c.existingExpertId,
+            exclusionReason: c.exclusionReason,
+            siret: c.sirenOrRegNum,
+            email: c.email,
+            phone: c.phone,
+            website: c.websiteUrl || c.canonicalDomain,
+            name: c.name,
+        });
         const apifyRefId = c.googlePlaceId || `APIFY-${c.id}`;
         const normTel = normalizePhone(c.phone);
         const lock =
@@ -576,6 +588,8 @@ export async function GET(req: Request) {
             installedBrands: c.installedBrands || [],
             certifications: c.certifications || [],
             salesDiagnostic,
+            isAlreadyClient,
+            clientMention: isAlreadyClient ? "Déjà client" : null,
             isLocked: isLockedByOther,
             isAssignedToMe,
             assignedTo: lock ? lock.ownerName : null,

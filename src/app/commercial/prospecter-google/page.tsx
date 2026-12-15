@@ -512,18 +512,25 @@ export default function ProspecterGoogleLocalPage() {
                                         return (
                                             <div
                                                 key={c.id}
-                                                onClick={() => !c.isLocked && handleSelectCompanyToForm(c)}
-                                                className={`p-4 rounded-xl border transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 ${
-                                                    isSelected
-                                                        ? "bg-blue-50/90 border-blue-500 ring-2 ring-blue-500/20 shadow-md"
-                                                        : c.isLocked
-                                                        ? "bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed"
-                                                        : "bg-white border-slate-200 hover:border-blue-400 hover:shadow-md"
+                                                onClick={() => !c.isLocked && !c.isAlreadyClient && handleSelectCompanyToForm(c)}
+                                                className={`p-4 rounded-xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+                                                    c.isAlreadyClient
+                                                        ? "bg-emerald-50/60 border-emerald-300 cursor-not-allowed"
+                                                        : isSelected
+                                                          ? "bg-blue-50/90 border-blue-500 ring-2 ring-blue-500/20 shadow-md cursor-pointer"
+                                                          : c.isLocked
+                                                            ? "bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed"
+                                                            : "bg-white border-slate-200 hover:border-blue-400 hover:shadow-md cursor-pointer"
                                                 }`}
                                             >
                                                 <div className="space-y-1.5 flex-1">
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <h4 className="font-extrabold text-slate-900 text-sm">{c.nomEntreprise}</h4>
+                                                        {c.isAlreadyClient && (
+                                                            <span className="bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                                                                ✅ DÉJÀ CLIENT — NE PAS APPELER
+                                                            </span>
+                                                        )}
                                                         
                                                         {/* Real Rating & Review Count Badge */}
                                                         {c.noteGoogle && c.noteGoogle > 0 ? (
@@ -571,7 +578,11 @@ export default function ProspecterGoogleLocalPage() {
                                                 {/* Action Buttons */}
                                                 <div className="shrink-0 flex flex-col items-end gap-2">
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        {c.isLocked ? (
+                                                        {c.isAlreadyClient ? (
+                                                            <span className="text-xs bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-extrabold">
+                                                                ✅ Déjà client — Ne pas appeler
+                                                            </span>
+                                                        ) : c.isLocked ? (
                                                             <span className="text-xs bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg font-bold">
                                                                 🔒 Attribué à {c.assignedTo || 'autre commercial'}
                                                             </span>

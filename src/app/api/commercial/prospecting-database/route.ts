@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth";
 import cvcCompaniesData from "@/data/cvc_companies.json";
 import { releaseExpiredProspects, computeProspectExpiry } from "@/lib/commercial-expiration";
+import { loadExistingClientsIndex } from "@/lib/existing-clients-matcher";
 
 export const dynamic = "force-dynamic";
 
@@ -155,7 +156,17 @@ export async function GET(req: Request) {
         if (p.nomEntreprise) claimedNamesMap.set(p.nomEntreprise.trim().toLowerCase(), info);
     });
 
+    const clientsIndex = await loadExistingClientsIndex();
+
     const enrichedResults = results.map(c => {
+        const isAlreadyClient = clientsIndex.isAlreadyClient({
+            siret: c.siret,
+            siren: c.siren,
+            email: c.email,
+            phone: c.telephone,
+            website: c.siteWeb,
+            name: c.nomEntreprise,
+        });
         const lock = (c.siret ? claimedSiretsMap.get(c.siret.trim()) : null)
             || (c.nomEntreprise ? claimedNamesMap.get(c.nomEntreprise.trim().toLowerCase()) : null);
         const isLockedByOther = lock ? lock.commercialId !== user.id : false;
@@ -163,6 +174,8 @@ export async function GET(req: Request) {
 
         return {
             ...c,
+            isAlreadyClient,
+            clientMention: isAlreadyClient ? "Déjà client" : null,
             isLocked: isLockedByOther,
             isAssignedToMe,
             assignedTo: lock ? lock.ownerName : null,
