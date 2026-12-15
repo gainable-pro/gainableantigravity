@@ -62,56 +62,5 @@ export default function MaterielLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <>
-      {/* JSON-LD – BreadcrumbList pour le catalogue */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              {
-                "@type": "ListItem",
-                position: 1,
-                name: "Accueil",
-                item: "https://www.gainable.fr",
-              },
-              {
-                "@type": "ListItem",
-                position: 2,
-                name: "Matériel Climatisation",
-                item: "https://www.gainable.fr/materiel",
-              },
-            ],
-          }),
-        }}
-      />
-      {/* JSON-LD – Organization */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Organization",
-            name: "Gainable",
-            url: "https://www.gainable.fr",
-            description:
-              "Spécialiste de l'installation de climatisation et pompes à chaleur en France. Experts certifiés RGE, partenaires des grossistes CVC officiels (Sonepar, Andrety, Clim+, CEDEO).",
-            areaServed: ["FR", "BE", "CH"],
-            knowsAbout: [
-              "Climatisation",
-              "Pompe à chaleur",
-              "Génie climatique",
-              "CVC",
-              "Installation Daikin",
-              "Installation Mitsubishi Electric",
-            ],
-          }),
-        }}
-      />
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }

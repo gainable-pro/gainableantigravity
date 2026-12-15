@@ -36,6 +36,7 @@ const getCachedRegionExpertsPool = unstable_cache(
                 expert_type: true,
                 is_labeled: true,
                 photos: { take: 1, select: { photo_url: true } },
+                certifications: { select: { value: true } },
             },
         });
     },
@@ -80,24 +81,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         description,
         alternates: {
             canonical: `${baseUrl}/trouver-installateur/${regionSlug}`,
-            languages: isMoroccoRegion
-                ? {
-                    'fr-MA': `https://www.gainable.ma/trouver-installateur/${regionSlug}`,
-                    'ar-MA': `https://www.gainable.ma/trouver-installateur/${regionSlug}?lang=ar`,
-                }
-                : isSwissRegion
-                    ? {
-                        'fr-CH': `https://www.gainable.ch/trouver-installateur/${regionSlug}`,
-                        'fr-FR': `https://www.gainable.fr/trouver-installateur/${regionSlug}`,
-                    }
-                    : isBelgianRegion
-                        ? {
-                            'fr-BE': `https://www.gainable.be/trouver-installateur/${regionSlug}`,
-                            'fr-FR': `https://www.gainable.fr/trouver-installateur/${regionSlug}`,
-                        }
-                        : {
-                            'fr-FR': `https://www.gainable.fr/trouver-installateur/${regionSlug}`,
-                        }
         }
     };
 }
@@ -135,22 +118,21 @@ export default async function RegionPage({ params }: PageProps) {
         const pool = await getCachedRegionExpertsPool();
         const deptSet = new Set(sortedDepartments.filter(Boolean));
         const cityNamesLower = new Set(citiesInRegion.map(c => c.name.toLowerCase()));
-        const directMatches = pool.filter(e => {
-            const cpPrefix2 = (e.code_postal || '').slice(0, 2);
-            const cpPrefix3 = (e.code_postal || '').slice(0, 3);
+        const sameCountryPool = pool.filter(
+            e => normalizeCountryIso(e.pays, 'FR') === regionCountry && e.expert_type !== 'diagnostics_dpe'
+        );
+        const directMatches = sameCountryPool.filter(e => {
+            const cpMatch = `${e.code_postal || ''} ${e.ville || ''}`.match(/\b(\d{5})\b/);
+            const cp = cpMatch ? cpMatch[1] : (e.code_postal || '');
+            const cpPrefix2 = cp.slice(0, 2);
+            const cpPrefix3 = cp.slice(0, 3);
             return (
                 deptSet.has(cpPrefix2) ||
                 deptSet.has(cpPrefix3) ||
-                cityNamesLower.has((e.ville || '').toLowerCase())
+                cityNamesLower.has((e.ville || '').trim().toLowerCase())
             );
         });
-        const countryMatches = pool.filter(
-            e => normalizeCountryIso(e.pays, 'FR') === regionCountry && !directMatches.some(d => d.slug === e.slug)
-        );
-        const networkFallback = pool.filter(
-            e => !directMatches.some(d => d.slug === e.slug) && !countryMatches.some(c => c.slug === e.slug)
-        );
-        regionExperts = [...directMatches, ...countryMatches, ...networkFallback].slice(0, 10);
+        regionExperts = directMatches.slice(0, 10);
     } catch {
         regionExperts = [];
     }
@@ -168,7 +150,7 @@ export default async function RegionPage({ params }: PageProps) {
     return (
         <div className="bg-slate-50 min-h-screen pt-32 pb-16">
             <JsonLd data={breadcrumbSchema} />
-            {regionExperts.length >= 3 && (
+            {regionExperts.length >= 1 && (
                 <ItemListJsonLd
                     name={`Installateurs Climatisation Gainable & PAC certifiés en ${regionName}`}
                     description={`Annuaire des entreprises de climatisation, pompes à chaleur et bureaux d'études CVC vérifiés intervenant en ${regionName}.`}
@@ -187,6 +169,7 @@ export default async function RegionPage({ params }: PageProps) {
                         lng: e.lng,
                         expertTypes: [e.expert_type],
                         isLabeled: e.is_labeled,
+                        certifications: e.certifications?.map((c: any) => c.value) || [],
                     }))}
                 />
             )}

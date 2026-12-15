@@ -160,12 +160,12 @@ export function Footer() {
                 <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
                     <p>&copy; {new Date().getFullYear()} {siteTitle}. Tous droits réservés.</p>
                     <div className="flex items-center gap-5">
-                        <Link href="/commercial/login" className="hover:text-slate-300 transition-colors">
-                            Accès Commercial
+                        <Link href="/espace-pro" className="hover:text-slate-300 transition-colors">
+                            Accès Professionnels
                         </Link>
                         <span className="text-slate-700" aria-hidden="true">·</span>
-                        <Link href="/admin" className="hover:text-slate-300 transition-colors">
-                            Administration
+                        <Link href="/commercial/login" className="hover:text-slate-300 transition-colors">
+                            Accès Commercial
                         </Link>
                     </div>
                 </div>

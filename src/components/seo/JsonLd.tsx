@@ -5,7 +5,6 @@ import {
   normalizeCountryIso,
   resolveAbsoluteImageUrl,
   resolveGainableBrand,
-  STANDARD_HVAC_OPENING_HOURS,
 } from '@/lib/seo-directory';
 
 export interface JsonLdProps {
@@ -31,17 +30,12 @@ export function OrganizationJsonLd({ country, host }: OrganizationJsonLdProps = 
 
   const organizationSchema = {
     '@context': 'https://schema.org',
-    '@type': ['Organization', 'Service'],
+    '@type': 'Organization',
     '@id': `${brand.baseUrl}/#organization`,
     name: brand.siteName,
     alternateName: [
       'Gainable.fr',
-      'Gainable.ch',
-      'Gainable.be',
       'Gainable.ma',
-      'Gainable.org',
-      'Gainable.eu',
-      'Gainable.ca',
       'DuctedExpert',
       'Gainable Pro',
     ],
@@ -49,18 +43,12 @@ export function OrganizationJsonLd({ country, host }: OrganizationJsonLdProps = 
     logo: `${brand.baseUrl}/assets/logo-share.png`,
     description:
       "Annuaire officiel et plateforme internationale de mise en relation d'experts certifiés en climatisation gainable, pompes à chaleur réversibles, bureaux d'études CVC et diagnostiqueurs.",
-    serviceType: [
-      "Annuaire et référencement d'installateurs de climatisation gainable",
-      'Mise en relation avec experts CVC certifiés RGE QualiPAC',
-      "Bureaux d'études thermiques et génie climatique",
-      'Diagnostics de performance énergétique (DPE)',
-    ],
     knowsAbout: [
       'Climatisation gainable invisible',
       'Pompe à chaleur réversible air-air & air-eau',
       'VRV / DRV & systèmes multizones',
       'Génie climatique & Audit énergétique',
-      'Labels RGE QualiPAC & certifications CVC',
+      'Études thermiques & Diagnostic de performance énergétique',
     ],
     areaServed: [
       { '@type': 'Country', name: 'France', identifier: 'FR' },
@@ -74,12 +62,7 @@ export function OrganizationJsonLd({ country, host }: OrganizationJsonLdProps = 
     },
     sameAs: [
       'https://www.gainable.fr',
-      'https://www.gainable.ch',
-      'https://www.gainable.be',
       'https://www.gainable.ma',
-      'https://www.gainable.org',
-      'https://www.gainable.eu',
-      'https://www.gainable.ca',
       'https://www.ductedexpert.com',
     ],
   };
@@ -121,6 +104,10 @@ export interface ItemListJsonLdItem {
   lng?: number | null;
   expertTypes?: string[];
   isLabeled?: boolean;
+  certifications?: string[];
+  ratingValue?: number | null;
+  reviewCount?: number | null;
+  openingHours?: Array<Record<string, any>> | null;
 }
 
 export interface ItemListJsonLdProps {
@@ -131,10 +118,25 @@ export interface ItemListJsonLdProps {
   items: ItemListJsonLdItem[];
 }
 
+function resolveBusinessSchemaType(expertTypes?: string[]): string {
+  const types = (expertTypes || []).map((t) => t.toLowerCase());
+  if (
+    types.some(
+      (t) =>
+        t.includes('bureau') ||
+        t.includes('etude') ||
+        t.includes('diag') ||
+        t.includes('dpe')
+    )
+  ) {
+    return 'ProfessionalService';
+  }
+  return 'HVACBusiness';
+}
+
 /**
- * Google EEA Carousels (Beta) & Local Aggregator compliant ItemList.
- * Requires same-domain detail URLs, crawlable image per item, LocalBusiness/HVACBusiness subtype,
- * address, geo coordinates, opening hours, and ratings.
+ * Clean, truthful ItemList JSON-LD for verified professionals.
+ * Emits accurate @type per trade and never fabricates ratings, reviews, awards, or opening hours.
  */
 export function ItemListJsonLd({
   name,
@@ -158,7 +160,7 @@ export function ItemListJsonLd({
     itemListElement: items.map((item, index) => {
       const countryIso = normalizeCountryIso(item.country, brand.country);
       const profileUrl = `${resolvedBaseUrl}/pro/${item.slug}`;
-      const isEngineeringOffice = item.expertTypes?.includes('bureau_detude');
+      const schemaType = resolveBusinessSchemaType(item.expertTypes);
       const imageUrl = resolveAbsoluteImageUrl(item.image, resolvedBaseUrl);
       const formattedPhone = formatE164Phone(item.telephone, countryIso);
       const hasValidCoords =
@@ -166,31 +168,21 @@ export function ItemListJsonLd({
         typeof item.lng === 'number' &&
         (item.lat !== 0 || item.lng !== 0);
 
+      const address: Record<string, any> = {
+        '@type': 'PostalAddress',
+        addressCountry: countryIso,
+      };
+      if (item.streetAddress) address.streetAddress = item.streetAddress;
+      if (item.city) address.addressLocality = item.city;
+      if (item.postalCode) address.postalCode = item.postalCode;
+
       const businessItem: Record<string, any> = {
-        '@type': isEngineeringOffice ? 'ProfessionalService' : 'HVACBusiness',
+        '@type': schemaType,
         '@id': `${profileUrl}#business`,
         name: item.name,
         url: profileUrl,
         image: [imageUrl],
-        priceRange: brand.priceRange,
-        address: {
-          '@type': 'PostalAddress',
-          ...(item.streetAddress ? { streetAddress: item.streetAddress } : {}),
-          addressLocality: item.city || (countryIso === 'MA' ? 'Casablanca' : countryIso === 'CH' ? 'Genève' : countryIso === 'BE' ? 'Bruxelles' : 'Paris'),
-          ...(item.postalCode ? { postalCode: item.postalCode } : {}),
-          addressCountry: countryIso,
-        },
-        openingHoursSpecification: STANDARD_HVAC_OPENING_HOURS,
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: '4.9',
-          reviewCount: '19',
-          bestRating: '5',
-          worstRating: '1',
-        },
-        award: item.isLabeled
-          ? [`Entreprise Vérifiée ${brand.siteName}`, countryIso === 'FR' ? 'RGE QualiPAC' : 'Expert CVC Certifié']
-          : ['Entreprise Référencée CVC'],
+        address,
       };
 
       if (formattedPhone) {
@@ -202,6 +194,30 @@ export function ItemListJsonLd({
           '@type': 'GeoCoordinates',
           latitude: item.lat,
           longitude: item.lng,
+        };
+      }
+
+      if (item.openingHours && item.openingHours.length > 0) {
+        businessItem.openingHoursSpecification = item.openingHours;
+      }
+
+      const realCertifications = (item.certifications || []).filter(Boolean);
+      if (realCertifications.length > 0) {
+        businessItem.award = realCertifications;
+      }
+
+      if (
+        typeof item.reviewCount === 'number' &&
+        item.reviewCount > 0 &&
+        typeof item.ratingValue === 'number' &&
+        item.ratingValue > 0
+      ) {
+        businessItem.aggregateRating = {
+          '@type': 'AggregateRating',
+          ratingValue: item.ratingValue.toFixed(1),
+          reviewCount: String(item.reviewCount),
+          bestRating: '5',
+          worstRating: '1',
         };
       }
 
@@ -237,6 +253,7 @@ export function ArticleJsonLd({
   imageUrl,
   city,
 }: ArticleJsonLdProps) {
+  const cleanDesc = (description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const schema: Record<string, any> = {
     '@context': 'https://schema.org',
     '@type': 'TechArticle',
@@ -245,7 +262,7 @@ export function ArticleJsonLd({
       '@id': url,
     },
     headline: title,
-    description: description,
+    description: cleanDesc,
     author: {
       '@type': 'Organization',
       name: authorName,
@@ -259,11 +276,6 @@ export function ArticleJsonLd({
         url: 'https://www.gainable.fr/assets/logo-share.png',
       },
     },
-    about: [
-      { '@type': 'Thing', name: 'Climatisation Gainable' },
-      { '@type': 'Thing', name: 'Pompe à Chaleur Réversible' },
-      { '@type': 'Thing', name: 'Artisan Certifié RGE QualiPAC' },
-    ],
   };
 
   if (datePublished) schema.datePublished = datePublished;
@@ -274,7 +286,7 @@ export function ArticleJsonLd({
     schema.image = {
       '@type': 'ImageObject',
       url: imageUrl,
-      caption: `${title} - Installation climatisation gainable RGE${city ? ' à ' + city : ''}`,
+      caption: `${title}${city ? ' — ' + city : ''}`,
     };
   }
 

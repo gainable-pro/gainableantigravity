@@ -3,12 +3,14 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "./prisma";
 import activeExpertsFallback from "@/data/active-experts-fallback.json";
 
+const SYSTEM_SLUGS_EXCLUDED = ['gainable-fr', 'redaction-gainable', 'gainable-redaction', 'bureau-etude-gainable'];
+
 const getAllActiveExpertsCached = unstable_cache(
     async () => {
         return await prisma.expert.findMany({
             where: {
                 status: { equals: 'active', mode: 'insensitive' },
-                slug: { not: 'gainable-fr' },
+                slug: { notIn: SYSTEM_SLUGS_EXCLUDED },
             },
             include: {
                 technologies: true,
@@ -17,14 +19,15 @@ const getAllActiveExpertsCached = unstable_cache(
                 interventions_diag: true,
                 batiments: true,
                 marques: true,
+                certifications: true,
                 photos: {
                     take: 1,
                 },
             },
         });
     },
-    ["active-experts-directory-v3"],
-    { revalidate: 300, tags: ["active-experts"] }
+    ["active-experts-directory-v4"],
+    { revalidate: 3600, tags: ["active-experts"] }
 );
 
 // Ensure global prisma client usage if not already centralized
@@ -61,7 +64,7 @@ export async function getExperts(filters: ExpertFilters) {
         const where: Prisma.ExpertWhereInput = {
             // Base filter: must be verified/active
             status: { equals: 'active', mode: 'insensitive' },
-            slug: { not: 'gainable-fr' } // Hide Admin Profile
+            slug: { notIn: SYSTEM_SLUGS_EXCLUDED } // Hide System Profiles
         };
 
 
@@ -212,6 +215,7 @@ export async function getExperts(filters: ExpertFilters) {
                           interventions_diag: true,
                           batiments: true,
                           marques: true,
+                          certifications: true,
                           photos: {
                               take: 1
                           }
@@ -309,6 +313,7 @@ export async function getExperts(filters: ExpertFilters) {
             ],
             technologies: expert.technologies.map((t: any) => t.value),
             marques: expert.marques.map((m: any) => m.value),
+            certifications: (expert.certifications || []).map((c: any) => c.value),
             logoUrl: expert.logo_url || undefined,
             coverPhoto: expert.photos[0]?.photo_url || undefined,
             telephone: expert.telephone, // Added telephone

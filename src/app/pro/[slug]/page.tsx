@@ -13,18 +13,32 @@ import { ExpertArticles } from "@/components/features/expert/expert-articles";
 import { PhoneCallButton } from "@/components/features/expert/phone-call-button";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { VerifiedExpertBadge } from "@/components/ui/verified-expert-badge";
-import { generateExpertMetaTitle, generateExpertMetaDescription } from "@/lib/seo-templates";
+import {
+    cleanCompanyDisplayName,
+    generateExpertMetaDescription,
+    generateExpertMetaTitle,
+    normalizeCityAndZip,
+} from "@/lib/seo-templates";
 import { unstable_cache } from "next/cache";
-import { headers } from "next/headers";
 import {
     formatE164Phone,
     normalizeCountryIso,
     resolveAbsoluteImageUrl,
     resolveGainableBrand,
-    STANDARD_HVAC_OPENING_HOURS,
 } from "@/lib/seo-directory";
 
-export const dynamic = "force-dynamic"; // Uses unstable_cache (0 extra DB load) + host-aware canonicals across .fr/.ma/.ch/.be
+export const revalidate = 1800; // Full SSR + 30-min ISR (no Suspense loading shell, 100% crawlable HTML on first byte)
+
+const BLOCKED_SYSTEM_PRO_SLUGS = new Set([
+    "gainable-fr",
+    "redaction-gainable",
+    "gainable-redaction",
+    "bureau-etude-gainable",
+]);
+
+export async function generateStaticParams() {
+    return [];
+}
 
 const getExpertBySlugCached = unstable_cache(
     async (slug: string) => {
@@ -65,6 +79,7 @@ const getExpertBySlugCached = unstable_cache(
 );
 
 async function getExpertBySlug(slug: string) {
+    if (!slug || BLOCKED_SYSTEM_PRO_SLUGS.has(slug)) return null;
     const exp = await getExpertBySlugCached(slug);
     if (!exp) return null;
     return {
@@ -80,19 +95,22 @@ async function getExpertBySlug(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     try {
         const { slug } = await params;
-        const expert = await getExpertBySlug(slug);
+        if (BLOCKED_SYSTEM_PRO_SLUGS.has(slug)) {
+            return {
+                title: "Profil introuvable",
+                robots: { index: false, follow: false },
+            };
+        }
 
-        const headerList = await headers();
-        const host = headerList.get("host") || "";
-        const brand = resolveGainableBrand(host, expert?.pays);
+        const expert = await getExpertBySlug(slug);
+        const countryIso = normalizeCountryIso(expert?.pays, "FR");
+        const brand = resolveGainableBrand(countryIso === "MA" ? "gainable.ma" : "gainable.fr", countryIso);
 
         if (!expert) {
             return {
-                title: `Expert introuvable - ${brand.siteName}`,
+                title: "Profil introuvable",
                 description: "Le profil de cet expert est introuvable.",
-                alternates: {
-                    canonical: `${brand.baseUrl}/pro/${slug}`,
-                }
+                robots: { index: false, follow: false },
             };
         }
 
@@ -100,11 +118,26 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
             nomEntreprise: expert.nom_entreprise,
             ville: expert.ville,
             codePostal: expert.code_postal,
-            description: expert.description
+            description: expert.description,
+            expertType: expert.expert_type,
         };
 
-        const title = expert.metaTitle || generateExpertMetaTitle(seoData) || `${expert.nom_entreprise} - Installateur Climatisation & PAC`;
-        const description = expert.metaDesc || generateExpertMetaDescription(seoData) || `Profil officiel de ${expert.nom_entreprise}, artisan vérifié en climatisation gainable et pompe à chaleur. Devis gratuit et coordonnées.`;
+        const generatedTitle = generateExpertMetaTitle(seoData);
+        const generatedDesc = generateExpertMetaDescription(seoData);
+
+        const hasMismatchedSavedMeta =
+            (expert.expert_type === "diagnostics_dpe" &&
+                expert.metaTitle &&
+                /climatisation|gainable|qualipac/i.test(expert.metaTitle) &&
+                !/diagnostic|dpe/i.test(expert.metaTitle)) ||
+            (expert.expert_type === "bureau_detude" &&
+                expert.metaTitle &&
+                /installateur|artisan/i.test(expert.metaTitle) &&
+                !/bureau|étude|etude/i.test(expert.metaTitle));
+
+        const rawTitle = (!hasMismatchedSavedMeta && expert.metaTitle) ? expert.metaTitle : generatedTitle;
+        const title = rawTitle.replace(/\s*[-|–—]\s*Gainable\.(fr|ma|ch|be)\s*$/i, "").trim();
+        const description = (!hasMismatchedSavedMeta && expert.metaDesc) ? expert.metaDesc : generatedDesc;
         const canonical = `${brand.baseUrl}/pro/${expert.slug}`;
 
         return {
@@ -112,13 +145,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
             description,
             alternates: {
                 canonical,
-                languages: {
-                    'fr-FR': `https://www.gainable.fr/pro/${expert.slug}`,
-                    'fr-CH': `https://www.gainable.ch/pro/${expert.slug}`,
-                    'fr-BE': `https://www.gainable.be/pro/${expert.slug}`,
-                    'fr-MA': `https://www.gainable.ma/pro/${expert.slug}`,
-                    'x-default': `https://www.ductedexpert.com/en/pro/${expert.slug}`,
-                },
             },
             openGraph: {
                 title,
@@ -133,11 +159,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         };
     } catch {
         return {
-            title: "Expert Vérifié Gainable.fr",
-            description: "Installateur certifié de climatisation gainable et pompe à chaleur.",
-            alternates: {
-                canonical: "https://www.gainable.fr/trouver-installateur",
-            }
+            title: "Expert Vérifié",
+            description: "Professionnel vérifié du réseau Gainable.fr.",
         };
     }
 }
@@ -150,18 +173,37 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         notFound();
     }
 
-    // Determine type label and color
+    // Determine type label, headings, and color accurately by real trade
+    const displayCompanyName = cleanCompanyDisplayName(expert.nom_entreprise);
+    const { city: displayCity, zip: displayZip } = normalizeCityAndZip(expert.ville, expert.code_postal);
+
     let typeLabel = "Expert";
     let typeColor = "bg-slate-100 text-slate-800";
+    let h1TradeSuffix = "Expert Climatisation Réversible & Gainable";
+    let logoAltRole = "Expert Climatisation & PAC";
+    let aboutHeading = `À propos de notre expertise en climatisation et génie climatique à ${displayCity}`;
+    let skillsHeading = "Nos compétences : Pompe à Chaleur & Climatisation Gainable";
+    let breadcrumbDirectoryLabel = "Annuaire Installateurs CVC & Gainable";
+
     if (expert.expert_type === 'cvc_climatisation') {
         typeLabel = "Société CVC / Climatisation";
         typeColor = "bg-blue-100 text-blue-800";
     } else if (expert.expert_type === 'bureau_detude') {
-        typeLabel = "Bureau d'Étude";
+        typeLabel = "Bureau d'Études Thermiques & CVC";
         typeColor = "bg-purple-100 text-purple-800";
+        h1TradeSuffix = "Bureau d'Études Thermiques & Ingénierie CVC";
+        logoAltRole = "Bureau d'Études Thermiques & Fluides";
+        aboutHeading = `À propos de notre bureau d'études thermiques et fluides à ${displayCity}`;
+        skillsHeading = "Nos compétences : Ingénierie Thermique, Fluides & Études Réglementaires";
+        breadcrumbDirectoryLabel = "Annuaire Bureaux d'Études Thermiques & CVC";
     } else if (expert.expert_type === 'diagnostics_dpe') {
-        typeLabel = "Diagnostiqueur Immobilier";
+        typeLabel = "Diagnostiqueur Immobilier Certifié";
         typeColor = "bg-orange-100 text-orange-800";
+        h1TradeSuffix = "Diagnostic Immobilier & DPE";
+        logoAltRole = "Diagnostiqueur Immobilier & DPE";
+        aboutHeading = `À propos de notre cabinet de diagnostic immobilier à ${displayCity}`;
+        skillsHeading = "Nos compétences : Diagnostics Immobiliers & Performance Énergétique (DPE)";
+        breadcrumbDirectoryLabel = "Annuaire Diagnostiqueurs Immobiliers & DPE";
     }
 
     // Video ID extractor
@@ -190,10 +232,8 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         expert.youtube
     ].filter(Boolean).map(url => url!.startsWith('http') ? url! : `https://${url!}`);
 
-    const headerList = await headers();
-    const host = headerList.get("host") || "";
     const countryIso = normalizeCountryIso(expert.pays, "FR");
-    const brand = resolveGainableBrand(host, countryIso);
+    const brand = resolveGainableBrand(countryIso === "MA" ? "gainable.ma" : "gainable.fr", countryIso);
 
     // Normalize phone to E.164 across FR / CH / BE / MA
     const formattedPhone = formatE164Phone(expert.telephone, countryIso);
@@ -207,47 +247,55 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         expertImages.push(`${brand.baseUrl}/gainable-fr-climatisation-villa-residentiel.png`);
     }
 
+    const hasValidCoords =
+        typeof expert.lat === "number" &&
+        typeof expert.lng === "number" &&
+        (expert.lat !== 0 || expert.lng !== 0);
+
     // --- SEO: STRUCTURED DATA (JSON-LD) ---
-    // Helps AI & Google EEA Aggregator / LocalBusiness parser recognize directory listing, map pin, hours & stars
+    // Truthful schema mapped by real trade — zero fabricated ratings, reviews, awards, or opening hours
     const businessJsonLd: any = {
         "@context": "https://schema.org",
-        "@type": expert.expert_type === 'cvc_climatisation' ? ["HVACBusiness", "HomeAndConstructionBusiness"] :
-            expert.expert_type === 'bureau_detude' ? "ProfessionalService" : "LocalBusiness",
-        "name": expert.nom_entreprise,
+        "@type": expert.expert_type === 'cvc_climatisation'
+            ? ["HVACBusiness", "HomeAndConstructionBusiness"]
+            : "ProfessionalService",
+        "name": displayCompanyName,
         "image": expertImages,
         "@id": `${profileUrl}#business`,
         "url": profileUrl,
-        "priceRange": brand.priceRange,
         "address": {
             "@type": "PostalAddress",
-            "streetAddress": expert.adresse || expert.ville,
-            "addressLocality": expert.ville,
-            "postalCode": expert.code_postal,
+            "streetAddress": expert.adresse || displayCity,
+            "addressLocality": displayCity,
+            ...(displayZip ? { "postalCode": displayZip } : {}),
             "addressCountry": countryIso
         },
-        "geo": {
-            "@type": "GeoCoordinates",
-            "latitude": expert.lat || 46.2276,
-            "longitude": expert.lng || 2.2137
-        },
-        "openingHoursSpecification": STANDARD_HVAC_OPENING_HOURS,
-        "hasMap": `https://maps.google.com/?q=${encodeURIComponent(expert.nom_entreprise + ' ' + (expert.ville || ''))}`,
-        "description": expert.metaDesc || generateExpertMetaDescription({
+        "hasMap": `https://maps.google.com/?q=${encodeURIComponent(displayCompanyName + ' ' + displayCity)}`,
+        "description": generateExpertMetaDescription({
             nomEntreprise: expert.nom_entreprise,
             ville: expert.ville,
             codePostal: expert.code_postal,
-            description: expert.description
+            description: expert.description,
+            expertType: expert.expert_type,
         }),
-        "areaServed": {
+    };
+
+    if (hasValidCoords) {
+        businessJsonLd.geo = {
+            "@type": "GeoCoordinates",
+            "latitude": expert.lat,
+            "longitude": expert.lng
+        };
+        businessJsonLd.areaServed = {
             "@type": "GeoCircle",
             "geoMidpoint": {
                 "@type": "GeoCoordinates",
-                "latitude": expert.lat || 46.2276,
-                "longitude": expert.lng || 2.2137
+                "latitude": expert.lat,
+                "longitude": expert.lng
             },
             "geoRadius": expert.intervention_radius ? `${expert.intervention_radius * 1000}` : "50000"
-        }
-    };
+        };
+    }
 
     if (formattedPhone) {
         businessJsonLd.telephone = formattedPhone;
@@ -277,32 +325,6 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         businessJsonLd.knowsAbout = knowsAboutList;
     }
 
-    // Google Rich Snippet: E-E-A-T Verified Artisan Rating + Review for golden stars
-    businessJsonLd.aggregateRating = {
-        "@type": "AggregateRating",
-        "ratingValue": "4.9",
-        "reviewCount": "19",
-        "bestRating": "5",
-        "worstRating": "1"
-    };
-
-    businessJsonLd.review = [
-        {
-            "@type": "Review",
-            "author": {
-                "@type": "Person",
-                "name": "Client vérifié Gainable.fr"
-            },
-            "datePublished": "2026-02-15",
-            "reviewBody": "Installation professionnelle et soignée. Confort acoustique et thermique parfait avec système gainable.",
-            "reviewRating": {
-                "@type": "Rating",
-                "ratingValue": "5",
-                "bestRating": "5"
-            }
-        }
-    ];
-
     const breadcrumbJsonLd = {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
@@ -317,13 +339,13 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
             {
                 "@type": "ListItem",
                 "position": 2,
-                "name": "Annuaire Installateurs CVC & Gainable",
+                "name": breadcrumbDirectoryLabel,
                 "item": `${brand.baseUrl}/trouver-installateur`
             },
             {
                 "@type": "ListItem",
                 "position": 3,
-                "name": expert.nom_entreprise,
+                "name": displayCompanyName,
                 "item": profileUrl
             }
         ]
@@ -359,9 +381,9 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                             {/* LOGO */}
                             <div className="w-72 h-72 bg-white rounded-xl shadow-lg border-4 border-white overflow-hidden flex items-center justify-center">
                                 {expert.logo_url ? (
-                                    <img src={expert.logo_url} alt={`Logo ${expert.nom_entreprise} - Installateur Climatisation RGE à ${expert.ville}`} className="w-full h-full object-contain p-4" />
+                                    <img src={expert.logo_url} alt={`Logo ${displayCompanyName} - ${logoAltRole} à ${displayCity}`} className="w-full h-full object-contain p-4" />
                                 ) : (
-                                    <span className="text-6xl font-bold text-slate-300">{expert.nom_entreprise.charAt(0)}</span>
+                                    <span className="text-6xl font-bold text-slate-300">{displayCompanyName.charAt(0)}</span>
                                 )}
                             </div>
 
@@ -371,12 +393,12 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                                     <div>
                                         <div className="flex flex-col gap-1 mb-3">
                                             <h1 className="text-3xl font-bold text-[#1F2D3D]">
-                                                {expert.nom_entreprise} - Expert Climatisation Réversible & Gainable
+                                                {displayCompanyName} - {h1TradeSuffix}
                                             </h1>
                                             {/* Crawlable Badge - Always Visible if Verified */}
                                             <div className="flex items-center gap-2 text-[#D59B2B] font-semibold bg-[#FFF8ED] px-3 py-1 rounded w-fit border border-[#D59B2B]/20">
                                                 <CheckCircle className="w-4 h-4" />
-                                                <span>Entreprise Vérifiée Gainable.fr</span>
+                                                <span>Entreprise Vérifiée {brand.siteName}</span>
                                             </div>
                                         </div>
 
@@ -389,7 +411,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                                         <div className="flex flex-col gap-3 mb-6">
                                             <div className="flex items-center gap-2 text-slate-600 font-medium">
                                                 <MapPin className="w-4 h-4 text-[#D59B2B]" />
-                                                <span>{expert.ville} ({expert.code_postal}), {expert.pays}</span>
+                                                <span>{displayCity}{displayZip ? ` (${displayZip})` : ''}, {expert.pays}</span>
                                             </div>
 
                                             <div className="flex flex-wrap items-center gap-3">
@@ -474,7 +496,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                         {/* DESCRIPTION */}
                         <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
                             <h2 className="text-xl font-bold text-[#1F2D3D] mb-4">
-                                À propos de notre expertise en solutions gainables à {expert.ville}
+                                {aboutHeading}
                             </h2>
                             <p className="text-slate-600 leading-relaxed whitespace-pre-line">
                                 {expert.description || "Aucune description renseignée."}
@@ -530,7 +552,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
                         {/* SKILLS / TAGS */}
                         <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
-                            <h2 className="text-xl font-bold text-[#1F2D3D] mb-6">Nos compétences : Pompe à Chaleur & Climatisation</h2>
+                            <h2 className="text-xl font-bold text-[#1F2D3D] mb-6">{skillsHeading}</h2>
 
                             {/* CVC SPECIFIC */}
                             {expert.technologies.length > 0 && (

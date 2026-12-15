@@ -9,16 +9,143 @@ import { fr } from "date-fns/locale";
 import { MapPin, ArrowRight, User, HelpCircle, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InternationalLeadForm } from "@/components/features/contact/forms/international-form";
-import { getLocalSEOContext } from "@/lib/local-seo-engine";
+import { getGeographicNeighborCities, getLocalSEOContext } from "@/lib/local-seo-engine";
+import { cleanCompanyDisplayName } from "@/lib/seo-templates";
 import { sanitizeArticleHtml } from "@/lib/sanitize-html";
 import { ThermalCalculator } from "@/components/features/articles/thermal-calculator";
 import { InternalLinking } from "@/components/features/seo/internal-linking";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 
-const SYSTEM_EXPERT_SLUGS = new Set(["gainable-fr", "redaction-gainable", "bureau-etude-gainable"]);
+const SYSTEM_EXPERT_SLUGS = new Set([
+    "gainable-fr",
+    "redaction-gainable",
+    "gainable-redaction",
+    "bureau-etude-gainable",
+]);
 
-export const dynamic = 'force-dynamic';
+function isSystemDoorwaySlug(slug: string): boolean {
+    return SYSTEM_EXPERT_SLUGS.has(slug) || slug.includes("redaction");
+}
+
+function stripHtmlTags(raw?: string | null): string {
+    if (!raw) return "";
+    return raw
+        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
+        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function detectArticleDomain(params: {
+    articleSlug: string;
+    rawTitle: string;
+    introduction?: string | null;
+    expertType?: string | null;
+}): "dpe" | "thermal_study" | "hvac" {
+    const slugAndIntro = `${params.articleSlug} ${params.introduction || ""}`.toLowerCase();
+    const slugOnly = params.articleSlug.toLowerCase();
+
+    if (
+        /\b(dpe|diagnostic-de-performance|diagnostic-immobilier|amiante|plomb|termites|carrez)\b/.test(slugOnly) ||
+        (params.expertType === "diagnostics_dpe" && !/climatisation|gainable|pac/.test(slugOnly))
+    ) {
+        return "dpe";
+    }
+
+    if (
+        /\b(etude-thermique|re2020|bilan-thermique|audit-energetique|bureau-etude)\b/.test(slugOnly) ||
+        (params.expertType === "bureau_detude" &&
+            /étude thermique|etude thermique|re2020|audit énergétique/.test(slugAndIntro) &&
+            !/climatisation-gainable|split|perfera/.test(slugOnly))
+    ) {
+        return "thermal_study";
+    }
+
+    return "hvac";
+}
+
+function resolveCleanArticleTitle(params: {
+    rawTitle: string;
+    articleSlug: string;
+    introduction?: string | null;
+    targetCity?: string | null;
+    expertName: string;
+    expertSlug: string;
+    expertType?: string | null;
+    firstBlockText?: string | null;
+}): { cleanTitle: string; domain: "dpe" | "thermal_study" | "hvac"; usedFirstBlockAsTitle: boolean } {
+    const domain = detectArticleDomain({
+        articleSlug: params.articleSlug,
+        rawTitle: params.rawTitle,
+        introduction: params.introduction,
+        expertType: params.expertType,
+    });
+
+    const cleanCompany = cleanCompanyDisplayName(params.expertName);
+
+    // Strip spammy brackets & trailing brand / company suffixes to prevent triple suffixes
+    let title = (params.rawTitle || "")
+        .replace(/【[^】]*】\s*/g, "")
+        .replace(/\s*\(Gainable\.(fr|ma|ch|be)\)\s*$/i, "")
+        .replace(/(\s*[-|–—]\s*(Gainable\.(fr|ma|ch|be)|Rédaction Gainable\.fr))+\s*$/i, "")
+        .trim();
+
+    if (cleanCompany) {
+        const escapedCompany = cleanCompany.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        title = title.replace(new RegExp(`\\s*[-|–—]\\s*${escapedCompany}\\s*$`, "i"), "").trim();
+    }
+
+    // Recover B2B editorial headline if rawTitle was overwritten by generic Paris HVAC template
+    let usedFirstBlockAsTitle = false;
+    if (
+        !params.targetCity &&
+        isSystemDoorwaySlug(params.expertSlug) &&
+        params.firstBlockText &&
+        params.firstBlockText.length >= 20 &&
+        params.firstBlockText.length <= 130 &&
+        !/\n/.test(params.firstBlockText) &&
+        /climatisation|installateur|artisan rge/i.test(title) &&
+        !/climatisation/i.test(params.articleSlug)
+    ) {
+        title = params.firstBlockText.trim();
+        usedFirstBlockAsTitle = true;
+    }
+
+    const city = (params.targetCity || "").trim();
+
+    // Never overwrite a DPE or Thermal Study article with "Climatisation Gainable à {Ville}"
+    if (
+        domain === "dpe" &&
+        /climatisation|gainable|pac\b|pompe à chaleur/i.test(title) &&
+        !/diagnostic|dpe|audit/i.test(title)
+    ) {
+        title = city
+            ? `Diagnostic de Performance Énergétique (DPE) à ${city} : Guide & Obligations`
+            : `Diagnostic de Performance Énergétique (DPE) & Obligations Immobilières`;
+    } else if (
+        domain === "thermal_study" &&
+        /artisan rge climatisation|climatisation gainable|installateur de climatisation/i.test(title) &&
+        !/étude thermique|etude thermique|re2020|bilan thermique|audit/i.test(title)
+    ) {
+        title = city
+            ? `Étude Thermique Réglementaire & Performance Énergétique à ${city}`
+            : `Étude Thermique Réglementaire & Ingénierie CVC`;
+    }
+
+    return { cleanTitle: title || params.rawTitle, domain, usedFirstBlockAsTitle };
+}
+
+export const revalidate = 3600;
+
+export async function generateStaticParams() {
+    return [];
+}
 
 interface PageProps {
     params: Promise<{
@@ -62,7 +189,7 @@ const fetchArticleFromDbCached = unstable_cache(
 
             if (!article || article.status !== 'PUBLISHED') return null;
 
-            const isSystemAccount = SYSTEM_EXPERT_SLUGS.has(expert.slug) || expert.slug.includes('redaction');
+            const isSystemAccount = isSystemDoorwaySlug(expert.slug);
             let otherArticles: any[] = [];
             if (!isSystemAccount) {
                 otherArticles = await prisma.article.findMany({
@@ -79,38 +206,28 @@ const fetchArticleFromDbCached = unstable_cache(
                         targetCity: true,
                         mainImage: true,
                         publishedAt: true,
-                        createdAt: true
+                        createdAt: true,
                     }
                 });
             } else {
-                // Uses @@unique([expertId, slug]) B-tree index range seek in <0.2ms (0 seq scan)
-                // Creates a complete circular internal link mesh across all 56,000+ articles
-                const nextNeighbors = await prisma.article.findMany({
+                // Fetch real verified artisan articles (fast indexed lookup on ~30 real pros, zero alphabetical doorway mesh!)
+                const realExperts = await prisma.expert.findMany({
                     where: {
-                        expertId: expert.id,
-                        slug: { gt: articleSlug },
-                        status: 'PUBLISHED',
+                        status: 'active',
+                        slug: { notIn: Array.from(SYSTEM_EXPERT_SLUGS) },
                     },
-                    orderBy: { slug: 'asc' },
-                    take: 6,
-                    select: {
-                        slug: true,
-                        title: true,
-                        targetCity: true,
-                        mainImage: true,
-                        publishedAt: true,
-                        createdAt: true,
-                    },
+                    select: { id: true, slug: true },
                 });
-                if (nextNeighbors.length < 6) {
-                    const wrapNeighbors = await prisma.article.findMany({
+                const realExpertMap = new Map(realExperts.map((e) => [e.id, e.slug]));
+                const realIds = Array.from(realExpertMap.keys());
+                if (realIds.length > 0) {
+                    const realArts = await prisma.article.findMany({
                         where: {
-                            expertId: expert.id,
-                            slug: { gt: '', lt: articleSlug },
+                            expertId: { in: realIds },
                             status: 'PUBLISHED',
                         },
-                        orderBy: { slug: 'asc' },
-                        take: 6 - nextNeighbors.length,
+                        orderBy: { createdAt: 'desc' },
+                        take: 4,
                         select: {
                             slug: true,
                             title: true,
@@ -118,18 +235,20 @@ const fetchArticleFromDbCached = unstable_cache(
                             mainImage: true,
                             publishedAt: true,
                             createdAt: true,
+                            expertId: true,
                         },
                     });
-                    otherArticles = [...nextNeighbors, ...wrapNeighbors];
-                } else {
-                    otherArticles = nextNeighbors;
+                    otherArticles = realArts.map((ra) => ({
+                        ...ra,
+                        ownerSlug: realExpertMap.get(ra.expertId) || expert.slug,
+                    }));
                 }
             }
 
             return { expert, article, otherArticles };
         });
     },
-    ["public-article-detail-v3"],
+    ["public-article-detail-v4"],
     { revalidate: 3600 }
 );
 
@@ -157,56 +276,67 @@ const getArticleData = cache(async (slug: string, articleSlug: string) => {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
     const { slug, articleSlug } = await params;
     const canonical = `https://www.gainable.fr/entreprise/${slug}/articles/${articleSlug}`;
+    const isSystemDoorway = isSystemDoorwaySlug(slug);
     const data = await getArticleData(slug, articleSlug);
     if (!data) {
         return {
-            title: "Article introuvable | Gainable.fr",
+            title: "Article introuvable",
+            robots: { index: false, follow: false },
             alternates: { canonical }
         };
     }
 
     const { article, expert } = data;
-    const city = article.targetCity || expert.ville || "";
+    const city = article.targetCity || (!isSystemDoorway ? expert.ville : "") || "";
 
-    // Generate Dynamic and GEO-optimized Meta Title & Description with strong Acquisition intent
-    let metaTitle = article.title;
-    
-    // Ensure acquisition & local artisan keywords are present in Meta Title
-    const hasAcquisition = /installateur|artisan|devis|entreprise|société/i.test(metaTitle);
-    const hasCity = city ? new RegExp(city, 'i').test(metaTitle) : true;
+    let firstBlockText: string | null = null;
+    try {
+        const jc = typeof article.jsonContent === "string" ? JSON.parse(article.jsonContent) : article.jsonContent;
+        if (Array.isArray(jc?.blocks) && jc.blocks[0]?.type === "text") {
+            firstBlockText = jc.blocks[0].value;
+        }
+    } catch {
+        firstBlockText = null;
+    }
 
-    if (city && (!hasAcquisition || !hasCity)) {
-        if (!hasAcquisition && !hasCity) {
-            metaTitle = `Trouver un Installateur de Climatisation à ${city} : Devis & ${article.title}`;
-        } else if (!hasAcquisition) {
-            metaTitle = `Installateur Climatisation - ${article.title}`;
-        } else if (!hasCity) {
-            metaTitle = `${article.title} à ${city}`;
+    const { cleanTitle, domain } = resolveCleanArticleTitle({
+        rawTitle: article.title,
+        articleSlug,
+        introduction: article.introduction,
+        targetCity: city,
+        expertName: expert.nom_entreprise,
+        expertSlug: expert.slug,
+        expertType: expert.expert_type,
+        firstBlockText,
+    });
+
+    // Build clean <title> without overwriting DPE/Thermal Study topics and without duplicating Gainable.fr (layout template appends "| Gainable.fr")
+    let metaTitle = cleanTitle;
+    if (!isSystemDoorway) {
+        const cleanCompany = cleanCompanyDisplayName(expert.nom_entreprise);
+        if (cleanCompany && !new RegExp(cleanCompany.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(metaTitle)) {
+            metaTitle = `${metaTitle} - ${cleanCompany}`;
         }
     }
-    
-    // Add company name suffix
-    metaTitle = `${metaTitle} - ${expert.nom_entreprise}`;
 
-    let metaDesc = article.metaDesc || article.introduction?.slice(0, 160) || "Trouvez un installateur certifié RGE de climatisation gainable et pompe à chaleur au meilleur tarif.";
-    
-    // Enhance description for Local SEO & Artisan Acquisition
-    if (city) {
-        const hasAcquisitionDesc = /installateur|artisan|devis|rge|expert/i.test(metaDesc);
-        if (!hasAcquisitionDesc) {
-            metaDesc = `Trouvez un installateur certifié RGE à ${city}. Devis gratuit & étude thermique sur-mesure. ${metaDesc}`.slice(0, 160);
-        }
-    }
+    const fallbackDesc =
+        domain === "dpe"
+            ? `Guide complet sur le diagnostic immobilier et le DPE${city ? ` à ${city}` : ""} : obligations légales, validité et conseils d'experts.`
+            : domain === "thermal_study"
+            ? `Étude thermique réglementaire, dimensionnement CVC et performance énergétique${city ? ` à ${city}` : ""} par un bureau d'études qualifié.`
+            : `Conseils techniques, étude et installation de climatisation gainable et pompe à chaleur${city ? ` à ${city}` : ""}.`;
+
+    const rawDesc = stripHtmlTags(article.metaDesc || article.introduction) || fallbackDesc;
+    const metaDesc = rawDesc.slice(0, 160);
 
     return {
         title: metaTitle,
         description: metaDesc,
-        robots: {
-            index: true,
-            follow: true,
-        },
+        robots: isSystemDoorway
+            ? { index: false, follow: true }
+            : { index: true, follow: true },
         alternates: {
-            canonical: `https://www.gainable.fr/entreprise/${slug}/articles/${articleSlug}`,
+            canonical,
         },
         openGraph: {
             title: metaTitle,
@@ -216,20 +346,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
                     url: article.mainImage.startsWith('http') 
                         ? article.mainImage 
                         : `https://www.gainable.fr${article.mainImage.startsWith('/') ? '' : '/'}${article.mainImage}`, 
-                    alt: article.altText || article.title 
+                    alt: article.altText || cleanTitle 
                   }] 
                 : [{ url: 'https://www.gainable.fr/assets/logo-share.png' }],
             type: 'article',
-            authors: [expert.nom_entreprise],
+            authors: [cleanCompanyDisplayName(expert.nom_entreprise)],
             publishedTime: article.publishedAt?.toISOString(),
         },
         other: {
-            ...(expert.lat && expert.lng ? {
+            ...(!isSystemDoorway && expert.lat && expert.lng ? {
                 "geo.position": `${expert.lat};${expert.lng}`,
                 "ICBM": `${expert.lat}, ${expert.lng}`
             } : {}),
-            "geo.placename": city,
-            "geo.region": expert.pays ? `${expert.pays}` : "FR",
+            ...(city ? { "geo.placename": city } : {}),
         }
     };
 }
@@ -243,11 +372,18 @@ export default async function PublicArticlePage({ params }: PageProps) {
     }
 
     const { expert, article, otherArticles } = data;
+    const isSystemDoorway = isSystemDoorwaySlug(expert.slug);
+    const displayCompanyName = cleanCompanyDisplayName(expert.nom_entreprise);
 
     let articleContent = article.content || "";
     if (article.targetCity) {
         // Strip out the hardcoded Spintax HTML button so we can render the dynamic React form instead
         articleContent = articleContent.replace(/<div class="mt-12 p-8 bg-slate-900 text-white rounded-2xl text-center shadow-lg hover:shadow-2xl transition-all">[\s\S]*?<\/div>/, '');
+    }
+
+    // Prevent rendering the lead/introduction paragraph TWICE in a row when articleContent begins with <p class="lead">...</p>
+    if (article.introduction) {
+        articleContent = articleContent.replace(/^\s*<p[^>]*class=["'][^"']*lead[^"']*["'][^>]*>[\s\S]*?<\/p>\s*/i, "");
     }
 
     // Resolve Content Blocks (New System)
@@ -261,7 +397,21 @@ export default async function PublicArticlePage({ params }: PageProps) {
         console.error("Error parsing jsonContent", e);
     }
 
-    const hasBlocks = Array.isArray(blocks) && blocks.length > 0;
+    const firstBlockText = (Array.isArray(blocks) && blocks[0]?.type === 'text') ? blocks[0].value : null;
+    const targetCity = article.targetCity || (!isSystemDoorway ? expert.ville : null);
+    const { cleanTitle: displayTitle, usedFirstBlockAsTitle } = resolveCleanArticleTitle({
+        rawTitle: article.title,
+        articleSlug,
+        introduction: article.introduction,
+        targetCity,
+        expertName: expert.nom_entreprise,
+        expertSlug: expert.slug,
+        expertType: expert.expert_type,
+        firstBlockText,
+    });
+
+    const activeBlocks = usedFirstBlockAsTitle ? blocks.slice(1) : blocks;
+    const hasBlocks = Array.isArray(activeBlocks) && activeBlocks.length > 0;
 
     // Group Blocks for Zig-Zag Layout
     const groupedSections: any[] = [];
@@ -288,7 +438,7 @@ export default async function PublicArticlePage({ params }: PageProps) {
 
     if (hasBlocks) {
         let currentSection: any = null;
-        blocks.forEach((block: any) => {
+        activeBlocks.forEach((block: any) => {
             if (block.type === 'h2') {
                 currentSection = { type: 'section', title: block.value, content: [], image: null, alt: null };
                 groupedSections.push(currentSection);
@@ -303,7 +453,7 @@ export default async function PublicArticlePage({ params }: PageProps) {
             } else if (block.type === 'video') {
                 groupedSections.push({ type: 'video', value: block.value });
                 currentSection = null;
-            } else if (block.type === 'text' || block.type === 'h3') {
+            } else if (block.type === 'text' || block.type === 'h3' || block.type === 'html') {
                 if (!currentSection) {
                     currentSection = { type: 'section', content: [] };
                     groupedSections.push(currentSection);
@@ -312,100 +462,99 @@ export default async function PublicArticlePage({ params }: PageProps) {
             }
         });
     } else if (articleContent) {
+        const introNorm = stripHtmlTags(article.introduction).toLowerCase();
         // Fallback: Parse Legacy HTML to Zig-Zag Sections
         const parts = articleContent.split(/<h2.*?>/i);
         parts.forEach((part: string, index: number) => {
             if (index === 0) {
-                // Introduction (text before first H2)
+                // Introduction (text before first H2) — skip if duplicate of article.introduction
                 if (part.trim()) {
                     const { image, alt, cleanHtml } = extractImageFromHtml(part);
-                    groupedSections.push({
-                        type: 'section',
-                        content: [{ type: 'html', value: cleanHtml }],
-                        image,
-                        alt
-                    });
+                    const partTextNorm = stripHtmlTags(cleanHtml).toLowerCase();
+                    const isDuplicateIntro =
+                        Boolean(introNorm && partTextNorm) &&
+                        (partTextNorm === introNorm ||
+                            (introNorm.length > 60 && partTextNorm.startsWith(introNorm.slice(0, 60))));
+
+                    if (!isDuplicateIntro && (partTextNorm || image)) {
+                        groupedSections.push({
+                            type: 'section',
+                            content: partTextNorm ? [{ type: 'html', value: cleanHtml }] : [],
+                            image,
+                            alt
+                        });
+                    } else if (isDuplicateIntro && image) {
+                        groupedSections.push({
+                            type: 'section',
+                            content: [],
+                            image,
+                            alt
+                        });
+                    }
                 }
             } else {
                 // "Title</h2> Content..."
                 const closeIdx = part.indexOf('</h2>');
                 if (closeIdx !== -1) {
-                    const title = part.substring(0, closeIdx).replace(/<\/?[^>]+(>|$)/g, ""); // strip tags
+                    const title = part.substring(0, closeIdx).replace(/<\/?[^>]+(>|$)/g, "").trim(); // strip tags
                     const body = part.substring(closeIdx + 5);
                     const { image, alt, cleanHtml } = extractImageFromHtml(body);
-                    groupedSections.push({
-                        type: 'section',
-                        title: title,
-                        content: [{ type: 'html', value: cleanHtml }],
-                        image,
-                        alt
-                    });
+                    if (title || stripHtmlTags(cleanHtml) || image) {
+                        groupedSections.push({
+                            type: 'section',
+                            title: title,
+                            content: [{ type: 'html', value: cleanHtml }],
+                            image,
+                            alt
+                        });
+                    }
                 }
             }
         });
     }
 
-    console.log("--- DEBUG ARTICLE RENDER ---");
-    console.log("Title:", article.title);
-    console.log("Has Blocks:", hasBlocks);
-    console.log("Blocks Count:", blocks?.length);
-    console.log("Raw JSON:", JSON.stringify(article.jsonContent));
-    console.log("----------------------------");
+    const localSEO = targetCity ? getLocalSEOContext(targetCity, !isSystemDoorway ? expert.pays : undefined) : null;
+    const neighborCities = targetCity ? getGeographicNeighborCities(targetCity, 6) : [];
 
-    // Structured Data (Schema.org)
-    const targetCity = article.targetCity || expert.ville;
-    
-    // Dynamic FAQs for GEO / AI Overview
+    // Dynamic FAQs tailored accurately to territory (zero French RE2020/MaPrimeRénov' hallucination outside Metro France)
     const rawFaqs = (article.faq as any[]) || [];
-    const defaultFaqs = targetCity ? [
-        {
-            question: `Quelles sont les normes RE2020 pour l'installation de climatisation à ${targetCity} ?`,
-            response: `À ${targetCity}, l'installation d'une climatisation réversible ou d'un système gainable doit respecter l'indice de confort d'été (DH) et privilégier les équipements à haute efficacité énergétique décarbonée conformément à la réglementation thermique RE2020.`
-        },
-        {
-            question: `Quelles sont les aides financières disponibles à ${targetCity} pour la pompe à chaleur gainable ?`,
-            response: `Les résidents de ${targetCity} peuvent bénéficier de MaPrimeRénov', de la prime CEE (Certificats d'Économies d'Énergie) ainsi que du prêt à taux zéro pour le remplacement d'un ancien chauffage par un système réversible performant.`
-        },
-        {
-            question: `Comment dimensionner une climatisation gainable à ${targetCity} ?`,
-            response: `Le dimensionnement nécessite une étude thermique préalable prenant en compte l'altitude, l'orientation du logement et l'isolation spécifique aux normes thermiques en vigueur à ${targetCity}.`
-        }
-    ] : [];
-
+    const defaultFaqs = localSEO ? localSEO.localFaqs : [];
     const effectiveFaqs = rawFaqs.length > 0 ? rawFaqs : defaultFaqs;
 
-    const faqSchema = effectiveFaqs.length > 0 ? {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": effectiveFaqs.map(f => ({
-            "@type": "Question",
-            "name": f.question || f.q,
-            "acceptedAnswer": {
-                "@type": "Answer",
-                "text": f.response || f.r
-            }
-        }))
-    } : null;
+    // Clean plain-text articleBody for Schema.org Article (zero raw HTML tags, no retired FAQPage JSON-LD)
+    const plainArticleBody = [
+        stripHtmlTags(article.introduction),
+        hasBlocks
+            ? activeBlocks
+                  .filter((b: any) => b.type === 'h2' || b.type === 'h3' || b.type === 'text' || b.type === 'html')
+                  .map((b: any) => stripHtmlTags(b.value))
+                  .join(' ')
+            : stripHtmlTags(articleContent),
+    ]
+        .filter(Boolean)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
     const jsonLd: any = {
         "@context": "https://schema.org",
         "@type": "Article",
-        "headline": article.title,
+        "headline": displayTitle,
         "image": article.mainImage ? {
             "@type": "ImageObject",
             "url": article.mainImage.startsWith('http') ? article.mainImage : `https://www.gainable.fr${article.mainImage.startsWith('/') ? '' : '/'}${article.mainImage}`,
-            "caption": article.altText || `${article.title} - Climatisation Gainable & RGE ${targetCity}`
+            "caption": article.altText || displayTitle
         } : {
             "@type": "ImageObject",
             "url": "https://www.gainable.fr/assets/logo-share.png",
-            "caption": "Gainable.fr - Réseau National Climatisation & Pompes à Chaleur"
+            "caption": "Gainable.fr - Plateforme Génie Climatique & Performance Énergétique"
         },
         "datePublished": article.publishedAt?.toISOString() || article.createdAt?.toISOString(),
-        "dateModified": article.updatedAt?.toISOString() || article.createdAt?.toISOString() || new Date().toISOString(),
+        "dateModified": article.updatedAt?.toISOString() || article.createdAt?.toISOString(),
         "author": [{
             "@type": "Organization",
-            "name": expert.nom_entreprise,
-            "url": `https://www.gainable.fr/pro/${expert.slug}`
+            "name": displayCompanyName,
+            "url": isSystemDoorway ? "https://www.gainable.fr" : `https://www.gainable.fr/pro/${expert.slug}`
         }],
         "publisher": {
             "@type": "Organization",
@@ -415,8 +564,8 @@ export default async function PublicArticlePage({ params }: PageProps) {
                 "url": "https://www.gainable.fr/gainable-fr-logo-officiel-climatisation.png"
             }
         },
-        "description": article.metaDesc || article.introduction,
-        "articleBody": hasBlocks ? blocks.map(b => b.value).join(' ') : articleContent
+        "description": stripHtmlTags(article.metaDesc || article.introduction),
+        "articleBody": plainArticleBody
     };
 
     if (targetCity) {
@@ -426,7 +575,7 @@ export default async function PublicArticlePage({ params }: PageProps) {
             "address": {
                 "@type": "PostalAddress",
                 "addressLocality": targetCity,
-                "addressCountry": expert.pays || "FR"
+                "addressCountry": localSEO?.territory.countryIso || "FR"
             }
         };
     }
@@ -434,16 +583,20 @@ export default async function PublicArticlePage({ params }: PageProps) {
     const breadcrumbJsonLd = {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
-        "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://www.gainable.fr" },
-            { "@type": "ListItem", "position": 2, "name": expert.nom_entreprise, "item": `https://www.gainable.fr/pro/${expert.slug}` },
-            { "@type": "ListItem", "position": 3, "name": "Articles", "item": `https://www.gainable.fr/pro/${expert.slug}#articles` },
-            { "@type": "ListItem", "position": 4, "name": article.title, "item": `https://www.gainable.fr/entreprise/${slug}/articles/${articleSlug}` }
-        ]
+        "itemListElement": isSystemDoorway
+            ? [
+                { "@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://www.gainable.fr" },
+                { "@type": "ListItem", "position": 2, "name": "Articles & Conseils", "item": "https://www.gainable.fr/articles" },
+                { "@type": "ListItem", "position": 3, "name": displayTitle, "item": `https://www.gainable.fr/entreprise/${slug}/articles/${articleSlug}` }
+            ]
+            : [
+                { "@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://www.gainable.fr" },
+                { "@type": "ListItem", "position": 2, "name": displayCompanyName, "item": `https://www.gainable.fr/pro/${expert.slug}` },
+                { "@type": "ListItem", "position": 3, "name": displayTitle, "item": `https://www.gainable.fr/entreprise/${slug}/articles/${articleSlug}` }
+            ]
     };
 
     const schemaList = [jsonLd, breadcrumbJsonLd];
-    if (faqSchema) schemaList.push(faqSchema);
 
     return (
         <div className="bg-slate-50 min-h-screen pb-20">
@@ -486,12 +639,12 @@ export default async function PublicArticlePage({ params }: PageProps) {
                         {/* Social Share Buttons */}
                         <ShareButtons
                             url={`https://www.gainable.fr/entreprise/${slug}/articles/${articleSlug}`}
-                            title={article.title}
+                            title={displayTitle}
                         />
                     </div>
 
                     <h1 className="text-3xl md:text-5xl font-bold leading-tight text-slate-800">
-                        {article.title}
+                        {displayTitle}
                     </h1>
 
                     {/* Author mini-block */}
@@ -606,78 +759,76 @@ export default async function PublicArticlePage({ params }: PageProps) {
                         />
                     )}
 
-                    {/* DYNAMIC LOCAL CLIMATE & RE2020 BLOCK (For Unique GEO Value) */}
-                    {targetCity && (() => {
-                        const localSEO = getLocalSEOContext(targetCity);
-                        if (!localSEO) return null;
-                        return (
-                            <>
-                                <section className="mt-16 bg-gradient-to-br from-slate-900 via-slate-800 to-[#1F2D3D] text-white p-8 md:p-10 rounded-3xl shadow-2xl relative overflow-hidden border border-slate-700/60">
-                                    <div className="absolute top-0 right-0 w-80 h-80 bg-[#D59B2B]/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
-                                    
-                                    <div className="relative z-10 space-y-6">
-                                        <div className="flex flex-wrap items-center justify-between gap-3">
-                                            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#D59B2B]/20 border border-[#D59B2B]/30 rounded-full text-[#D59B2B] text-xs font-bold uppercase tracking-wider">
-                                                <MapPin className="w-3.5 h-3.5" /> Fiche Climat & Normes • {localSEO.cityName} ({localSEO.department})
-                                            </div>
-                                            <span className="text-xs text-slate-400 bg-white/5 px-3 py-1 rounded-full border border-white/10">
-                                                Zone RE2020 : <strong className="text-white">{localSEO.re2020Zone}</strong>
-                                            </span>
+                    {/* DYNAMIC LOCAL CLIMATE & TERRITORY-ACCURATE NORMS BLOCK */}
+                    {localSEO && (
+                        <>
+                            <section className="mt-16 bg-gradient-to-br from-slate-900 via-slate-800 to-[#1F2D3D] text-white p-8 md:p-10 rounded-3xl shadow-2xl relative overflow-hidden border border-slate-700/60">
+                                <div className="absolute top-0 right-0 w-80 h-80 bg-[#D59B2B]/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+                                
+                                <div className="relative z-10 space-y-6">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#D59B2B]/20 border border-[#D59B2B]/30 rounded-full text-[#D59B2B] text-xs font-bold uppercase tracking-wider">
+                                            <MapPin className="w-3.5 h-3.5" /> Fiche Climat & Normes • {localSEO.cityName} ({localSEO.region})
+                                        </div>
+                                        <span className="text-xs text-slate-300 bg-white/5 px-3 py-1 rounded-full border border-white/10">
+                                            {localSEO.territory.kind === 'FR_METRO' ? (
+                                                <>Zone RE2020 : <strong className="text-white">{localSEO.re2020Zone}</strong></>
+                                            ) : (
+                                                <strong className="text-white">{localSEO.re2020Zone}</strong>
+                                            )}
+                                        </span>
+                                    </div>
+
+                                    <h3 className="text-2xl md:text-3xl font-bold leading-snug text-white">
+                                        Spécificités thermiques et dimensionnement à <span className="text-[#D59B2B]">{localSEO.cityName}</span>
+                                    </h3>
+
+                                    <p className="text-slate-300 text-sm leading-relaxed border-l-2 border-[#D59B2B] pl-4 italic">
+                                        &ldquo;{localSEO.catchphrase}&rdquo; — {localSEO.housingTip}
+                                    </p>
+
+                                    <div className="grid md:grid-cols-3 gap-6 pt-4 border-t border-slate-700/60">
+                                        <div className="bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/10 space-y-2">
+                                            <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Zone & Climat</div>
+                                            <div className="text-lg font-bold text-white">{localSEO.climateZone}</div>
+                                            <p className="text-xs text-slate-300 leading-relaxed">
+                                                Pics chauds jusqu&apos;à {localSEO.summerPeakTemp} et températures basses autour de {localSEO.winterMinTemp}.
+                                            </p>
                                         </div>
 
-                                        <h3 className="text-2xl md:text-3xl font-bold leading-snug text-white">
-                                            Spécificités thermiques et opportunités à <span className="text-[#D59B2B]">{localSEO.cityName}</span>
-                                        </h3>
-
-                                        <p className="text-slate-300 text-sm leading-relaxed border-l-2 border-[#D59B2B] pl-4 italic">
-                                            "{localSEO.catchphrase}" — {localSEO.housingTip}
-                                        </p>
-
-                                        <div className="grid md:grid-cols-3 gap-6 pt-4 border-t border-slate-700/60">
-                                            <div className="bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/10 space-y-2">
-                                                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Zone & Climat</div>
-                                                <div className="text-lg font-bold text-white">{localSEO.climateZone}</div>
-                                                <p className="text-xs text-slate-300 leading-relaxed">
-                                                    Pics estivaux jusqu'à {localSEO.summerPeakTemp} et min hivernales à {localSEO.winterMinTemp}.
-                                                </p>
-                                            </div>
-
-                                            <div className="bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/10 space-y-2">
-                                                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Rendement Inverter</div>
-                                                <div className="text-lg font-bold text-[#D59B2B]">SCOP {localSEO.copEst} • SEER {localSEO.seerEst}</div>
-                                                <p className="text-xs text-slate-300 leading-relaxed">
-                                                    Économies estimées jusqu'à {localSEO.estimatedSavingsPct} sur la facture de chauffage à {localSEO.cityName}.
-                                                </p>
-                                            </div>
-
-                                            <div className="bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/10 space-y-2">
-                                                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Aides Financières</div>
-                                                <div className="text-lg font-bold text-emerald-400">MaPrimeRénov' & CEE</div>
-                                                <p className="text-xs text-slate-300 leading-relaxed">
-                                                    Cumul possible avec l'Éco-PTZ pour les rénovations certifiées RGE à {localSEO.cityName}.
-                                                </p>
-                                            </div>
+                                        <div className="bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/10 space-y-2">
+                                            <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Rendement Inverter</div>
+                                            <div className="text-lg font-bold text-[#D59B2B]">SCOP {localSEO.copEst} • SEER {localSEO.seerEst}</div>
+                                            <p className="text-xs text-slate-300 leading-relaxed">
+                                                Économies d&apos;énergie estimées jusqu&apos;à {localSEO.estimatedSavingsPct} par rapport aux systèmes anciens à {localSEO.cityName}.
+                                            </p>
                                         </div>
 
-                                        {/* Key Points */}
-                                        <div className="pt-4 border-t border-slate-700/60">
-                                            <div className="text-xs font-bold text-[#D59B2B] uppercase tracking-wider mb-3">Recommandations clés pour {localSEO.cityName} :</div>
-                                            <ul className="grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
-                                                {localSEO.keyPoints.map((pt, idx) => (
-                                                    <li key={idx} className="flex items-start gap-2 bg-white/5 p-2.5 rounded-xl border border-white/5">
-                                                        <span className="text-[#D59B2B] font-bold">✓</span> {pt}
-                                                    </li>
-                                                ))}
-                                            </ul>
+                                        <div className="bg-white/5 backdrop-blur p-5 rounded-2xl border border-white/10 space-y-2">
+                                            <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Cadre & Dispositifs</div>
+                                            <div className="text-lg font-bold text-emerald-400">{localSEO.territory.aidTitle}</div>
+                                            <p className="text-xs text-slate-300 leading-relaxed">
+                                                {localSEO.territory.aidDescription}
+                                            </p>
                                         </div>
                                     </div>
-                                </section>
 
-                                {/* INTERACTIVE SIMULATION WIDGET */}
-                                <ThermalCalculator cityName={localSEO.cityName} climateZone={localSEO.climateZone} />
-                            </>
-                        );
-                    })()}
+                                    <div className="pt-4 border-t border-slate-700/60">
+                                        <div className="text-xs font-bold text-[#D59B2B] uppercase tracking-wider mb-3">Recommandations clés pour {localSEO.cityName} :</div>
+                                        <ul className="grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
+                                            {localSEO.keyPoints.map((pt, idx) => (
+                                                <li key={idx} className="flex items-start gap-2 bg-white/5 p-2.5 rounded-xl border border-white/5">
+                                                    <span className="text-[#D59B2B] font-bold">✓</span> {pt}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <ThermalCalculator cityName={localSEO.cityName} climateZone={localSEO.climateZone} />
+                        </>
+                    )}
 
                     {/* FAQ SECTION */}
                     {effectiveFaqs.length > 0 && (
@@ -720,62 +871,82 @@ export default async function PublicArticlePage({ params }: PageProps) {
                                 )}
                             </h3>
                             <p className="text-slate-500 mt-2 max-w-xl mx-auto">
-                                Décrivez votre besoin pour recevoir une étude personnalisée et des devis d'installateurs locaux certifiés RGE {targetCity ? `à ${targetCity}` : ""}.
+                                Décrivez votre besoin pour recevoir une étude personnalisée et être recontacté par un professionnel qualifié {targetCity ? `intervenant à ${targetCity}` : ""}.
                             </p>
                         </div>
                         
                         <div className="relative z-10">
                             <InternationalLeadForm 
                                 city={targetCity || "votre secteur"}
-                                expertId={expert.slug !== 'bureau-etude-gainable' && expert.slug !== 'gainable-fr' && !expert.slug.includes('redaction') ? expert.id : undefined}
-                                expertName={expert.nom_entreprise}
+                                expertId={!isSystemDoorway ? expert.id : undefined}
+                                expertName={displayCompanyName}
                                 hideHeader={true}
                             />
                         </div>
                     </div>
 
-                    {/* OTHER REALISATIONS BY THIS ARTISAN (INTERNAL LINKING ENGINE) */}
-                    {otherArticles && otherArticles.length > 0 && (
-                        <section className="mt-16 bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+                    {/* SAME-COUNTRY GEOGRAPHIC PROXIMITY LINKS (REPLACES ALPHABETICAL CROSS-COUNTRY NEIGHBOR MESH) */}
+                    {neighborCities.length > 0 && (
+                        <section className="mt-12 bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+                            <h2 className="text-xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2">
+                                <MapPin className="w-5 h-5 text-[#D59B2B]" />
+                                Secteurs proches de {targetCity} ({localSEO?.region})
+                            </h2>
+                            <div className="flex flex-wrap gap-2.5">
+                                {neighborCities.map((nc) => (
+                                    <Link
+                                        key={nc.slug}
+                                        href={`/climatisation/${nc.slug}`}
+                                        className="px-4 py-2 rounded-full text-sm font-medium bg-slate-50 border border-slate-200 text-slate-700 hover:border-[#D59B2B] hover:text-[#D59B2B] transition-colors"
+                                    >
+                                        Climatisation {nc.name}
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+
+                    {/* OTHER REALISATIONS BY THIS ARTISAN OR VERIFIED ARTISANS */}
+                    {otherArticles && otherArticles.length > 0 && (!isSystemDoorway || localSEO?.territory.kind === 'FR_METRO' || !localSEO) && (
+                        <section className="mt-12 bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
                             <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
                                 <h2 className="text-2xl font-bold text-[#1F2D3D]">
-                                    {(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable')
-                                        ? "Guides techniques & études CVC associés"
-                                        : `Autres chantiers & conseils de ${expert.nom_entreprise}`}
+                                    {isSystemDoorway
+                                        ? "Réalisations & études de nos professionnels vérifiés"
+                                        : `Autres chantiers & conseils de ${displayCompanyName}`}
                                 </h2>
                                 <Link
-                                    href={(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable')
-                                        ? "/articles"
-                                        : `/pro/${expert.slug}`}
+                                    href={isSystemDoorway ? "/articles" : `/pro/${expert.slug}`}
                                     className="text-sm font-bold text-[#D59B2B] hover:underline flex items-center gap-1"
                                 >
-                                    {(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable')
-                                        ? "Tous les dossiers techniques"
-                                        : "Voir le profil complet"} <ArrowRight className="w-4 h-4" />
+                                    {isSystemDoorway ? "Tous les articles d'experts" : "Voir le profil complet"} <ArrowRight className="w-4 h-4" />
                                 </Link>
                             </div>
                             <div className="grid sm:grid-cols-2 gap-4">
-                                {otherArticles.map((oa) => (
-                                    <Link
-                                        key={oa.slug}
-                                        href={`/entreprise/${expert.slug}/articles/${oa.slug}`}
-                                        className="group p-4 rounded-2xl border border-slate-100 hover:border-[#D59B2B] hover:shadow-md transition-all bg-slate-50/60 flex flex-col justify-between"
-                                    >
-                                        <div>
-                                            {oa.targetCity && (
-                                                <span className="text-xs font-bold text-[#D59B2B] uppercase tracking-wider block mb-1">
-                                                    {oa.targetCity}
-                                                </span>
-                                            )}
-                                            <h3 className="font-bold text-slate-800 group-hover:text-[#D59B2B] transition-colors line-clamp-2 text-base">
-                                                {oa.title}
-                                            </h3>
-                                        </div>
-                                        <span className="text-xs font-semibold text-[#D59B2B] mt-3 inline-flex items-center gap-1">
-                                            Lire l&apos;article <ArrowRight className="w-3.5 h-3.5" />
-                                        </span>
-                                    </Link>
-                                ))}
+                                {otherArticles.map((oa) => {
+                                    const targetExpertSlug = oa.ownerSlug || expert.slug;
+                                    return (
+                                        <Link
+                                            key={`${targetExpertSlug}-${oa.slug}`}
+                                            href={`/entreprise/${targetExpertSlug}/articles/${oa.slug}`}
+                                            className="group p-4 rounded-2xl border border-slate-100 hover:border-[#D59B2B] hover:shadow-md transition-all bg-slate-50/60 flex flex-col justify-between"
+                                        >
+                                            <div>
+                                                {oa.targetCity && (
+                                                    <span className="text-xs font-bold text-[#D59B2B] uppercase tracking-wider block mb-1">
+                                                        {oa.targetCity}
+                                                    </span>
+                                                )}
+                                                <h3 className="font-bold text-slate-800 group-hover:text-[#D59B2B] transition-colors line-clamp-2 text-base">
+                                                    {oa.title}
+                                                </h3>
+                                            </div>
+                                            <span className="text-xs font-semibold text-[#D59B2B] mt-3 inline-flex items-center gap-1">
+                                                Lire l&apos;article <ArrowRight className="w-3.5 h-3.5" />
+                                            </span>
+                                        </Link>
+                                    );
+                                })}
                             </div>
                         </section>
                     )}
@@ -871,10 +1042,11 @@ export default async function PublicArticlePage({ params }: PageProps) {
                     </div>
                 </aside>
             </div>
-            {(expert.slug === 'gainable-fr' || expert.slug.includes('redaction') || expert.slug === 'bureau-etude-gainable') && (
+            {isSystemDoorway && (
                 <InternalLinking
-                    zipCode={expert.code_postal}
+                    zipCode={targetCity ? undefined : expert.code_postal}
                     city={targetCity}
+                    countryCode={localSEO?.territory.countryIso}
                     currentExpertSlug={expert.slug}
                     currentArticleSlug={article.slug}
                 />

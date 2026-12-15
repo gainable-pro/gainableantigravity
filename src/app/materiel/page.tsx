@@ -194,6 +194,29 @@ export default function MaterielPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Accueil",
+                item: "https://www.gainable.fr",
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: "Matériel Climatisation",
+                item: "https://www.gainable.fr/materiel",
+              },
+            ],
+          }),
+        }}
+      />
       {/* Hero Header */}
       <section className="relative overflow-hidden bg-[#1F2D3D] text-white py-16 px-4">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,#2c3e50,transparent)] opacity-40"></div>

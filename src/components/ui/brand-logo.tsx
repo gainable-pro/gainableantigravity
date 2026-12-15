@@ -51,14 +51,19 @@ export const BrandLogo = ({ brand, size = 40 }: { brand: string; size?: number }
         );
     }
 
+    const boxWidth = Math.round(size * 2.5);
     return (
-        <div className="relative flex items-center justify-center px-1.5 bg-white border border-slate-200/80 rounded-md" style={{ width: size * 2.6, height: size }}>
+        <div
+            className="flex items-center justify-center px-1.5 bg-white border border-slate-200/80 rounded-md overflow-hidden"
+            style={{ width: boxWidth, height: size }}
+        >
             <Image
                 src={`/assets/brands/${logoFile}`}
                 alt={`${brand} logo`}
-                fill
-                className="object-contain p-0.5"
-                sizes={`${size * 2.6}px`}
+                width={Math.max(48, boxWidth - 12)}
+                height={Math.max(20, size - 6)}
+                className="object-contain max-h-full w-auto"
+                sizes="80px"
             />
         </div>
     );

@@ -7,7 +7,7 @@ import { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
-const SYSTEM_SLUGS = ["gainable-fr", "redaction-gainable", "bureau-etude-gainable"];
+const SYSTEM_SLUGS = ["gainable-fr", "redaction-gainable", "gainable-redaction", "bureau-etude-gainable"];
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +20,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
     return {
         title: currentPage > 1
-            ? `Outils & Conseils en Climatisation Gainable — Page ${currentPage} | Gainable.fr`
-            : "Outils & Conseils en Climatisation Gainable | Gainable.fr",
-        description: "Retrouvez tous nos guides, conseils d'experts et articles sur la climatisation gainable. Isolation, prix, installation, fonctionnement.",
+            ? `Articles & Réalisations d'Experts CVC — Page ${currentPage}`
+            : "Articles, Chantiers & Conseils d'Experts en Climatisation Gainable",
+        description: "Découvrez les études de cas, chantiers réels et conseils techniques publiés par les professionnels vérifiés du réseau Gainable.fr (climatisation gainable, PAC, études thermiques, DPE).",
         alternates: {
             canonical,
         },
@@ -58,67 +58,47 @@ const getArticlesData = unstable_cache(
         };
 
         return await withDbRetry(async () => {
-            // Fetch real artisan expert IDs (~30 rows) and system expert IDs (3 rows)
-            // Using `expertId: { in: realArtisanIds }` uses B-tree index directly in 2ms instead of scanning 56k rows with NOT IN!
+            // Exclusively list real verified professionals' published articles (100% authentic E-E-A-T content)
             const allExperts = await prisma.expert.findMany({
                 select: { id: true, slug: true },
             });
             const systemSet = new Set(SYSTEM_SLUGS);
-            const realArtisanIds = allExperts.filter((e) => !systemSet.has(e.slug)).map((e) => e.id);
-            const systemExpertIds = allExperts.filter((e) => systemSet.has(e.slug)).map((e) => e.id);
+            const realArtisanIds = allExperts
+                .filter((e) => !systemSet.has(e.slug) && !e.slug.includes('redaction'))
+                .map((e) => e.id);
 
-            const [artisanCount, approxRes] = await Promise.all([
+            const artisanCount =
                 realArtisanIds.length > 0
-                    ? prisma.article.count({
+                    ? await prisma.article.count({
                           where: {
                               status: 'PUBLISHED',
                               expertId: { in: realArtisanIds },
                           },
                       })
-                    : Promise.resolve(0),
-                // Instant 0.1ms PostgreSQL catalog row estimate instead of scanning 56k heap pages on disk
-                prisma.$queryRaw<Array<{ approx: number }>>`SELECT GREATEST(0, reltuples::int) AS approx FROM pg_class WHERE relname = 'Article' LIMIT 1`,
-            ]);
+                    : 0;
 
-            const totalApprox = approxRes?.[0]?.approx || 56000;
-            const systemCount = Math.max(0, totalApprox - artisanCount);
-            const totalCount = artisanCount + systemCount;
-            let articles: any[] = [];
+            const articles =
+                realArtisanIds.length > 0
+                    ? await prisma.article.findMany({
+                          where: {
+                              status: 'PUBLISHED',
+                              expertId: { in: realArtisanIds },
+                          },
+                          orderBy: { createdAt: 'desc' },
+                          take,
+                          skip,
+                          select: articleSummarySelect,
+                      })
+                    : [];
 
-            if (skip < artisanCount && realArtisanIds.length > 0) {
-                const artisanArticles = await prisma.article.findMany({
-                    where: {
-                        status: 'PUBLISHED',
-                        expertId: { in: realArtisanIds },
-                    },
-                    orderBy: { createdAt: 'desc' },
-                    take,
-                    skip,
-                    select: articleSummarySelect,
-                });
-                articles = [...artisanArticles];
-            }
-
-            if (articles.length < take) {
-                const remainingTake = take - articles.length;
-                const systemSkip = Math.max(0, skip - artisanCount);
-                const systemArticles = await prisma.article.findMany({
-                    where: {
-                        status: 'PUBLISHED',
-                        expertId: { in: systemExpertIds },
-                    },
-                    orderBy: { createdAt: 'desc' },
-                    take: remainingTake,
-                    skip: systemSkip,
-                    select: articleSummarySelect,
-                });
-                articles = [...articles, ...systemArticles];
-            }
-
-            return { articles, totalCount, totalPages: Math.max(1, Math.ceil(totalCount / take)) };
+            return {
+                articles,
+                totalCount: artisanCount,
+                totalPages: Math.max(1, Math.ceil(artisanCount / take)),
+            };
         });
     },
-    ["articles-listing-page-v3"],
+    ["articles-listing-page-v4"],
     { revalidate: 600 }
 );
 
@@ -275,32 +255,6 @@ export default async function ArticlesPage({ searchParams }: { searchParams: Pro
                         <p className="text-slate-500 text-lg">Aucun article publié pour le moment.</p>
                     </div>
                 )}
-
-                {/* COMPLETE HTML DIRECTORY HUB (2-CLICK CRAWL PATH TO ALL 56,000+ ARTICLES) */}
-                <section className="mt-16 bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
-                    <div className="max-w-3xl mb-6">
-                        <h2 className="text-2xl font-bold text-[#1F2D3D] mb-2">
-                            Index complet de la bibliothèque technique CVC &amp; Génie Climatique
-                        </h2>
-                        <p className="text-sm text-slate-600">
-                            Accédez directement à l&apos;ensemble de nos {totalCount.toLocaleString('fr-FR')} guides locaux, études thermiques RE2020, comparatifs de pompes à chaleur et tarifs de climatisation gainable par commune :
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        {Array.from({ length: Math.max(1, Math.ceil(totalCount / 1000)) }, (_, idx) => {
-                            const vol = idx + 1;
-                            return (
-                                <Link
-                                    key={vol}
-                                    href={`/articles/index/${vol}`}
-                                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-[#FFF8ED] text-slate-700 hover:text-[#D59B2B] border border-slate-200 hover:border-[#D59B2B] transition-all"
-                                >
-                                    Volume {vol} ({((vol - 1) * 1000 + 1).toLocaleString('fr-FR')} – {Math.min(vol * 1000, totalCount).toLocaleString('fr-FR')})
-                                </Link>
-                            );
-                        })}
-                    </div>
-                </section>
             </div>
         </div>
     );

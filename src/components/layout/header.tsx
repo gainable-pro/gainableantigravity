@@ -68,6 +68,7 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
                             src={logoSrc}
                             alt={isMaroc ? "Gainable.ma" : "Gainable.fr"}
                             fill
+                            sizes="240px"
                             className="object-contain"
                             priority
                         />
@@ -91,6 +92,7 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
                         src={logoSrc}
                         alt={isMaroc ? "Gainable.ma" : "Gainable.fr"}
                         fill
+                        sizes="(max-width: 640px) 144px, (max-width: 768px) 176px, 210px"
                         className="object-contain object-left rtl:object-right"
                         priority
                     />

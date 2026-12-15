@@ -74,7 +74,7 @@ export function ProCard({
                         fill
                         className="object-contain p-3"
                         priority={priority}
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 20vw, 15vw"
+                        sizes="(max-width: 768px) 180px, 220px"
                     />
                 ) : (
                     <span className="text-3xl font-bold text-slate-300">{name.charAt(0)}</span>

@@ -57,11 +57,8 @@ export async function generateMetadata(): Promise<Metadata> {
             canonical: canonicalUrl,
             languages: {
                 'fr-FR': 'https://www.gainable.fr/trouver-installateur',
-                'fr-CH': 'https://www.gainable.ch/trouver-installateur',
-                'fr-BE': 'https://www.gainable.be/trouver-installateur',
                 'fr-MA': 'https://www.gainable.ma/trouver-installateur',
-                'ar-MA': 'https://www.gainable.ma/trouver-installateur?lang=ar',
-                'x-default': 'https://www.ductedexpert.com/en/find-installer',
+                'x-default': 'https://www.gainable.fr/trouver-installateur',
             }
         },
         openGraph: {
@@ -121,17 +118,13 @@ export default async function DirectoryPage() {
                 expert_type: true,
                 is_labeled: true,
                 photos: { take: 1, select: { photo_url: true } },
+                certifications: { select: { value: true } },
             }
         })
     );
 
     const countryMatched = allActivePool.filter(e => normalizeCountryIso(e.pays, 'FR') === brand.country);
-    const activeExperts = countryMatched.length >= 3
-        ? countryMatched.slice(0, 12)
-        : [
-            ...countryMatched,
-            ...allActivePool.filter(e => !countryMatched.some(m => m.slug === e.slug)),
-        ].slice(0, 12);
+    const activeExperts = countryMatched.slice(0, 12);
 
     const breadcrumbSchema = {
         '@context': 'https://schema.org',
@@ -162,7 +155,8 @@ export default async function DirectoryPage() {
                     lat: e.lat,
                     lng: e.lng,
                     expertTypes: [e.expert_type],
-                    isLabeled: e.is_labeled
+                    isLabeled: e.is_labeled,
+                    certifications: e.certifications?.map((c) => c.value) || [],
                 }))}
             />
 

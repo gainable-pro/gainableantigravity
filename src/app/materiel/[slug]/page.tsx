@@ -292,7 +292,7 @@ export async function generateMetadata({
 }
 
 // ─────────────────────────────────────────────────────────────
-// JSON-LD Structured Data
+// JSON-LD Structured Data (Informational Equipment Sheet — no fake merchant Offer or ratings)
 // ─────────────────────────────────────────────────────────────
 function ProductJsonLd({
   product,
@@ -309,101 +309,91 @@ function ProductJsonLd({
       : product.brand.charAt(0) + product.brand.slice(1).toLowerCase();
 
   const isAirzone = product.brand.toUpperCase() === "AIRZONE";
-  const jsonLd = {
+  const type = getProductType(product.title);
+  const additionalProperty: Array<Record<string, any>> = [
+    {
+      "@type": "PropertyValue",
+      name: "Référence fabricant",
+      value: product.manufacturerSku,
+    },
+  ];
+  if (product.soneparSku) {
+    additionalProperty.push({
+      "@type": "PropertyValue",
+      name: "Référence distributeur Sonepar",
+      value: product.soneparSku,
+    });
+  }
+  if (product.fluid) {
+    additionalProperty.push({
+      "@type": "PropertyValue",
+      name: "Fluide frigorigène",
+      value: product.fluid,
+    });
+  }
+  if (product.seer) {
+    additionalProperty.push({
+      "@type": "PropertyValue",
+      name: "SEER (Efficacité saisonnière froid)",
+      value: product.seer,
+    });
+  }
+  if (product.scop) {
+    additionalProperty.push({
+      "@type": "PropertyValue",
+      name: "SCOP (Efficacité saisonnière chaud)",
+      value: product.scop,
+    });
+  }
+  if (publicPrice.rawHt > 0) {
+    additionalProperty.push({
+      "@type": "PropertyValue",
+      name: "Tarif public catalogue indicatif (hors pose)",
+      value: publicPrice.fullDisplay,
+    });
+  }
+
+  const jsonLd: Record<string, any> = {
     "@context": "https://schema.org",
     "@type": "Product",
+    "@id": `https://www.gainable.fr/materiel/${slug}#product`,
     name: product.title,
     sku: product.manufacturerSku,
     mpn: product.manufacturerSku,
+    category: type,
     brand: { "@type": "Brand", name: brandLabel },
+    manufacturer: { "@type": "Organization", name: brandLabel },
     image: product.localImage
       ? `https://www.gainable.fr/${product.localImage}`
       : (product.imageUrl || undefined),
     description: isAirzone
-      ? `Pack plénum zoning Airzone ${product.manufacturerSku} — solution de régulation multi-zones pour climatisation gainable. Webserver, thermostats et sondes inclus. Installation par un expert CVC certifié RGE.`
-      : `Achat, tarif de pose et installation de la climatisation ${product.title} (${brandLabel}). Obtenez un devis matériel + pose par un installateur certifié RGE.`,
+      ? `Fiche technique du pack plénum zoning Airzone ${product.manufacturerSku} — solution de régulation multi-zones pour climatisation gainable. Tarif public constructeur indicatif et mise en relation avec un installateur CVC certifié.`
+      : `Fiche technique et tarif public catalogue de l'équipement ${product.title} (${brandLabel}, réf. ${product.manufacturerSku}). Mise en relation avec un installateur CVC certifié pour devis matériel + pose.`,
     url: `https://www.gainable.fr/materiel/${slug}`,
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.8",
-      reviewCount: "14",
-      bestRating: "5",
-      worstRating: "1"
-    },
-    offers:
-      publicPrice.rawHt > 0
-        ? {
-            "@type": "Offer",
-            priceCurrency: "EUR",
-            price: publicPrice.rawHt.toFixed(2),
-            priceValidUntil: new Date(new Date().getFullYear() + 1, 11, 31).toISOString().split('T')[0],
-            availability: "https://schema.org/InStock",
-            itemCondition: "https://schema.org/NewCondition",
-            seller: {
-              "@type": "Organization",
-              name: "Gainable",
-              url: "https://www.gainable.fr",
-            },
-            shippingDetails: {
-              "@type": "OfferShippingDetails",
-              "shippingRate": {
-                "@type": "MonetaryAmount",
-                "value": "0",
-                "currency": "EUR"
-              },
-              "shippingDestination": {
-                "@type": "DefinedRegion",
-                "addressCountry": "FR"
-              },
-              "deliveryTime": {
-                "@type": "ShippingDeliveryTime",
-                "handlingTime": {
-                  "@type": "QuantitativeValue",
-                  "minValue": "0",
-                  "maxValue": "1",
-                  "unitCode": "DAY"
-                },
-                "transitTime": {
-                  "@type": "QuantitativeValue",
-                  "minValue": "1",
-                  "maxValue": "3",
-                  "unitCode": "DAY"
-                }
-              }
-            },
-            hasMerchantReturnPolicy: {
-              "@type": "MerchantReturnPolicy",
-              "applicableCountry": "FR",
-              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnPeriod",
-              "merchantReturnDays": "14",
-              "returnMethod": "https://schema.org/ReturnByMail",
-              "returnFees": "https://schema.org/FreeReturn"
-            }
-          }
-        : undefined,
+    additionalProperty,
   };
 
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
+    "@id": `https://www.gainable.fr/materiel/${slug}#breadcrumb`,
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Accueil", item: "https://www.gainable.fr" },
       { "@type": "ListItem", position: 2, name: "Matériel", item: "https://www.gainable.fr/materiel" },
-      { "@type": "ListItem", position: 3, name: product.title, item: `https://www.gainable.fr/materiel/${slug}` },
+      { "@type": "ListItem", position: 3, name: product.manufacturerSku, item: `https://www.gainable.fr/materiel/${slug}` },
     ],
   };
 
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
-    </>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [jsonLd, breadcrumbJsonLd],
+        }),
+      }}
+    />
   );
 }
 
@@ -519,17 +509,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   {product.title}
                 </h1>
                 
-                {/* Visual Rating & Stock Badges for Commercial Intent */}
-                <div className="flex flex-wrap gap-4 items-center mb-4">
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star key={s} className="h-4 w-4 fill-amber-400 text-amber-400" />
-                    ))}
-                    <span className="text-xs font-semibold text-slate-600 ml-1.5">4.8/5 (14 avis installateurs)</span>
-                  </div>
+                {/* Technical Sheet & Distributor Reference Badges */}
+                <div className="flex flex-wrap gap-3 items-center mb-4">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                    <BadgeCheck className="h-3.5 w-3.5 text-[#D59B2B]" />
+                    Fiche Technique Officielle Constructeur
+                  </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-                    Matériel Disponible (En stock grossiste)
+                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
+                    Référence catalogue grossiste pro
                   </span>
                 </div>
 

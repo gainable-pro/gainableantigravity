@@ -6,9 +6,13 @@ import { BookOpen, MapPin, ArrowLeft, ArrowRight } from "lucide-react";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { JsonLd } from "@/components/seo/JsonLd";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
 
-const CHUNK_SIZE = 1000;
+export async function generateStaticParams() {
+    return [];
+}
+
+const CHUNK_SIZE = 60;
 
 const getCachedTotalPublishedEstimate = unstable_cache(
     async () => {
@@ -77,13 +81,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     const canonical = `https://www.gainable.fr/articles/index/${pageNum}`;
     return {
-        title: `Répertoire des Guides & Dossiers Climatisation Gainable — Volume ${pageNum} | Gainable.fr`,
-        description: `Index complet (Volume ${pageNum}) des études de cas locales, guides techniques, tarifs d'installation de climatisation gainable, pompes à chaleur et DPE en France, Belgique et Suisse.`,
+        title: `Archives des Guides & Dossiers Techniques CVC — Page ${pageNum}`,
+        description: `Archives (Page ${pageNum}) des dossiers techniques, études thermiques et guides climatisation gainable.`,
         alternates: {
             canonical,
         },
         robots: {
-            index: true,
+            index: false,
             follow: true,
         },
     };
@@ -199,29 +203,27 @@ export default async function ArticlesVolumeIndexPage({ params }: PageProps) {
                     </ul>
                 </section>
 
-                {/* ALL VOLUMES CROSS-LINKS (2-CLICK ACCESS TO ALL 56,000+ ARTICLES) */}
-                <nav aria-label="Volumes du catalogue d'articles" className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
-                    <h2 className="text-base font-bold text-[#1F2D3D] mb-4">
-                        Parcourir tous les volumes de la bibliothèque technique ({totalVolumes} volumes)
-                    </h2>
-                    <div className="flex flex-wrap gap-2">
-                        {Array.from({ length: totalVolumes }, (_, idx) => {
-                            const v = idx + 1;
-                            const active = v === pageNum;
-                            return (
-                                <Link
-                                    key={v}
-                                    href={`/articles/index/${v}`}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                                        active
-                                            ? "bg-[#D59B2B] text-white border-[#D59B2B]"
-                                            : "bg-slate-50 text-slate-700 border-slate-200 hover:border-[#D59B2B] hover:text-[#D59B2B]"
-                                    }`}
-                                >
-                                    Vol. {v}
-                                </Link>
-                            );
-                        })}
+                {/* COMPACT PAGINATION WINDOW (AVOIDS MASSIVE HTML LINK DUMP) */}
+                <nav aria-label="Pagination des archives" className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                        {Array.from({ length: 7 }, (_, idx) => pageNum - 3 + idx)
+                            .filter((v) => v >= 1 && v <= Math.min(100, totalVolumes))
+                            .map((v) => {
+                                const active = v === pageNum;
+                                return (
+                                    <Link
+                                        key={v}
+                                        href={`/articles/index/${v}`}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                                            active
+                                                ? "bg-[#D59B2B] text-white border-[#D59B2B]"
+                                                : "bg-slate-50 text-slate-700 border-slate-200 hover:border-[#D59B2B] hover:text-[#D59B2B]"
+                                        }`}
+                                    >
+                                        Page {v}
+                                    </Link>
+                                );
+                            })}
                     </div>
                 </nav>
             </div>

@@ -131,12 +131,29 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
     const [locationFilter, setLocationFilter] = useState(getParam('city') || "");
     const [countryFilter, setCountryFilter] = useState(getParam('country') || "");
-    const [selectedTechs, setSelectedTechs] = useState<string[]>(getListParam('technologies'));
-    const [selectedDiags, setSelectedDiags] = useState<string[]>(getListParam('interventions'));
-    const [selectedBatiments, setSelectedBatiments] = useState<string[]>(getListParam('batiments'));
+    const [selectedTechs, setSelectedTechs] = useState<string[]>(getListParam('technologies').filter(Boolean));
+    const [selectedDiags, setSelectedDiags] = useState<string[]>(getListParam('interventions').filter(Boolean));
+    const [selectedBatiments, setSelectedBatiments] = useState<string[]>(getListParam('batiments').filter(Boolean));
+    const [currentPage, setCurrentPage] = useState(1);
+    const ITEMS_PER_PAGE = 10;
 
-    // Real Data State
-    const [experts, setExperts] = useState<any[]>(initialExperts);
+    // Pre-filter initialExperts synchronously when URL params (e.g. ?filter=bureau_etude or ?filter=diagnostiqueur) are present on ISR homepage
+    const [experts, setExperts] = useState<any[]>(() => {
+        if (isDefault && !getParam('city') && !getParam('country')) {
+            return initialExperts;
+        }
+        return initialExperts.filter((e) => {
+            const types: string[] = e.expertTypes || [];
+            const typeMatch =
+                (initialSociete && types.includes('cvc_climatisation')) ||
+                (initialBureau && types.includes('bureau_detude')) ||
+                (initialDiag && types.includes('diagnostics_dpe'));
+            if (!typeMatch) return false;
+            const cityQ = (getParam('city') || '').trim().toLowerCase();
+            if (cityQ && !(e.city || '').toLowerCase().includes(cityQ)) return false;
+            return true;
+        });
+    });
     const [isLoading, setIsLoading] = useState(false);
 
     const [selectedExperts, setSelectedExperts] = useState<any[]>([]);
@@ -273,6 +290,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             if (res.ok) {
                 const data = await res.json();
                 setExperts(data);
+                setCurrentPage(1);
             }
         } catch (error) {
             console.error("Error fetching experts:", error);
@@ -287,7 +305,19 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
-            return;
+            const hasInitialUrlFilters = Boolean(
+                filterParam ||
+                typeParams.length > 0 ||
+                locationFilter ||
+                countryFilter ||
+                selectedTechs.length > 0 ||
+                selectedDiags.length > 0 ||
+                selectedBatiments.length > 0 ||
+                getParam('q')
+            );
+            if (!hasInitialUrlFilters) {
+                return;
+            }
         }
 
         // Debounce fetching
@@ -539,14 +569,16 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                             {isLoading ? (
                                 <p>{t.loadingExperts}</p>
                             ) : experts.length > 0 ? (
-                                experts.map(pro => (
+                                experts
+                                    .slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+                                    .map((pro) => (
                                     <ProCard
                                         key={pro.id}
                                         id={pro.id}
                                         slug={pro.slug}
                                         {...pro}
                                         selectable={true}
-                                        priority={experts.indexOf(pro) < 4} // Preload first 4 items for UX/LCP
+                                        priority={false}
                                         isSelected={!!selectedExperts.find(e => e.id === pro.id)}
                                         onToggleSelect={() => toggleExpertSelection({
                                             id: pro.id,
@@ -577,12 +609,47 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                             )}
                         </div>
 
-                        {/* Pagination mockup */}
-                        <div className="flex justify-center pt-8 pb-4">
-                            <Button variant="outline" disabled>Précédent</Button>
-                            <Button variant="outline" className="bg-sky-50 mx-2">1</Button>
-                            <Button variant="outline">Suivant</Button>
-                        </div>
+                        {/* Functional client pagination (keeps initial SSR HTML lightweight < 150 KB while SearchMap shows all pins) */}
+                        {experts.length > ITEMS_PER_PAGE && (
+                            <div className="flex flex-wrap items-center justify-center gap-2 pt-8 pb-4">
+                                <Button
+                                    variant="outline"
+                                    disabled={currentPage <= 1}
+                                    onClick={() => {
+                                        setCurrentPage((p) => Math.max(1, p - 1));
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }}
+                                >
+                                    Précédent
+                                </Button>
+                                {Array.from({ length: Math.ceil(experts.length / ITEMS_PER_PAGE) }, (_, idx) => {
+                                    const p = idx + 1;
+                                    return (
+                                        <Button
+                                            key={p}
+                                            variant="outline"
+                                            onClick={() => {
+                                                setCurrentPage(p);
+                                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                            }}
+                                            className={p === currentPage ? "bg-[#1F2D3D] text-white border-[#1F2D3D] hover:bg-[#2c3e50] hover:text-white" : ""}
+                                        >
+                                            {p}
+                                        </Button>
+                                    );
+                                })}
+                                <Button
+                                    variant="outline"
+                                    disabled={currentPage >= Math.ceil(experts.length / ITEMS_PER_PAGE)}
+                                    onClick={() => {
+                                        setCurrentPage((p) => Math.min(Math.ceil(experts.length / ITEMS_PER_PAGE), p + 1));
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }}
+                                >
+                                    Suivant
+                                </Button>
+                            </div>
+                        )}
                     </main>
 
                     {/* --- RIGHT: MAP (Sticky) --- */}
