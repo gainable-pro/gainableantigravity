@@ -77,15 +77,18 @@ export default function AdminDashboardClient({
     const [showResolvedIssues, setShowResolvedIssues] = useState<boolean>(false);
     const [loadingMap, setLoadingMap] = useState<Record<string, string | null>>({});
     const [filterType, setFilterType] = useState<string>("all");
-    const [filterCountry, setFilterCountry] = useState<string>("FR_EUR");
+    const [filterCountry, setFilterCountry] = useState<string>("FR_ONLY");
     const [searchQuery, setSearchQuery] = useState<string>("");
-    const [activeTab, setActiveTab] = useState<"users" | "morocco" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
+    const [activeTab, setActiveTab] = useState<"users" | "morocco" | "spain" | "italy" | "germany" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
     const router = useRouter();
 
-    const normalizeAdminCountry = (pays?: string | null): "FR" | "MA" | "CH" | "BE" | "OTHER" => {
+    const normalizeAdminCountry = (pays?: string | null): "FR" | "MA" | "ES" | "IT" | "DE" | "CH" | "BE" | "OTHER" => {
         const raw = (pays || "").trim().toLowerCase();
         if (!raw || raw === "fr" || raw.includes("france")) return "FR";
         if (raw === "ma" || raw.includes("maroc") || raw.includes("morocco")) return "MA";
+        if (raw === "es" || raw.includes("spain") || raw.includes("espagne") || raw.includes("españa")) return "ES";
+        if (raw === "it" || raw.includes("italy") || raw.includes("italie") || raw.includes("italia")) return "IT";
+        if (raw === "de" || raw.includes("germany") || raw.includes("allemagne") || raw.includes("deutschland")) return "DE";
         if (raw === "ch" || raw.includes("suisse") || raw.includes("switzerland")) return "CH";
         if (raw === "be" || raw.includes("belgique") || raw.includes("belgium")) return "BE";
         return "OTHER";
@@ -94,10 +97,22 @@ export default function AdminDashboardClient({
     const getCountryBadge = (pays?: string | null) => {
         const code = normalizeAdminCountry(pays);
         if (code === "MA") return { flag: "🇲🇦", label: "Maroc", cls: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+        if (code === "ES") return { flag: "🇪🇸", label: "Espagne", cls: "border-orange-200 bg-orange-50 text-orange-800" };
+        if (code === "IT") return { flag: "🇮🇹", label: "Italie", cls: "border-green-200 bg-green-50 text-green-800" };
+        if (code === "DE") return { flag: "🇩🇪", label: "Allemagne", cls: "border-amber-300 bg-amber-50 text-amber-900" };
         if (code === "CH") return { flag: "🇨🇭", label: "Suisse", cls: "border-red-200 bg-red-50 text-red-700" };
         if (code === "BE") return { flag: "🇧🇪", label: "Belgique", cls: "border-amber-200 bg-amber-50 text-amber-800" };
         if (code === "OTHER") return { flag: "🌍", label: pays || "International", cls: "border-slate-200 bg-slate-50 text-slate-700" };
         return { flag: "🇫🇷", label: "France", cls: "border-blue-200 bg-blue-50 text-blue-700" };
+    };
+
+    const getPublicProfileHref = (pays?: string | null, slug?: string) => {
+        const code = normalizeAdminCountry(pays);
+        if (code === "MA") return `https://www.gainable.ma/pro/${slug}`;
+        if (code === "ES") return `https://www.ductedexpert.com/es/pro/${slug}`;
+        if (code === "IT") return `https://www.ductedexpert.com/it/pro/${slug}`;
+        if (code === "DE") return `https://www.ductedexpert.com/de/pro/${slug}`;
+        return `/pro/${slug}`;
     };
 
     const countryCounts = users.reduce(
@@ -107,8 +122,9 @@ export default function AdminDashboardClient({
             acc[c] = (acc[c] || 0) + 1;
             return acc;
         },
-        { FR: 0, MA: 0, CH: 0, BE: 0, OTHER: 0 } as Record<string, number>
+        { FR: 0, MA: 0, ES: 0, IT: 0, DE: 0, CH: 0, BE: 0, OTHER: 0 } as Record<string, number>
     );
+    const intlTabTotal = countryCounts.MA + countryCounts.ES + countryCounts.IT + countryCounts.DE;
 
     const unresolvedIssuesCount = paymentIssues.filter(i => !i.adminResolved).length;
     const displayedIssues = showResolvedIssues
@@ -140,13 +156,21 @@ export default function AdminDashboardClient({
         setLoadingMap(prev => ({ ...prev, [id]: null }));
     };
 
+    const dedicatedCountryTabMap: Record<string, string> = {
+        morocco: "MA",
+        spain: "ES",
+        italy: "IT",
+        germany: "DE",
+    };
+    const isDedicatedCountryTab = Boolean(dedicatedCountryTabMap[activeTab]);
+
     const filteredUsers = users.filter(user => {
         // 1. Tab & Country filter
-        if (activeTab === "morocco") {
+        if (isDedicatedCountryTab) {
             if (!user.expert) return false;
-            if (normalizeAdminCountry(user.expert.pays) !== "MA") return false;
-        } else if (filterCountry === "FR_EUR") {
-            if (user.expert && normalizeAdminCountry(user.expert.pays) === "MA") return false;
+            if (normalizeAdminCountry(user.expert.pays) !== dedicatedCountryTabMap[activeTab]) return false;
+        } else if (filterCountry === "FR_ONLY") {
+            if (user.expert && ["MA", "ES", "IT", "DE"].includes(normalizeAdminCountry(user.expert.pays))) return false;
         } else if (filterCountry !== "all") {
             if (!user.expert) return false;
             const userCountry = normalizeAdminCountry(user.expert.pays);
@@ -296,27 +320,49 @@ export default function AdminDashboardClient({
                 <button
                     onClick={() => {
                         setActiveTab("users");
-                        if (filterCountry === "MA") setFilterCountry("FR_EUR");
+                        if (["MA", "ES", "IT", "DE"].includes(filterCountry)) setFilterCountry("FR_ONLY");
                     }}
                     className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "users" ? "text-slate-900 border-b-2 border-slate-900 font-bold" : "text-slate-400 hover:text-slate-600"}`}
                 >
                     Utilisateurs
                     <Badge className="bg-slate-700 text-white font-mono text-[10px] px-1.5 py-0">
-                        {users.length - countryCounts.MA}
+                        {users.length - intlTabTotal}
                     </Badge>
                 </button>
                 <button
-                    onClick={() => {
-                        setActiveTab("morocco");
-                        setSearchQuery("");
-                    }}
-                    className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "morocco" ? "text-emerald-700 border-b-2 border-emerald-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    onClick={() => { setActiveTab("morocco"); setSearchQuery(""); }}
+                    className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "morocco" ? "text-emerald-700 border-b-2 border-emerald-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
                 >
                     <span>🇲🇦 Maroc</span>
-                    <Badge className="bg-emerald-600 text-white font-mono text-[10px] px-1.5 py-0">
-                        {countryCounts.MA}
-                    </Badge>
+                    <Badge className="bg-emerald-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.MA}</Badge>
                 </button>
+                {countryCounts.ES > 0 && (
+                    <button
+                        onClick={() => { setActiveTab("spain"); setSearchQuery(""); }}
+                        className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "spain" ? "text-orange-700 border-b-2 border-orange-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                        <span>🇪🇸 Espagne</span>
+                        <Badge className="bg-orange-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.ES}</Badge>
+                    </button>
+                )}
+                {countryCounts.IT > 0 && (
+                    <button
+                        onClick={() => { setActiveTab("italy"); setSearchQuery(""); }}
+                        className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "italy" ? "text-green-700 border-b-2 border-green-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                        <span>🇮🇹 Italie</span>
+                        <Badge className="bg-green-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.IT}</Badge>
+                    </button>
+                )}
+                {countryCounts.DE > 0 && (
+                    <button
+                        onClick={() => { setActiveTab("germany"); setSearchQuery(""); }}
+                        className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "germany" ? "text-amber-800 border-b-2 border-amber-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                        <span>🇩🇪 Allemagne</span>
+                        <Badge className="bg-amber-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.DE}</Badge>
+                    </button>
+                )}
                 <button
                     onClick={() => setActiveTab("payment_errors")}
                     className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "payment_errors" ? "text-red-600 border-b-2 border-red-600 font-bold" : "text-slate-500 hover:text-slate-800"}`}
@@ -630,27 +676,31 @@ export default function AdminDashboardClient({
                             <div className="space-y-2 w-full">
                                 <CardTitle className="flex items-center gap-2">
                                     {activeTab === "morocco" ? (
-                                        <>
-                                            <span>🇲🇦 Entreprises Maroc — Gainable.ma</span>
-                                            <Badge className="bg-emerald-600 text-white text-xs">
-                                                {countryCounts.MA} entreprises
-                                            </Badge>
-                                        </>
+                                        <><span>🇲🇦 Entreprises Maroc — Gainable.ma</span><Badge className="bg-emerald-600 text-white text-xs">{countryCounts.MA} entreprises</Badge></>
+                                    ) : activeTab === "spain" ? (
+                                        <><span>🇪🇸 Entreprises Espagne — DuctedExpert.com</span><Badge className="bg-orange-600 text-white text-xs">{countryCounts.ES} entreprises</Badge></>
+                                    ) : activeTab === "italy" ? (
+                                        <><span>🇮🇹 Entreprises Italie — DuctedExpert.com</span><Badge className="bg-green-600 text-white text-xs">{countryCounts.IT} entreprises</Badge></>
+                                    ) : activeTab === "germany" ? (
+                                        <><span>🇩🇪 Entreprises Allemagne — DuctedExpert.com</span><Badge className="bg-amber-600 text-white text-xs">{countryCounts.DE} entreprises</Badge></>
                                     ) : (
                                         "Gestion des Utilisateurs"
                                     )}
                                 </CardTitle>
                                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                                    {activeTab !== "morocco" && (
+                                    {!isDedicatedCountryTab && (
                                         <Select value={filterCountry} onValueChange={setFilterCountry}>
                                             <SelectTrigger className="w-[245px] bg-slate-50 font-medium">
                                                 <SelectValue placeholder="Filtrer par pays..." />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="FR_EUR">🇫🇷 France &amp; Europe ({users.length - countryCounts.MA})</SelectItem>
+                                                <SelectItem value="FR_ONLY">🇫🇷 France &amp; Commerciaux ({users.length - intlTabTotal})</SelectItem>
                                                 <SelectItem value="all">🌍 Tous les pays ({users.length})</SelectItem>
                                                 <SelectItem value="FR">🇫🇷 France ({countryCounts.FR})</SelectItem>
                                                 <SelectItem value="MA">🇲🇦 Maroc ({countryCounts.MA})</SelectItem>
+                                                <SelectItem value="ES">🇪🇸 Espagne ({countryCounts.ES})</SelectItem>
+                                                <SelectItem value="IT">🇮🇹 Italie ({countryCounts.IT})</SelectItem>
+                                                <SelectItem value="DE">🇩🇪 Allemagne ({countryCounts.DE})</SelectItem>
                                                 <SelectItem value="CH">🇨🇭 Suisse ({countryCounts.CH})</SelectItem>
                                                 <SelectItem value="BE">🇧🇪 Belgique ({countryCounts.BE})</SelectItem>
                                                 {countryCounts.OTHER > 0 && (
@@ -728,7 +778,7 @@ export default function AdminDashboardClient({
                                                         <div>
                                                             <div className="flex items-center gap-2">
                                                                 <a
-                                                                    href={`${normalizeAdminCountry(user.expert.pays) === "MA" ? "https://www.gainable.ma" : ""}/pro/${user.expert.slug}`}
+                                                                    href={getPublicProfileHref(user.expert.pays, user.expert.slug)}
                                                                     target="_blank"
                                                                     rel="noreferrer"
                                                                     className="font-semibold text-slate-700 hover:text-[#D59B2B] hover:underline inline-flex items-center gap-1"

@@ -138,11 +138,24 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         const rawTitle = (!hasMismatchedSavedMeta && expert.metaTitle) ? expert.metaTitle : generatedTitle;
         const title = rawTitle.replace(/\s*[-|–—]\s*Gainable\.(fr|ma|ch|be)\s*$/i, "").trim();
         const description = (!hasMismatchedSavedMeta && expert.metaDesc) ? expert.metaDesc : generatedDesc;
-        const canonical = `${brand.baseUrl}/pro/${expert.slug}`;
+
+        const isDuctedExpertCanonical =
+            ["ES", "IT", "DE", "GB", "FI"].includes(countryIso) ||
+            expert.slug.startsWith("hvac-es-") ||
+            expert.slug.startsWith("hvac-it-") ||
+            expert.slug.startsWith("hvac-de-");
+        const ductedLocale =
+            countryIso === "ES" ? "es" : countryIso === "IT" ? "it" : countryIso === "DE" ? "de" : "en";
+        const canonical = isDuctedExpertCanonical
+            ? `https://www.ductedexpert.com/${ductedLocale}/pro/${expert.slug}`
+            : `${brand.baseUrl}/pro/${expert.slug}`;
 
         return {
             title,
             description,
+            ...(isDuctedExpertCanonical
+                ? { robots: { index: false, follow: true } }
+                : {}),
             alternates: {
                 canonical,
             },
