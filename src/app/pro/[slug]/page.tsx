@@ -136,7 +136,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
                 !/bureau|étude|etude/i.test(expert.metaTitle));
 
         const rawTitle = (!hasMismatchedSavedMeta && expert.metaTitle) ? expert.metaTitle : generatedTitle;
-        const title = rawTitle.replace(/\s*[-|–—]\s*Gainable\.(fr|ma|ch|be)\s*$/i, "").trim();
+        const title = rawTitle.replace(/\s*[-|–—]\s*Gainable(\.(fr|ma|ch|be))?\s*$/i, "").trim();
         const description = (!hasMismatchedSavedMeta && expert.metaDesc) ? expert.metaDesc : generatedDesc;
 
         const isDuctedExpertCanonical =
