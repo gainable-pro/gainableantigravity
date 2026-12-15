@@ -79,29 +79,35 @@ export default function AdminDashboardClient({
     const [filterType, setFilterType] = useState<string>("all");
     const [filterCountry, setFilterCountry] = useState<string>("FR_ONLY");
     const [searchQuery, setSearchQuery] = useState<string>("");
-    const [activeTab, setActiveTab] = useState<"users" | "morocco" | "spain" | "italy" | "germany" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
+    const [activeTab, setActiveTab] = useState<"users" | "morocco" | "belgium" | "spain" | "italy" | "germany" | "finland" | "canada" | "usa" | "payment_errors" | "commercials" | "email_tracking" | "ai_sales" | "seo">("users");
     const router = useRouter();
 
-    const normalizeAdminCountry = (pays?: string | null): "FR" | "MA" | "ES" | "IT" | "DE" | "CH" | "BE" | "OTHER" => {
+    const normalizeAdminCountry = (pays?: string | null): "FR" | "MA" | "BE" | "ES" | "IT" | "DE" | "FI" | "CA" | "US" | "CH" | "OTHER" => {
         const raw = (pays || "").trim().toLowerCase();
         if (!raw || raw === "fr" || raw.includes("france")) return "FR";
         if (raw === "ma" || raw.includes("maroc") || raw.includes("morocco")) return "MA";
+        if (raw === "be" || raw.includes("belgique") || raw.includes("belgium")) return "BE";
         if (raw === "es" || raw.includes("spain") || raw.includes("espagne") || raw.includes("españa")) return "ES";
         if (raw === "it" || raw.includes("italy") || raw.includes("italie") || raw.includes("italia")) return "IT";
         if (raw === "de" || raw.includes("germany") || raw.includes("allemagne") || raw.includes("deutschland")) return "DE";
+        if (raw === "fi" || raw.includes("finland") || raw.includes("finlande") || raw.includes("suomi")) return "FI";
+        if (raw === "ca" || raw.includes("canada") || raw.includes("québec") || raw.includes("quebec")) return "CA";
+        if (raw === "us" || raw === "usa" || raw.includes("united states") || raw.includes("états-unis") || raw.includes("etats-unis")) return "US";
         if (raw === "ch" || raw.includes("suisse") || raw.includes("switzerland")) return "CH";
-        if (raw === "be" || raw.includes("belgique") || raw.includes("belgium")) return "BE";
         return "OTHER";
     };
 
     const getCountryBadge = (pays?: string | null) => {
         const code = normalizeAdminCountry(pays);
         if (code === "MA") return { flag: "🇲🇦", label: "Maroc", cls: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+        if (code === "BE") return { flag: "🇧🇪", label: "Belgique", cls: "border-amber-200 bg-amber-50 text-amber-800" };
         if (code === "ES") return { flag: "🇪🇸", label: "Espagne", cls: "border-orange-200 bg-orange-50 text-orange-800" };
         if (code === "IT") return { flag: "🇮🇹", label: "Italie", cls: "border-green-200 bg-green-50 text-green-800" };
         if (code === "DE") return { flag: "🇩🇪", label: "Allemagne", cls: "border-amber-300 bg-amber-50 text-amber-900" };
+        if (code === "FI") return { flag: "🇫🇮", label: "Finlande", cls: "border-sky-200 bg-sky-50 text-sky-800" };
+        if (code === "CA") return { flag: "🇨🇦", label: (pays || "").toLowerCase().includes("québec") ? "Canada (FR)" : "Canada", cls: "border-rose-200 bg-rose-50 text-rose-800" };
+        if (code === "US") return { flag: "🇺🇸", label: "USA", cls: "border-indigo-200 bg-indigo-50 text-indigo-800" };
         if (code === "CH") return { flag: "🇨🇭", label: "Suisse", cls: "border-red-200 bg-red-50 text-red-700" };
-        if (code === "BE") return { flag: "🇧🇪", label: "Belgique", cls: "border-amber-200 bg-amber-50 text-amber-800" };
         if (code === "OTHER") return { flag: "🌍", label: pays || "International", cls: "border-slate-200 bg-slate-50 text-slate-700" };
         return { flag: "🇫🇷", label: "France", cls: "border-blue-200 bg-blue-50 text-blue-700" };
     };
@@ -112,6 +118,9 @@ export default function AdminDashboardClient({
         if (code === "ES") return `https://www.ductedexpert.com/es/pro/${slug}`;
         if (code === "IT") return `https://www.ductedexpert.com/it/pro/${slug}`;
         if (code === "DE") return `https://www.ductedexpert.com/de/pro/${slug}`;
+        if (code === "FI") return `https://www.ductedexpert.com/fi/pro/${slug}`;
+        if (code === "US") return `https://www.ductedexpert.com/en/pro/${slug}`;
+        if (code === "CA" && (slug || "").startsWith("hvac-")) return `https://www.ductedexpert.com/en/pro/${slug}`;
         return `/pro/${slug}`;
     };
 
@@ -122,9 +131,9 @@ export default function AdminDashboardClient({
             acc[c] = (acc[c] || 0) + 1;
             return acc;
         },
-        { FR: 0, MA: 0, ES: 0, IT: 0, DE: 0, CH: 0, BE: 0, OTHER: 0 } as Record<string, number>
+        { FR: 0, MA: 0, BE: 0, ES: 0, IT: 0, DE: 0, FI: 0, CA: 0, US: 0, CH: 0, OTHER: 0 } as Record<string, number>
     );
-    const intlTabTotal = countryCounts.MA + countryCounts.ES + countryCounts.IT + countryCounts.DE;
+    const intlTabTotal = countryCounts.MA + countryCounts.BE + countryCounts.ES + countryCounts.IT + countryCounts.DE + countryCounts.FI + countryCounts.CA + countryCounts.US;
 
     const unresolvedIssuesCount = paymentIssues.filter(i => !i.adminResolved).length;
     const displayedIssues = showResolvedIssues
@@ -158,9 +167,13 @@ export default function AdminDashboardClient({
 
     const dedicatedCountryTabMap: Record<string, string> = {
         morocco: "MA",
+        belgium: "BE",
         spain: "ES",
         italy: "IT",
         germany: "DE",
+        finland: "FI",
+        canada: "CA",
+        usa: "US",
     };
     const isDedicatedCountryTab = Boolean(dedicatedCountryTabMap[activeTab]);
 
@@ -170,7 +183,7 @@ export default function AdminDashboardClient({
             if (!user.expert) return false;
             if (normalizeAdminCountry(user.expert.pays) !== dedicatedCountryTabMap[activeTab]) return false;
         } else if (filterCountry === "FR_ONLY") {
-            if (user.expert && ["MA", "ES", "IT", "DE"].includes(normalizeAdminCountry(user.expert.pays))) return false;
+            if (user.expert && ["MA", "BE", "ES", "IT", "DE", "FI", "CA", "US"].includes(normalizeAdminCountry(user.expert.pays))) return false;
         } else if (filterCountry !== "all") {
             if (!user.expert) return false;
             const userCountry = normalizeAdminCountry(user.expert.pays);
@@ -320,7 +333,7 @@ export default function AdminDashboardClient({
                 <button
                     onClick={() => {
                         setActiveTab("users");
-                        if (["MA", "ES", "IT", "DE"].includes(filterCountry)) setFilterCountry("FR_ONLY");
+                        if (["MA", "BE", "ES", "IT", "DE", "FI", "CA", "US"].includes(filterCountry)) setFilterCountry("FR_ONLY");
                     }}
                     className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-2 ${activeTab === "users" ? "text-slate-900 border-b-2 border-slate-900 font-bold" : "text-slate-400 hover:text-slate-600"}`}
                 >
@@ -336,6 +349,15 @@ export default function AdminDashboardClient({
                     <span>🇲🇦 Maroc</span>
                     <Badge className="bg-emerald-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.MA}</Badge>
                 </button>
+                {countryCounts.BE > 0 && (
+                    <button
+                        onClick={() => { setActiveTab("belgium"); setSearchQuery(""); }}
+                        className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "belgium" ? "text-amber-700 border-b-2 border-amber-500 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                        <span>🇧🇪 Belgique</span>
+                        <Badge className="bg-amber-500 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.BE}</Badge>
+                    </button>
+                )}
                 {countryCounts.ES > 0 && (
                     <button
                         onClick={() => { setActiveTab("spain"); setSearchQuery(""); }}
@@ -361,6 +383,33 @@ export default function AdminDashboardClient({
                     >
                         <span>🇩🇪 Allemagne</span>
                         <Badge className="bg-amber-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.DE}</Badge>
+                    </button>
+                )}
+                {countryCounts.FI > 0 && (
+                    <button
+                        onClick={() => { setActiveTab("finland"); setSearchQuery(""); }}
+                        className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "finland" ? "text-sky-700 border-b-2 border-sky-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                        <span>🇫🇮 Finlande</span>
+                        <Badge className="bg-sky-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.FI}</Badge>
+                    </button>
+                )}
+                {countryCounts.CA > 0 && (
+                    <button
+                        onClick={() => { setActiveTab("canada"); setSearchQuery(""); }}
+                        className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "canada" ? "text-rose-700 border-b-2 border-rose-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                        <span>🇨🇦 Canada</span>
+                        <Badge className="bg-rose-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.CA}</Badge>
+                    </button>
+                )}
+                {countryCounts.US > 0 && (
+                    <button
+                        onClick={() => { setActiveTab("usa"); setSearchQuery(""); }}
+                        className={`pb-3 text-sm font-semibold transition-all relative flex items-center gap-1.5 ${activeTab === "usa" ? "text-indigo-700 border-b-2 border-indigo-600 font-extrabold" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                        <span>🇺🇸 USA</span>
+                        <Badge className="bg-indigo-600 text-white font-mono text-[10px] px-1.5 py-0">{countryCounts.US}</Badge>
                     </button>
                 )}
                 <button

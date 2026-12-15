@@ -1,17 +1,17 @@
 /**
- * Campagne officielle de lancement Gainable.ma — Sélection des 50 meilleures entreprises CVC du Maroc
+ * Campagne officielle de lancement Gainable.ma — Sélection des 50 premiers professionnels CVC référencés au Maroc
  *
  * Modes d'utilisation :
- *   1. Générer uniquement l'aperçu HTML (aucun envoi) :
+ *   1. Aperçu HTML local (aucun envoi) :
  *      node --env-file=.env.local scripts/send-morocco-top50-selection.js --preview
  *
- *   2. Envoyer UNIQUEMENT l'email de TEST à l'admin :
+ *   2. Email de TEST nominatif envoyé uniquement à contact@gainable.fr :
  *      node --env-file=.env.local scripts/send-morocco-top50-selection.js --test=contact@gainable.fr
  *
- *   3. Programmer l'envoi aux entreprises :
- *      node --env-file=.env.local scripts/send-morocco-top50-selection.js --schedule="2026-12-16T09:00:00+01:00"
+ *   3. Programmer l'envoi via le compte Resend Outreach (gainable.eu) ou principal :
+ *      node --env-file=.env.local scripts/send-morocco-top50-selection.js --schedule="2026-12-16T08:00:00+01:00"
  *
- *   4. Envoyer immédiatement aux entreprises (uniquement après GO explicite) :
+ *   4. Envoi immédiat (uniquement après GO explicite) :
  *      node --env-file=.env.local scripts/send-morocco-top50-selection.js --send-now
  */
 
@@ -22,16 +22,23 @@ const { PrismaClient } = require("@prisma/client");
 const { Resend } = require("resend");
 
 const prisma = new PrismaClient();
-const resend = new Resend(process.env.RESEND_API_KEY);
+
+// Prefer RESEND_OUTREACH_API_KEY (compte Resend gmaroann@gmail.com avec Full Access & anti-spam open/click tracking off)
+const useOutreachAccount = Boolean(process.env.RESEND_OUTREACH_API_KEY);
+const resend = new Resend(process.env.RESEND_OUTREACH_API_KEY || process.env.RESEND_API_KEY);
 
 const MANIFEST_PATH = path.resolve(__dirname, "..", "scratch", "morocco-top50-onboarding.json");
-const SEND_LOG_PATH = path.resolve(__dirname, "..", "scratch", "morocco-top50-send-log.json");
+const SEND_LOG_PATH = path.resolve(__dirname, "..", "scratch", "morocco-top50-send-log-v2.json");
 const PREVIEW_HTML_PATH = path.resolve(
     __dirname,
     "..",
     "emails_marketing",
     "preview_selection_maroc_gainable_ma.html"
 );
+
+const VIDEO_THUMB_MA =
+    "https://mppxucdjziuaovdfeknj.supabase.co/storage/v1/object/public/gainable-assets/uploads/email-video-thumb-ma-v3.jpg";
+const VIDEO_URL_MA = "https://www.gainable.ma/pourquoi-gainable";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -45,30 +52,27 @@ function escapeHtml(str) {
 
 function buildSelectionEmail(item) {
     const company = escapeHtml(item.companyName);
-    const city = escapeHtml(item.city || "votre région");
+    const city = escapeHtml(item.city || "Maroc");
     const email = escapeHtml(item.email);
     const phone = escapeHtml(item.phone || "");
     const websiteDisplay = item.websiteUrl
         ? escapeHtml(item.websiteUrl.replace(/^https?:\/\//i, "").replace(/\/$/, ""))
         : "";
-    const ratingBadge =
-        item.googleRating && item.googleReviewsCount
-            ? `★ ${item.googleRating}/5 (${item.googleReviewsCount} avis clients)`
-            : "Top 50 Entreprises Sélectionnées";
+    const websiteHref = item.websiteUrl ? escapeHtml(item.websiteUrl) : "https://www.gainable.ma";
 
     const profileUrl = item.profileUrl || `https://www.gainable.ma/pro/${item.slug}`;
-    const resetPageUrl = "https://www.gainable.ma/auth/reset-password";
-    const loginUrl = "https://www.gainable.ma/auth/login?redirect=/dashboard";
+    const activateUrl = `https://www.gainable.ma/auth/reset-password?email=${encodeURIComponent(item.email || "")}`;
 
-    const subject = `Lancement Gainable.ma : ${item.companyName} sélectionnée parmi le Top 50 (Abonnement 100% Offert)`;
+    // Objet sobre, nominatif et institutionnel (zéro mot spam)
+    const subject = `Gainable.ma — Votre vitrine professionnelle ${item.companyName} est en ligne`;
 
     const logoBlockHtml = item.logoUrl
         ? `
-        <td width="82" valign="middle" style="padding-right:16px;">
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:72px;height:72px;border-radius:10px;background-color:#ffffff;border:1px solid #e2e8f0;">
+        <td width="86" valign="middle" style="padding-right:16px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:74px;height:74px;border-radius:10px;background-color:#ffffff;border:1px solid #e2e8f0;">
                 <tr>
                     <td align="center" valign="middle" style="padding:6px;">
-                        <img src="${escapeHtml(item.logoUrl)}" alt="${company}" width="60" style="max-width:60px;max-height:58px;width:auto;height:auto;display:block;margin:0 auto;border:0;" />
+                        <img src="${escapeHtml(item.logoUrl)}" alt="${company}" width="62" style="max-width:62px;max-height:60px;width:auto;height:auto;display:block;margin:0 auto;border:0;" />
                     </td>
                 </tr>
             </table>
@@ -95,46 +99,42 @@ function buildSelectionEmail(item) {
                                 <img src="https://www.gainable.ma/gainable-ma-logo-climatisation-maroc.png" alt="Gainable.ma" width="190" style="width:190px;height:auto;display:block;border:0;margin:0 auto;" />
                             </a>
                             <p style="margin:10px 0 0 0;font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#B88622;">
-                                1re Plateforme de Mise en Relation Climatisation &amp; Génie Climatique au Maroc
+                                La plateforme des experts — Climatisation &amp; Génie Climatique au Maroc
                             </p>
                         </td>
                     </tr>
 
-                    <!-- BODY -->
+                    <!-- CORPS DU MESSAGE -->
                     <tr>
-                        <td style="padding:32px 32px 28px 32px;font-size:15px;line-height:1.65;color:#334155;">
+                        <td style="padding:32px 32px 28px 32px;font-size:15px;line-height:1.68;color:#334155;">
                             <p style="margin:0 0 16px 0;font-size:18px;font-weight:800;color:#1F2D3D;">
                                 Bonjour l'équipe ${company},
                             </p>
 
-                            <p style="margin:0 0 16px 0;">
-                                À l'occasion du lancement de <strong><a href="https://www.gainable.ma" target="_blank" style="color:#1F2D3D;text-decoration:underline;">Gainable.ma</a></strong>, première plateforme spécialisée de mise en relation directe en climatisation, pompe à chaleur et génie climatique au Maroc, nous avons le plaisir de vous annoncer que <strong>votre entreprise a été sélectionnée parmi les 50 meilleures entreprises de votre région</strong> au vu de l'excellence de vos retours clients.
+                            <p style="margin:0 0 14px 0;">
+                                À l'occasion du lancement de <strong><a href="https://www.gainable.ma" target="_blank" style="color:#1F2D3D;text-decoration:underline;">Gainable.ma</a></strong>, plateforme spécialisée dans la mise en relation directe en climatisation, pompe à chaleur et génie climatique au Maroc, nous avons souhaité intégrer votre entreprise parmi les <strong>50 premiers professionnels référencés</strong> dans le cadre de notre lancement.
                             </p>
 
-                            <p style="margin:0 0 18px 0;">
-                                Afin de <strong>booster votre notoriété et votre référencement sur Google</strong>, votre compte professionnel est <strong>accessible dès maintenant</strong> : il vous permet notamment de <strong>diffuser jusqu'à 120 articles web SEO</strong> dédiés à votre activité et de présenter vos chantiers sur <strong>${city}</strong> et sa région.
+                            <p style="margin:0 0 18px 0;font-weight:600;color:#1F2D3D;">
+                                Votre vitrine professionnelle est dès à présent disponible sur notre plateforme :
                             </p>
 
-                            <!-- FICHE APERCU CARD -->
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #D59B2B;border-radius:10px;margin:22px 0;">
+                            <!-- APERÇU NOMINATIF DE LA VITRINE -->
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #D59B2B;border-radius:10px;margin:0 0 22px 0;">
                                 <tr>
                                     <td style="padding:18px 20px;">
                                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                             <tr>
                                                 ${logoBlockHtml}
                                                 <td valign="middle">
-                                                    <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#B88622;margin-bottom:4px;">
-                                                        🏆 Top 50 Entreprises Sélectionnées • ${escapeHtml(ratingBadge)}
+                                                    <div style="font-size:16px;font-weight:800;color:#1F2D3D;margin-bottom:4px;">
+                                                        ${company} — ${city}
                                                     </div>
-                                                    <div style="font-size:17px;font-weight:800;color:#1F2D3D;margin-bottom:4px;">
-                                                        ${company}
-                                                    </div>
-                                                    <div style="font-size:13px;color:#64748b;">
-                                                        📍 ${city}, Maroc${phone ? ` &nbsp;•&nbsp; 📞 ${phone}` : ""}${websiteDisplay ? ` &nbsp;•&nbsp; 🌐 ${websiteDisplay}` : ""}
-                                                    </div>
-                                                    <div style="margin-top:9px;">
-                                                        <a href="${profileUrl}" target="_blank" style="font-size:13px;font-weight:700;color:#D59B2B;text-decoration:underline;">
-                                                            Voir votre fiche entreprise déjà en ligne ↗
+                                                    ${websiteDisplay ? `<div style="font-size:13px;color:#475569;margin-bottom:2px;">🌐 Site web lié : <a href="${websiteHref}" target="_blank" style="color:#1F2D3D;font-weight:600;text-decoration:underline;">${websiteDisplay}</a></div>` : ""}
+                                                    ${phone ? `<div style="font-size:13px;color:#475569;margin-bottom:6px;">📞 Contact direct : <strong>${phone}</strong></div>` : ""}
+                                                    <div>
+                                                        <a href="${escapeHtml(profileUrl)}" target="_blank" style="font-size:13px;font-weight:700;color:#B88622;text-decoration:underline;">
+                                                            Consulter notre vitrine en ligne →
                                                         </a>
                                                     </div>
                                                 </td>
@@ -144,99 +144,74 @@ function buildSelectionEmail(item) {
                                 </tr>
                             </table>
 
-                            <!-- OFFRE 100% OFFERTE BOX -->
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;margin:22px 0;">
+                            <!-- VIDÉO DE PRÉSENTATION -->
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;">
+                                <tr>
+                                    <td align="center">
+                                        <a href="${VIDEO_URL_MA}" target="_blank" style="text-decoration:none;display:block;">
+                                            <img src="${VIDEO_THUMB_MA}" alt="Découvrir Gainable.ma en vidéo" width="556" style="width:100%;max-width:556px;height:auto;border-radius:12px;border:2px solid #D59B2B;display:block;margin:0 auto;" />
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- ACCÈS INTÉGRALEMENT OFFERT -->
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fffdf7;border:1px solid #f3d999;border-radius:10px;margin:0 0 22px 0;">
                                 <tr>
                                     <td style="padding:18px 22px;">
-                                        <p style="margin:0 0 6px 0;font-size:15px;font-weight:800;color:#065f46;">
-                                            🎁 Votre abonnement est 100 % OFFERT (Totalement Gratuit)
+                                        <p style="margin:0 0 8px 0;font-size:16px;font-weight:800;color:#1F2D3D;">
+                                            Un accès professionnel intégralement offert
                                         </p>
-                                        <p style="margin:0;font-size:14px;color:#047857;line-height:1.55;">
-                                            Parce que <strong>${company}</strong> figure parmi les <strong>50 meilleures entreprises sélectionnées</strong> pour le lancement au Maroc, nous vous offrons l'intégralité de votre abonnement gratuitement (aucune carte bancaire, aucun frais).<br/>
-                                            <strong>La seule contrepartie demandée :</strong> faire vivre votre espace en <strong>ajoutant vos réalisations</strong> et en <strong>publiant vos articles web SEO</strong> pour développer votre visibilité sur Google.
+                                        <p style="margin:0;font-size:14px;line-height:1.65;color:#334155;">
+                                            En tant qu'entreprise sélectionnée pour notre lancement, vous bénéficiez <strong>gratuitement</strong> de l'ensemble des fonctionnalités de votre espace professionnel, <strong>sans engagement et sans carte bancaire</strong>.
                                         </p>
                                     </td>
                                 </tr>
                             </table>
 
-                            <!-- AVANTAGES -->
-                            <p style="margin:22px 0 12px 0;font-size:16px;font-weight:800;color:#1F2D3D;">
-                                Les avantages concrets inclus dans votre compte Pro :
+                            <p style="margin:0 0 10px 0;font-size:15px;font-weight:800;color:#1F2D3D;">
+                                Vos avantages exclusifs :
                             </p>
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:22px;font-size:14px;color:#334155;">
-                                <tr>
-                                    <td style="padding:6px 0;">
-                                        🚀 <strong>Jusqu'à 120 articles web SEO diffusés :</strong> multipliez vos points d'entrée sur Google sur vos spécialités (climatisation gainable, VRV/DRV, pompes à chaleur, froid, ventilation) à ${city} et dans toute votre région.
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="padding:6px 0;">
-                                        📞 <strong>Demandes de devis &amp; appels 100 % en direct (0 % de commission) :</strong> les particuliers (villas, résidences) et professionnels (hôtels, commerces, architectes) vous contactent directement, sans intermédiaire.
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="padding:6px 0;">
-                                        📸 <strong>Mise en valeur de vos réalisations :</strong> publiez les photos de vos chantiers pour rassurer vos futurs clients et valoriser votre savoir-faire technique.
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="padding:6px 0;">
-                                        🌐 <strong>Boost de votre propre site web :</strong> votre vitrine Gainable.ma inclut un lien direct (backlink SEO) vers votre site et vos réseaux sociaux pour renforcer votre autorité en ligne.
-                                    </td>
-                                </tr>
-                            </table>
+                            <ul style="margin:0 0 20px 18px;padding:0;color:#334155;font-size:14.5px;line-height:1.7;">
+                                <li style="margin-bottom:6px;">Publication de <strong>jusqu'à 120 articles web</strong> optimisés pour le référencement naturel.</li>
+                                <li style="margin-bottom:6px;">Réception directe des <strong>demandes de devis et des appels clients, sans commission</strong>.</li>
+                                <li style="margin-bottom:6px;">Mise en valeur de vos réalisations et de votre savoir-faire.</li>
+                                <li style="margin-bottom:6px;">Visibilité auprès des particuliers et des professionnels de votre région.</li>
+                                <li style="margin-bottom:4px;">Lien direct vers votre site internet et vos réseaux sociaux.</li>
+                            </ul>
 
-                            <!-- ETAPES PASSWORD RESET & CONNEXION ESPACE PRO -->
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFFDF7;border:1px solid #F3D999;border-radius:12px;margin:24px 0;">
-                                <tr>
-                                    <td style="padding:24px;">
-                                        <p style="margin:0 0 10px 0;font-size:16px;font-weight:800;color:#1F2D3D;">
-                                            🔐 Comment activer votre Espace Pro en 1 minute :
-                                        </p>
-                                        <p style="margin:0 0 14px 0;font-size:14px;color:#475569;line-height:1.6;">
-                                            <strong>1. Réinitialisez votre mot de passe :</strong> cliquez sur le bouton ci-dessous et saisissez votre email professionnel pour créer votre mot de passe personnel.<br/>
-                                            <strong>2. Connectez-vous à votre Espace Pro :</strong> ajoutez vos premières photos de réalisations et lancez la publication de vos articles web (jusqu'à 120 articles inclus).
-                                        </p>
-                                        <p style="margin:0 0 18px 0;font-size:13px;color:#1F2D3D;background-color:#ffffff;padding:10px 14px;border-radius:8px;border:1px solid #E2E8F0;">
-                                            Votre identifiant (email de connexion) : <strong>${email}</strong>
-                                        </p>
-                                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                                            <tr>
-                                                <td align="center" style="padding-bottom:10px;">
-                                                    <a href="${resetPageUrl}" target="_blank" style="background-color:#D59B2B;color:#ffffff;padding:14px 26px;border-radius:9px;font-weight:800;font-size:15px;text-decoration:none;display:inline-block;">
-                                                        1. Initialiser mon mot de passe ➜
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td align="center">
-                                                    <a href="${loginUrl}" target="_blank" style="font-size:13px;font-weight:700;color:#1F2D3D;text-decoration:underline;">
-                                                        2. Se connecter à mon Espace Pro (${loginUrl.replace("?redirect=/dashboard", "")})
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                        </table>
-                                    </td>
-                                </tr>
-                            </table>
-
-                            <p style="margin:20px 0 0 0;font-size:14px;color:#475569;">
-                                Notre équipe est à votre écoute à l'adresse <a href="mailto:contact@gainable.fr" style="color:#B88622;font-weight:700;text-decoration:none;">contact@gainable.fr</a> si vous souhaitez être accompagné dans la publication de vos réalisations et de vos premiers articles web.
+                            <p style="margin:0 0 22px 0;">
+                                Nous vous invitons à personnaliser votre vitrine afin de présenter votre expertise et vos réalisations à nos visiteurs (connexion avec votre adresse <strong>${email}</strong>).
                             </p>
 
-                            <p style="margin:20px 0 0 0;font-size:14px;color:#1F2D3D;">
-                                Bien cordialement,<br>
-                                <strong>L'équipe Gainable.ma</strong><br>
-                                <a href="https://www.gainable.ma" target="_blank" style="color:#D59B2B;text-decoration:none;font-weight:700;">www.gainable.ma</a>
+                            <!-- BOUTON PRINCIPAL -->
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;">
+                                <tr>
+                                    <td align="center">
+                                        <a href="${escapeHtml(activateUrl)}" target="_blank" style="display:inline-block;background-color:#D59B2B;color:#ffffff;font-size:15px;font-weight:800;text-decoration:none;padding:14px 28px;border-radius:9px;">
+                                            Activer mon espace professionnel
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <p style="margin:0 0 18px 0;">
+                                Nous sommes heureux de vous compter parmi les premières entreprises référencées sur <strong>Gainable.ma</strong>.
+                            </p>
+
+                            <p style="margin:0;font-size:14.5px;color:#334155;">
+                                Bien cordialement,<br /><br />
+                                <strong style="color:#1F2D3D;">L'équipe Gainable.ma</strong><br />
+                                <span style="color:#B88622;font-weight:600;">La plateforme des experts</span><br />
+                                <a href="https://www.gainable.ma" target="_blank" style="color:#64748b;text-decoration:none;font-size:13px;">www.gainable.ma</a> • <a href="mailto:contact@gainable.fr" style="color:#64748b;text-decoration:none;font-size:13px;">contact@gainable.fr</a>
                             </p>
                         </td>
                     </tr>
 
-                    <!-- FOOTER -->
+                    <!-- MENTION LÉGALE TRANSPARENTE -->
                     <tr>
-                        <td style="background-color:#f8fafc;padding:18px 28px;text-align:center;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;line-height:1.55;">
-                            Cet e-mail est envoyé à <strong>${company}</strong> dans le cadre de la sélection des 50 entreprises partenaires du lancement de <a href="https://www.gainable.ma" style="color:#1F2D3D;text-decoration:underline;">Gainable.ma</a>.<br>
-                            Réinitialisation mot de passe : <a href="${resetPageUrl}" style="color:#64748b;text-decoration:underline;">${resetPageUrl}</a> • Espace Pro : <a href="${loginUrl}" style="color:#64748b;text-decoration:underline;">Accès Pro</a>
+                        <td align="center" style="background-color:#f8fafc;padding:16px 26px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.55;color:#64748b;">
+                            Votre fiche a été créée à partir d'informations professionnelles accessibles au public. Vous pouvez demander gratuitement sa modification, sa suppression ou la désactivation des demandes de devis en nous contactant à <a href="mailto:contact@gainable.fr" style="color:#475569;text-decoration:underline;">contact@gainable.fr</a>.
                         </td>
                     </tr>
                 </table>
@@ -248,33 +223,36 @@ function buildSelectionEmail(item) {
 
     const text = `Bonjour l'équipe ${item.companyName},
 
-À l'occasion du lancement de Gainable.ma, première plateforme spécialisée de mise en relation directe en climatisation, pompe à chaleur et génie climatique au Maroc, nous avons le plaisir de vous annoncer que votre entreprise a été sélectionnée parmi les 50 meilleures entreprises de votre région au vu de l'excellence de vos retours clients.
+À l'occasion du lancement de Gainable.ma, plateforme spécialisée dans la mise en relation directe en climatisation, pompe à chaleur et génie climatique au Maroc, nous avons souhaité intégrer votre entreprise parmi les 50 premiers professionnels référencés dans le cadre de notre lancement.
 
-Afin de booster votre notoriété et votre référencement sur Google, votre compte professionnel est accessible dès maintenant : il vous permet de diffuser jusqu'à 120 articles web SEO dédiés à votre activité et de présenter vos réalisations sur ${item.city || "votre région"}.
-
-Voir votre fiche entreprise déjà en ligne :
+Votre vitrine professionnelle est dès à présent disponible sur notre plateforme :
 ${profileUrl}
 
-VOTRE ABONNEMENT EST 100 % OFFERT (TOTALEMENT GRATUIT) :
-Parce que ${item.companyName} figure parmi les 50 meilleures entreprises sélectionnées pour le lancement, nous vous offrons l'intégralité de votre abonnement gratuitement.
-La seule contrepartie demandée : faire vivre votre espace en ajoutant vos réalisations et en travaillant sur vos articles web SEO (jusqu'à 120 articles inclus) pour booster votre visibilité sur Google.
+Découvrir Gainable.ma en vidéo :
+${VIDEO_URL_MA}
 
-LES AVANTAGES DE VOTRE ESPACE PRO :
-- Jusqu'à 120 articles web SEO diffusés pour propulser votre référencement local sur Google
-- Demandes de devis et appels 100 % en direct (0 % de commission, aucun intermédiaire)
-- Galerie photos de vos réalisations et chantiers
-- Lien direct (backlink SEO) vers votre site web officiel
+Un accès professionnel intégralement offert
+En tant qu'entreprise sélectionnée pour notre lancement, vous bénéficiez gratuitement de l'ensemble des fonctionnalités de votre espace professionnel, sans engagement et sans carte bancaire.
 
-COMMENT ACTIVER VOTRE COMPTE EN 1 MINUTE :
-Votre identifiant (email) : ${item.email}
-1. Réinitialisez votre mot de passe sur : ${resetPageUrl}
-2. Connectez-vous ensuite à votre Espace Pro pour ajouter vos réalisations et publier vos articles : ${loginUrl}
+Vos avantages exclusifs :
+- Publication de jusqu'à 120 articles web optimisés pour le référencement naturel.
+- Réception directe des demandes de devis et des appels clients, sans commission.
+- Mise en valeur de vos réalisations et de votre savoir-faire.
+- Visibilité auprès des particuliers et des professionnels de votre région.
+- Lien direct vers votre site internet et vos réseaux sociaux.
 
-Notre équipe reste à votre disposition sur contact@gainable.fr.
+Nous vous invitons à personnaliser votre vitrine afin de présenter votre expertise et vos réalisations à nos visiteurs.
+
+Activer mon espace professionnel : ${activateUrl}
+
+Nous sommes heureux de vous compter parmi les premières entreprises référencées sur Gainable.ma.
 
 Bien cordialement,
+
 L'équipe Gainable.ma
-https://www.gainable.ma`;
+La plateforme des experts
+
+Votre fiche a été créée à partir d'informations professionnelles accessibles au public. Vous pouvez demander gratuitement sa modification, sa suppression ou la désactivation des demandes de devis en nous contactant (contact@gainable.fr).`;
 
     return { subject, html, text };
 }
@@ -285,7 +263,6 @@ https://www.gainable.ma`;
     const scheduleArg = args.find((a) => a.startsWith("--schedule="))?.split("=")[1];
     const testEmailArg = args.find((a) => a.startsWith("--test="))?.split("=")[1];
 
-    // Load all 50 active Moroccan accounts directly from PostgreSQL (with their newly updated official website logos!)
     const maExperts = await prisma.expert.findMany({
         where: {
             status: { equals: "active", mode: "insensitive" },
@@ -296,12 +273,9 @@ https://www.gainable.ma`;
             ],
         },
         orderBy: { created_at: "asc" },
-        include: {
-            user: true,
-        },
+        include: { user: true },
     });
 
-    // Optional manifest lookup for Google ratings if available
     const manifestByUserId = new Map();
     if (fs.existsSync(MANIFEST_PATH)) {
         try {
@@ -327,9 +301,12 @@ https://www.gainable.ma`;
         };
     });
 
-    console.log(`📋 ${enrichedItems.length} entreprises marocaines actives chargées depuis Supabase.`);
+    const senderFrom = useOutreachAccount
+        ? "Gainable.ma <contact@gainable.eu>"
+        : "Gainable.ma <contact@gainable.fr>";
 
-    // Sample company for HTML preview & test email (Zone Fluide or first item)
+    console.log(`📋 ${enrichedItems.length} entreprises marocaines chargées | Expéditeur: ${senderFrom}`);
+
     const sample =
         enrichedItems.find((x) => /zone fluide/i.test(x.companyName)) || enrichedItems[0];
 
@@ -341,19 +318,23 @@ https://www.gainable.ma`;
     }
 
     if (testEmailArg) {
+        // Pour un envoi de test vers contact@gainable.fr (OVH), utiliser la clé/domaine gainable.fr évite le filtre anti-spoofing OVH (From externe + Reply-To interne)
+        const isSelfGainableTest = testEmailArg.trim().toLowerCase().endsWith("@gainable.fr") && Boolean(process.env.RESEND_API_KEY);
+        const testResend = isSelfGainableTest ? new Resend(process.env.RESEND_API_KEY) : resend;
+        const testFrom = isSelfGainableTest ? "Gainable.ma <contact@gainable.fr>" : senderFrom;
         const mail = buildSelectionEmail(sample);
-        const res = await resend.emails.send({
-            from: "Gainable.ma <contact@gainable.fr>",
+        const res = await testResend.emails.send({
+            from: testFrom,
             replyTo: "contact@gainable.fr",
             to: [testEmailArg.trim()],
-            subject: `[TEST VALIDATION] ${mail.subject}`,
+            subject: `Aperçu Maroc — ${mail.subject}`,
             html: mail.html,
             text: mail.text,
         });
         console.log(
             res.error
                 ? `❌ Erreur envoi test : ${res.error.message}`
-                : `✅ Email de TEST envoyé uniquement à ${testEmailArg} (Resend ID: ${res.data?.id})`
+                : `✅ Email de TEST Maroc envoyé à ${testEmailArg} depuis ${testFrom} (Resend ID: ${res.data?.id})`
         );
         await prisma.$disconnect();
         return;
@@ -370,67 +351,56 @@ https://www.gainable.ma`;
         : {};
 
     let sentCount = 0;
-    let skippedPlaceholderCount = 0;
     let errorCount = 0;
+    const outreachDomains = ["gainable.eu", "gainables.ch", "gainable.be"];
+    const prefixes = ["contact", "reseau", "partenaires", "equipe"];
 
     for (let i = 0; i < enrichedItems.length; i++) {
         const item = enrichedItems[i];
         const em = (item.email || "").trim().toLowerCase();
-
-        // Safety: skip internal placeholder emails if any account doesn't have a real external company email yet
-        if (!em || em.endsWith("@gainable.ma") || em.endsWith("@gainable.fr")) {
-            skippedPlaceholderCount++;
-            console.log(`[${i + 1}/${enrichedItems.length}] ⏭️ Email interne ignoré (pas d'email externe) : ${item.email} (${item.companyName})`);
-            continue;
-        }
-
-        if (previousLog[em]?.status === "sent" || previousLog[em]?.status === "scheduled") {
-            console.log(`[${i + 1}/${enrichedItems.length}] ⏭️ Déjà envoyé : ${item.email}`);
-            continue;
-        }
+        if (!em || em.endsWith("@gainable.ma") || em.endsWith("@gainable.fr")) continue;
+        if (previousLog[em]?.status === "sent" || previousLog[em]?.status === "scheduled") continue;
 
         const mail = buildSelectionEmail(item);
+        const chosenDomain = outreachDomains[i % outreachDomains.length];
+        const chosenPrefix = prefixes[Math.floor(i / outreachDomains.length) % prefixes.length];
+        const rotatingFrom = useOutreachAccount
+            ? `Gainable.ma <${chosenPrefix}@${chosenDomain}>`
+            : senderFrom;
+
         const payload = {
-            from: "Gainable.ma <contact@gainable.fr>",
+            from: rotatingFrom,
             replyTo: "contact@gainable.fr",
             to: [item.email.trim()],
             subject: mail.subject,
             html: mail.html,
             text: mail.text,
         };
-        if (scheduleArg) {
-            payload.scheduledAt = scheduleArg;
-        }
+        if (scheduleArg) payload.scheduledAt = scheduleArg;
 
         const res = await resend.emails.send(payload);
         if (res.error) {
             errorCount++;
             console.error(`[${i + 1}/${enrichedItems.length}] ❌ ${item.email}: ${res.error.message}`);
-            previousLog[em] = {
-                status: "error",
-                error: res.error.message,
-                attemptedAt: new Date().toISOString(),
-            };
+            previousLog[em] = { status: "error", error: res.error.message, attemptedAt: new Date().toISOString() };
         } else {
             sentCount++;
-            console.log(
-                `[${i + 1}/${enrichedItems.length}] ✅ ${scheduleArg ? "Programmé" : "Envoyé"} -> ${item.email} (${item.companyName}) [ID: ${res.data?.id}]`
-            );
+            console.log(`[${i + 1}/${enrichedItems.length}] ✅ ${scheduleArg ? "Programmé" : "Envoyé"} -> ${item.email} (${item.companyName}) [${res.data?.id}]`);
             previousLog[em] = {
                 status: scheduleArg ? "scheduled" : "sent",
                 scheduledAt: scheduleArg || null,
                 resendId: res.data?.id,
+                from: rotatingFrom,
                 companyName: item.companyName,
                 profileUrl: item.profileUrl,
                 timestamp: new Date().toISOString(),
             };
         }
-
         fs.mkdirSync(path.dirname(SEND_LOG_PATH), { recursive: true });
         fs.writeFileSync(SEND_LOG_PATH, JSON.stringify(previousLog, null, 2), "utf8");
-        await sleep(1200);
+        await sleep(1100);
     }
 
-    console.log(`\n🎉 Terminé ! Envoyés: ${sentCount} | Sans email externe: ${skippedPlaceholderCount} | Erreurs: ${errorCount}`);
+    console.log(`\n🎉 Terminé ! Envoyés/Programmés: ${sentCount} | Erreurs: ${errorCount}`);
     await prisma.$disconnect();
 })();

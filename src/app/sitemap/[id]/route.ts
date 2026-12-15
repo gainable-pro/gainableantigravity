@@ -127,7 +127,13 @@ export async function GET(
 
         const hostExperts = isMoroccoHost
             ? allActiveExperts.filter((e) => /^(ma|maroc|morocco)$/i.test((e.pays || '').trim()))
-            : allActiveExperts.filter((e) => /^(|fr|france|ch|suisse|switzerland|be|belgique|belgium|ca|canada)$/i.test((e.pays || '').trim()));
+            : allActiveExperts.filter(
+                  (e) =>
+                      !e.slug.startsWith('hvac-') &&
+                      /^(|fr|france|ch|suisse|switzerland|be|belgique|belgium|ca|canada|canada \(qu[eé]bec\)|qu[eé]bec)$/i.test(
+                          (e.pays || '').trim()
+                      )
+              );
 
         for (const exp of hostExperts) {
             if (exp.slug.includes('redaction')) continue;
