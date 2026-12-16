@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { verifyAdmin, unauthorized } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
+import {
+    FOUNDER_MAROANN_COMMERCIAL_ID,
+    FOUNDER_MAROANN_DISPLAY_NAME,
+} from "@/lib/commercial-expiration";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +91,34 @@ export async function POST(req: Request) {
             }
 
             const c = prospect.company;
+            if (
+                (c.existingExpertId || c.exclusionReason === "DEJA_CLIENT") &&
+                commercialId !== FOUNDER_MAROANN_COMMERCIAL_ID
+            ) {
+                return NextResponse.json(
+                    {
+                        message: `Verrouillage permanent : L'entreprise "${c.name}" est déjà enregistrée et attribuée exclusivement au compte commercial de ${FOUNDER_MAROANN_DISPLAY_NAME}.`,
+                    },
+                    { status: 403 }
+                );
+            }
+            if (c.humanProspectId) {
+                const existingHuman = await prisma.commercialProspect.findUnique({
+                    where: { id: c.humanProspectId },
+                });
+                if (
+                    existingHuman &&
+                    existingHuman.commercialId === FOUNDER_MAROANN_COMMERCIAL_ID &&
+                    commercialId !== FOUNDER_MAROANN_COMMERCIAL_ID
+                ) {
+                    return NextResponse.json(
+                        {
+                            message: `Verrouillage permanent : L'entreprise "${c.name}" appartient au portefeuille de ${FOUNDER_MAROANN_DISPLAY_NAME}.`,
+                        },
+                        { status: 403 }
+                    );
+                }
+            }
             const dossierSummary = [
                 `🤖 [Transféré par l'Agence Commerciale IA - ${prospect.campaign.brand.name}]`,
                 `Score ICP : ${prospect.icpScore}/100`,

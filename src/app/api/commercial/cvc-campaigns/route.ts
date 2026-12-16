@@ -6,7 +6,12 @@ import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth"
 import { verifyAdmin } from "@/lib/admin-auth";
 import { hasCommercialCvcCampaignAccess } from "@/lib/cvc-campaign-permission";
 import { ensureEmailTrackingTables, hashVisitorIp } from "@/lib/email-tracking-db";
-import { computeProspectExpiry } from "@/lib/commercial-expiration";
+import {
+    computeProspectExpiry,
+    FOUNDER_MAROANN_COMMERCIAL_ID,
+    FOUNDER_MAROANN_DISPLAY_NAME,
+} from "@/lib/commercial-expiration";
+import { loadExistingClientsIndex } from "@/lib/existing-clients-matcher";
 
 export const dynamic = "force-dynamic";
 
@@ -310,6 +315,8 @@ export async function GET(req: NextRequest) {
             }
         }
 
+        const clientsIndex = await loadExistingClientsIndex();
+
         // Assemble unified Hot CVC Companies list (strictly excluding BET & Diagnostiqueurs)
         const seenKeys = new Set<string>();
         const hotCvcCompanies: any[] = [];
@@ -341,24 +348,34 @@ export async function GET(req: NextRequest) {
 
             const emailKey = (params.email || "").trim().toLowerCase();
             const linkedProspect = emailKey ? prospectByEmail.get(emailKey) : undefined;
+            const isRegisteredClient = clientsIndex.isAlreadyClient({
+                email: params.email,
+                phone: params.phone,
+                website: params.websiteUrl,
+                name: params.name,
+            });
+            const effectiveOwnerId =
+                linkedProspect?.commercialId ||
+                (isRegisteredClient ? FOUNDER_MAROANN_COMMERCIAL_ID : null);
             const isMineOrAdmin =
-                linkedProspect &&
-                (linkedProspect.commercialId === user.id || user.role === "admin");
+                Boolean(effectiveOwnerId) &&
+                (effectiveOwnerId === user.id || user.role === "admin");
             const ownerName = linkedProspect?.commercial?.commercialProfile
                 ? `${linkedProspect.commercial.commercialProfile.prenom || ""} ${linkedProspect.commercial.commercialProfile.nom || ""}`.trim() ||
                   linkedProspect.commercial.email
-                : linkedProspect?.commercial?.email || null;
+                : linkedProspect?.commercial?.email ||
+                  (isRegisteredClient ? FOUNDER_MAROANN_DISPLAY_NAME : null);
 
             hotCvcCompanies.push({
                 ...params,
-                crmStatus: linkedProspect
+                crmStatus: effectiveOwnerId
                     ? isMineOrAdmin
                         ? "MY_PROSPECT"
                         : "LOCKED_OTHER"
                     : "AVAILABLE",
-                prospectId: isMineOrAdmin ? linkedProspect?.id : null,
-                prospectStage: linkedProspect?.status || null,
-                lockedByName: !isMineOrAdmin && linkedProspect ? ownerName : null,
+                prospectId: isMineOrAdmin ? linkedProspect?.id || null : null,
+                prospectStage: linkedProspect?.status || (isRegisteredClient ? "DEJA_CLIENT" : null),
+                lockedByName: !isMineOrAdmin && effectiveOwnerId ? ownerName : null,
             });
         };
 

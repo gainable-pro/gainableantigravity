@@ -2,8 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth";
 import cvcCompaniesData from "@/data/cvc_companies.json";
-import { releaseExpiredProspects, computeProspectExpiry } from "@/lib/commercial-expiration";
-import { loadExistingClientsIndex } from "@/lib/existing-clients-matcher";
+import {
+    releaseExpiredProspects,
+    computeProspectExpiry,
+    FOUNDER_MAROANN_COMMERCIAL_ID,
+    FOUNDER_MAROANN_DISPLAY_NAME,
+} from "@/lib/commercial-expiration";
+import {
+    loadExistingClientsIndex,
+    normClientPhone,
+    normClientDomain,
+} from "@/lib/existing-clients-matcher";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +89,9 @@ export async function GET(req: Request) {
         select: {
             siret: true,
             nomEntreprise: true,
+            email: true,
+            telephone: true,
+            siteWeb: true,
             commercialId: true,
             status: true,
             dateRdv: true,
@@ -127,6 +139,9 @@ export async function GET(req: Request) {
 
     const claimedSiretsMap = new Map<string, ClaimInfo>();
     const claimedNamesMap = new Map<string, ClaimInfo>();
+    const claimedEmailsMap = new Map<string, ClaimInfo>();
+    const claimedPhonesMap = new Map<string, ClaimInfo>();
+    const claimedDomainsMap = new Map<string, ClaimInfo>();
 
     claimedProspects.forEach(p => {
         const expiry = computeProspectExpiry(p);
@@ -135,7 +150,10 @@ export async function GET(req: Request) {
             return;
         }
 
-        const ownerName = p.commercial.commercialProfile?.nom || p.commercial.email;
+        const ownerName = p.commercial.commercialProfile
+            ? `${p.commercial.commercialProfile.prenom || ""} ${p.commercial.commercialProfile.nom || ""}`.trim() ||
+              p.commercial.email
+            : p.commercial.email;
         const info: ClaimInfo = {
             commercialId: p.commercialId,
             ownerName,
@@ -154,6 +172,11 @@ export async function GET(req: Request) {
         };
         if (p.siret) claimedSiretsMap.set(p.siret.trim(), info);
         if (p.nomEntreprise) claimedNamesMap.set(p.nomEntreprise.trim().toLowerCase(), info);
+        if (p.email) claimedEmailsMap.set(p.email.trim().toLowerCase(), info);
+        const ph = normClientPhone(p.telephone);
+        if (ph.length >= 9) claimedPhonesMap.set(ph, info);
+        const dom = normClientDomain(p.siteWeb);
+        if (dom) claimedDomainsMap.set(dom, info);
     });
 
     const clientsIndex = await loadExistingClientsIndex();
@@ -167,8 +190,30 @@ export async function GET(req: Request) {
             website: c.siteWeb,
             name: c.nomEntreprise,
         });
-        const lock = (c.siret ? claimedSiretsMap.get(c.siret.trim()) : null)
+        const cleanEm = (c.email || "").trim().toLowerCase();
+        const ph = normClientPhone(c.telephone);
+        const dom = normClientDomain(c.siteWeb);
+        const directLock = (c.siret ? claimedSiretsMap.get(c.siret.trim()) : null)
+            || (cleanEm ? claimedEmailsMap.get(cleanEm) : null)
+            || (dom ? claimedDomainsMap.get(dom) : null)
+            || (ph.length >= 9 ? claimedPhonesMap.get(ph) : null)
             || (c.nomEntreprise ? claimedNamesMap.get(c.nomEntreprise.trim().toLowerCase()) : null);
+        const lock: ClaimInfo | null = directLock || (isAlreadyClient ? {
+            commercialId: FOUNDER_MAROANN_COMMERCIAL_ID,
+            ownerName: FOUNDER_MAROANN_DISPLAY_NAME,
+            status: "DEJA_CLIENT",
+            dateRdv: null,
+            heureRdv: null,
+            noteRdv: null,
+            commentaire: null,
+            assignedAt: new Date(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            daysRemaining: 40,
+            isExpired: false,
+            isSold: true,
+            lastSale: null,
+        } : null);
         const isLockedByOther = lock ? lock.commercialId !== user.id : false;
         const isAssignedToMe = lock ? lock.commercialId === user.id : false;
 

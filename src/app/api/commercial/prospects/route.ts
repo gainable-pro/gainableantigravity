@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCommercial, unauthorizedCommercial } from "@/lib/commercial-auth";
-import { releaseExpiredProspects, computeProspectExpiry } from "@/lib/commercial-expiration";
-import { loadExistingClientsIndex } from "@/lib/existing-clients-matcher";
+import {
+    releaseExpiredProspects,
+    computeProspectExpiry,
+    FOUNDER_MAROANN_COMMERCIAL_ID,
+    FOUNDER_MAROANN_DISPLAY_NAME,
+} from "@/lib/commercial-expiration";
+import {
+    loadExistingClientsIndex,
+    normClientPhone,
+    normClientDomain,
+} from "@/lib/existing-clients-matcher";
 
 // GET: Liste des prospects du commercial connecté (ou tous si admin) avec calcul du chrono 40j
 export async function GET(req: Request) {
@@ -112,9 +121,11 @@ export async function POST(req: Request) {
             : null;
         const resolvedComment = body.commentaire || body.notes || null;
 
-        // 0. Blocage "Déjà client" : empêcher les commerciaux de démarcher un client déjà actif sur Gainable
+        // 0. Blocage permanent "Attribué à Maroann GHARIB / Déjà client" : aucun autre commercial ne peut s'attribuer ces entreprises
         const clientsIndex = await loadExistingClientsIndex();
         if (
+            user.id !== FOUNDER_MAROANN_COMMERCIAL_ID &&
+            user.role !== "admin" &&
             clientsIndex.isAlreadyClient({
                 siret: body.siret,
                 email: cleanEmail,
@@ -125,20 +136,35 @@ export async function POST(req: Request) {
         ) {
             return NextResponse.json(
                 {
-                    message: `Déjà client : L'entreprise "${body.nomEntreprise}" est déjà cliente sur Gainable — merci de ne pas l'appeler ni la démarcher.`,
+                    message: `Verrouillage permanent : L'entreprise "${body.nomEntreprise}" est enregistrée et attribuée exclusivement au compte commercial de ${FOUNDER_MAROANN_DISPLAY_NAME}. Aucun autre commercial ne peut se l'attribuer.`,
                     isAlreadyClient: true,
+                    isLocked: true,
+                    assignedTo: FOUNDER_MAROANN_DISPLAY_NAME,
                 },
-                { status: 409 }
+                { status: 403 }
             );
         }
 
-        // 1. Anti-Duplicate Exclusivity Check (Vérification d'exclusivité par SIRET ou Email)
+        // 1. Anti-Duplicate Exclusivity Check (SIRET / ApifyRef, Email, Téléphone, Site web ou Nom d'entreprise)
         const orFilters: any[] = [];
-        if (body.siret && body.siret.length >= 6) {
-            orFilters.push({ siret: body.siret });
+        if (body.siret && String(body.siret).trim().length >= 5) {
+            orFilters.push({ siret: String(body.siret).trim() });
         }
         if (cleanEmail) {
             orFilters.push({ email: { equals: cleanEmail, mode: "insensitive" } });
+        }
+        if (body.nomEntreprise && String(body.nomEntreprise).trim().length >= 3) {
+            orFilters.push({
+                nomEntreprise: { equals: String(body.nomEntreprise).trim(), mode: "insensitive" },
+            });
+        }
+        const phoneTail = normClientPhone(body.telephone);
+        if (phoneTail.length >= 9) {
+            orFilters.push({ telephone: { contains: phoneTail } });
+        }
+        const cleanDom = normClientDomain(body.siteWeb);
+        if (cleanDom) {
+            orFilters.push({ siteWeb: { contains: cleanDom, mode: "insensitive" } });
         }
 
         if (orFilters.length > 0) {
@@ -152,18 +178,39 @@ export async function POST(req: Request) {
 
             if (existingProspect) {
                 const expiry = computeProspectExpiry(existingProspect);
+                const fullOwnerName = existingProspect.commercial.commercialProfile
+                    ? `${existingProspect.commercial.commercialProfile.prenom || ""} ${existingProspect.commercial.commercialProfile.nom || ""}`.trim() ||
+                      existingProspect.commercial.email
+                    : existingProspect.commercial.email;
 
-                // Si la fiche a dépassé les 40 jours sans vente conclue, l'exclusivité est annulée !
+                // Verrouillage permanent pour tout le portefeuille de Maroann GHARIB ou statut DEJA_CLIENT
+                if (
+                    (existingProspect.commercialId === FOUNDER_MAROANN_COMMERCIAL_ID ||
+                        existingProspect.status === "DEJA_CLIENT") &&
+                    existingProspect.commercialId !== user.id &&
+                    user.role !== "admin"
+                ) {
+                    return NextResponse.json(
+                        {
+                            message: `Verrouillage permanent : L'entreprise "${body.nomEntreprise}" est attribuée exclusivement au compte commercial de ${FOUNDER_MAROANN_DISPLAY_NAME}. Aucun autre commercial ne peut se l'attribuer.`,
+                            isLocked: true,
+                            isAlreadyClient: true,
+                            assignedTo: FOUNDER_MAROANN_DISPLAY_NAME,
+                        },
+                        { status: 403 }
+                    );
+                }
+
+                // Si la fiche d'un autre commercial a dépassé les 40 jours sans vente conclue, l'exclusivité est annulée !
                 if (expiry.isExpired && !expiry.isSold) {
                     await prisma.commercialProspect.delete({
                         where: { id: existingProspect.id }
                     });
-                } else if (existingProspect.commercialId !== user.id) {
-                    const ownerName = existingProspect.commercial.commercialProfile?.nom || existingProspect.commercial.email;
+                } else if (existingProspect.commercialId !== user.id && user.role !== "admin") {
                     return NextResponse.json({ 
-                        message: `Exclusivité Commerciale : Cette entreprise (${body.nomEntreprise}) est actuellement attribuée à ${ownerName}. Il lui reste ${expiry.daysRemaining} jour(s) pour conclure la vente (chrono 40j).`,
+                        message: `Exclusivité Commerciale : Cette entreprise (${body.nomEntreprise}) est actuellement attribuée à ${fullOwnerName}. Il lui reste ${expiry.daysRemaining} jour(s) pour conclure la vente (chrono 40j).`,
                         isLocked: true,
-                        assignedTo: ownerName,
+                        assignedTo: fullOwnerName,
                         daysRemaining: expiry.daysRemaining
                     }, { status: 409 });
                 } else {

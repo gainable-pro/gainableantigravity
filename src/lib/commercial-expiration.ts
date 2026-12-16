@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 
 export const PROSPECT_EXCLUSIVITY_DAYS = 40;
+export const FOUNDER_MAROANN_COMMERCIAL_ID = "f3f910cc-f4e9-4de1-b4d6-77ab5d7e47c5";
+export const FOUNDER_MAROANN_DISPLAY_NAME = "Maroann Gharib";
 
 export interface ProspectExpiryInfo {
     assignedAt: Date;
@@ -16,9 +18,14 @@ export function computeProspectExpiry(prospect: {
     assignedAt?: Date | string | null; 
     createdAt?: Date | string | null; 
     status?: string;
+    commercialId?: string | null;
     sales?: any[];
 }): ProspectExpiryInfo {
-    const isSold = prospect.status === "VENTE_EFFECTUEE" || prospect.status === "DEJA_CLIENT" || (Array.isArray(prospect.sales) && prospect.sales.some(s => s.status === "VALIDEE" || s.status === "EN_LIGNE"));
+    const isSold =
+        prospect.commercialId === FOUNDER_MAROANN_COMMERCIAL_ID ||
+        prospect.status === "VENTE_EFFECTUEE" ||
+        prospect.status === "DEJA_CLIENT" ||
+        (Array.isArray(prospect.sales) && prospect.sales.some(s => s.status === "VALIDEE" || s.status === "EN_LIGNE"));
     
     const rawAssigned = prospect.assignedAt || prospect.createdAt || new Date();
     const assignedAt = new Date(rawAssigned);
@@ -64,6 +71,7 @@ export async function releaseExpiredProspects() {
 
         const expiredProspects = await prisma.commercialProspect.findMany({
             where: {
+                commercialId: { not: FOUNDER_MAROANN_COMMERCIAL_ID },
                 status: { notIn: ["VENTE_EFFECTUEE", "DEJA_CLIENT", "NE_PLUS_DEMARCHER"] },
                 OR: [
                     { assignedAt: { lt: fortyDaysAgo } },
