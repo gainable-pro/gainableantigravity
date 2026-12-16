@@ -217,6 +217,72 @@ const DEPT_CENTROIDS: Record<string, [number, number]> = {
     '987': [-17.55, -149.56], '988': [-22.27, 166.45],
 };
 
+// Exact GPS coordinates for Moroccan, Belgian, and Swiss cities & provinces so 80km Haversine meshing works seamlessly
+const INTL_CITY_COORDS: Record<string, [number, number]> = {
+    // Maroc (MA)
+    'casablanca': [33.5731, -7.5898], 'mohammedia': [33.6866, -7.3830], 'ain-harrouda': [33.6372, -7.4483],
+    'bouskoura': [33.4489, -7.6486], 'dar-bouazza': [33.5256, -7.8189], 'nouaceur': [33.3667, -7.6167],
+    'mediouna': [33.4525, -7.5150], 'tit-mellil': [33.5553, -7.4822], 'had-soualem': [33.4181, -7.8483],
+    'sidi-rahal': [33.4739, -7.9511], 'berrechid': [33.2655, -7.5875], 'settat': [33.0010, -7.6166],
+    'benslimane': [33.6125, -7.1211], 'bouznika': [33.7894, -7.1597], 'el-jadida': [33.2316, -8.5007],
+    'azemmour': [33.2878, -8.3422], 'sidi-bennour': [32.6524, -8.4277],
+    'rabat': [34.0209, -6.8416], 'sale': [34.0531, -6.7985], 'temara': [33.9267, -6.9122],
+    'harhoura': [33.9417, -6.9539], 'skhirat': [33.8525, -7.0317], 'kenitra': [34.2610, -6.5802],
+    'mehdia': [34.2597, -6.6639], 'sidi-yahya-el-gharb': [34.3058, -6.3058], 'sidi-slimane': [34.2648, -5.9260],
+    'sidi-kacem': [34.2215, -5.7078], 'tiflet': [33.8947, -6.3065], 'khemisset': [33.8240, -6.0663],
+    'marrakech': [31.6295, -7.9811], 'tahanaout': [31.3517, -7.9508], 'ait-ourir': [31.5644, -7.6628],
+    'benguerir': [32.2358, -7.9536], 'chichaoua': [31.5439, -8.7636], 'safi': [32.2994, -9.2372],
+    'essaouira': [31.5085, -9.7595],
+    'tanger': [35.7595, -5.8340], 'gzenaya': [35.7025, -5.8950], 'asilah': [35.4652, -6.0348],
+    'ksar-sghir': [35.8431, -5.5586], 'tetouan': [35.5785, -5.3684], 'martil': [35.6166, -5.2752],
+    'mdiq': [35.6858, -5.3253], 'fnideq': [35.8491, -5.3535], 'oued-laou': [35.4414, -5.0836],
+    'chefchaouen': [35.1688, -5.2636], 'larache': [35.1932, -6.1557], 'ksar-el-kebir': [35.0004, -5.9038],
+    'al-hoceima': [35.2517, -3.9372],
+    'agadir': [30.4278, -9.5981], 'inezgane': [30.3558, -9.5364], 'ait-melloul': [30.3342, -9.4972],
+    'dcheira-el-jihadia': [30.3714, -9.5378], 'taghazout': [30.5447, -9.7092], 'biougra': [30.2144, -9.3708],
+    'taroudant': [30.4703, -8.8770], 'tiznit': [29.6974, -9.7316],
+    'oujda': [34.6814, -1.9086], 'berkane': [34.9200, -2.3200], 'saidia': [35.0889, -2.2336],
+    'nador': [35.1681, -2.9335],
+    'fes': [34.0181, -5.0078], 'meknes': [33.8935, -5.5547], 'sefrou': [33.8305, -4.8353],
+    'ifrane': [33.5228, -5.1110], 'azrou': [33.4344, -5.2213], 'taza': [34.2100, -4.0100],
+    'khouribga': [32.8811, -6.9063], 'beni-mellal': [32.3373, -6.3498],
+    'ouarzazate': [30.9189, -6.8934], 'errachidia': [31.9314, -4.4244], 'guelmim': [28.9870, -10.0574],
+    'laayoune': [27.1536, -13.2033], 'dakhla': [23.6848, -15.9580],
+    // Belgique (BE)
+    'bruxelles': [50.8503, 4.3517], 'ixelles': [50.8333, 4.3667], 'schaerbeek': [50.8676, 4.3737],
+    'anderlecht': [50.8366, 4.3082], 'uccle': [50.8035, 4.3338], 'woluwe-saint-lambert': [50.8484, 4.4267],
+    'forest': [50.8115, 4.3182], 'jette': [50.8797, 4.3242], 'saint-gilles-be': [50.8267, 4.3457],
+    'etterbeek': [50.8361, 4.3861], 'evere': [50.8720, 4.4034],
+    'waterloo': [50.7147, 4.3991], 'braine-l-alleud': [50.6838, 4.3678], 'ottignies-louvain-la-neuve': [50.6681, 4.6111],
+    'wavre': [50.7172, 4.6114], 'nivelles': [50.5976, 4.3285], 'tubize': [50.6905, 4.2016], 'rixensart': [50.7123, 4.5332],
+    'charleroi': [50.4108, 4.4446], 'mons': [50.4542, 3.9567], 'la-louviere': [50.4796, 4.1852],
+    'tournai': [50.6056, 3.3880], 'mouscron': [50.7449, 3.2064], 'binche': [50.4116, 4.1647],
+    'courcelles': [50.4646, 4.3747], 'ath': [50.6305, 3.7789], 'soignies': [50.5790, 4.0713],
+    'chatelet': [50.4040, 4.5276], 'fleurus': [50.4832, 4.5495],
+    'liege': [50.6326, 5.5797], 'seraing': [50.5836, 5.5011], 'verviers': [50.5891, 5.8624],
+    'huy': [50.5189, 5.2328], 'waremme': [50.6980, 5.2552], 'eupen': [50.6279, 6.0365],
+    'saint-nicolas-be': [50.6285, 5.5322], 'ans': [50.6621, 5.5205], 'herstal': [50.6683, 5.6301],
+    'flemalle': [50.6009, 5.4704], 'chaudfontaine': [50.5855, 5.6431], 'vise': [50.7377, 5.6948],
+    'namur': [50.4674, 4.8720], 'dinant': [50.2606, 4.9122], 'ciney': [50.2968, 5.0998],
+    'gembloux': [50.5616, 4.6944], 'andenne': [50.4883, 5.0950], 'sambreville': [50.4401, 4.6368],
+    'arlon': [49.6833, 5.8167], 'bastogne': [50.0000, 5.7167], 'marche-en-famenne': [50.2268, 5.3442],
+};
+
+const INTL_DEPT_CENTROIDS: Record<string, [number, number]> = {
+    'BE:BRU': [50.8503, 4.3517], 'BE:BW': [50.6800, 4.4500], 'BE:HT': [50.4800, 4.0500],
+    'BE:LGE': [50.6200, 5.5800], 'BE:NAM': [50.4600, 4.8700], 'BE:LUX': [49.9500, 5.5500],
+    'CH:GE': [46.2044, 6.1432], 'CH:VD': [46.5197, 6.6323], 'CH:VS': [46.2331, 7.3606],
+    'CH:FR': [46.8065, 7.1620], 'CH:NE': [46.9900, 6.9293], 'CH:JU': [47.3667, 7.3500], 'CH:BE': [47.1368, 7.2468],
+};
+
+function stripAccentsLower(s?: string | null): string {
+    return (s || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
 function haversineKm(a: [number, number], b: [number, number]): number {
     const R = 6371;
     const dLat = ((b[0] - a[0]) * Math.PI) / 180;
@@ -269,9 +335,12 @@ export function findNearbyHvacExpertsForCity<T extends {
 }>(city: CityData, allActiveExperts: T[], maxRadiusKm: number = 80): T[] {
     const territory = resolveTerritoryConfig(city);
     const cityDept = (city.department || '').trim();
-    const cityNameNorm = city.name.trim().toLowerCase();
+    const cityNameNorm = stripAccentsLower(city.name);
     const cityIsCorsica = isCorsicaDept(cityDept);
-    const cityCoords = DEPT_CENTROIDS[cityDept];
+    const cityCoords: [number, number] | undefined =
+        (city.slug ? INTL_CITY_COORDS[city.slug] : undefined) ||
+        INTL_DEPT_CENTROIDS[`${territory.countryIso}:${cityDept}`] ||
+        (territory.countryIso === 'FR' ? DEPT_CENTROIDS[cityDept] : undefined);
 
     const scored: Array<{ expert: T; distance: number }> = [];
 
@@ -283,7 +352,7 @@ export function findNearbyHvacExpertsForCity<T extends {
         const expCountry = normalizeCountryIso(exp.pays, 'FR');
         if (expCountry !== territory.countryIso) continue;
 
-        const expVilleNorm = (exp.ville || '').trim().toLowerCase();
+        const expVilleNorm = stripAccentsLower(exp.ville);
         const expDept = extractDepartmentFromExpert(exp);
 
         // 3. Overseas isolation (DOM-TOM & Pacific never match metropolitan France and vice versa)

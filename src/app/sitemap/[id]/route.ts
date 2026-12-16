@@ -106,22 +106,20 @@ export async function GET(
                         created_at: true,
                     },
                 }),
-                isMoroccoHost
-                    ? Promise.resolve([])
-                    : prisma.article.findMany({
-                          where: {
-                              status: 'PUBLISHED',
-                              expert: {
-                                  slug: { notIn: SYSTEM_EXPERT_SLUGS },
-                              },
-                          },
-                          orderBy: { updatedAt: 'desc' },
-                          select: {
-                              slug: true,
-                              updatedAt: true,
-                              expert: { select: { slug: true } },
-                          },
-                      }),
+                prisma.article.findMany({
+                    where: {
+                        status: 'PUBLISHED',
+                        expert: {
+                            slug: { notIn: SYSTEM_EXPERT_SLUGS },
+                        },
+                    },
+                    orderBy: { updatedAt: 'desc' },
+                    select: {
+                        slug: true,
+                        updatedAt: true,
+                        expert: { select: { slug: true, pays: true } },
+                    },
+                }),
             ])
         );
 
@@ -145,6 +143,8 @@ export async function GET(
 
         for (const art of artisanArticles) {
             if (!art.expert?.slug || art.expert.slug.includes('redaction')) continue;
+            const isMaArt = /^(ma|maroc|morocco)$/i.test((art.expert.pays || '').trim());
+            if (isMoroccoHost !== isMaArt) continue;
             const lastmod = art.updatedAt
                 ? art.updatedAt.toISOString().split('T')[0]
                 : STABLE_RELEASE_LASTMOD;
