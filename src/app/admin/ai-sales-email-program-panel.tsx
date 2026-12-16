@@ -741,7 +741,7 @@ export function AiSalesEmailProgramPanel() {
                         {/* LEFT: PROGRESS BY SEGMENT / COUNTRY (13 SEGMENTS) */}
                         <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
                             <h3 className="text-sm font-extrabold text-amber-300">
-                                🌍 Avancement Global par Métier &amp; Pays (13 Segments)
+                                🌍 Avancement Global par Métier &amp; Pays (16 Segments)
                             </h3>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-xs text-left">
@@ -907,7 +907,7 @@ export function AiSalesEmailProgramPanel() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <h3 className="text-sm font-bold text-white">
-                                    📈 Performance en Direct par Campagne (mCampaign + DIAG100 + Cloud 10 Pays)
+                                    📈 Performance en Direct par Campagne (mCampaign + DIAG100 + Cloud 13 Pays)
                                 </h3>
                                 <p className="text-xs text-slate-400">
                                     Cliquez sur « Voir HTML » sur n&apos;importe quelle ligne pour inspecter le rendu exact de l&apos;email.
@@ -1127,7 +1127,7 @@ export function AiSalesEmailProgramPanel() {
                                 Pays / Campagne :
                             </span>
                             {[
-                                { code: "ALL", label: `🌍 Tous (${templates.length || 232})` },
+                                { code: "ALL", label: `🌍 Tous (${templates.length || 298})` },
                                 { code: "DIAG_FR", label: "🏠 Diag Immo — DIAG100 (2)" },
                                 { code: "MCAMPAIGN_FR", label: "📨 mCampaign BET & CVC (10)" },
                                 { code: "FR", label: "🇫🇷 France CVC (22)" },
@@ -1140,6 +1140,9 @@ export function AiSalesEmailProgramPanel() {
                                 { code: "ES", label: "🇪🇸 Espagne (22)" },
                                 { code: "IT", label: "🇮🇹 Italie (22)" },
                                 { code: "FI", label: "🇫🇮 Finlande (22)" },
+                                { code: "AE", label: "🇦🇪 Émirats — Arabe (22)" },
+                                { code: "SA", label: "🇸🇦 Arabie Saoudite — Arabe (22)" },
+                                { code: "QA", label: "🇶🇦 Qatar — Arabe (22)" },
                             ].map((f) => (
                                 <button
                                     key={f.code}
@@ -1173,11 +1176,11 @@ export function AiSalesEmailProgramPanel() {
                                 { key: "ALL", label: "📅 Toutes les dates" },
                                 { key: "diag_launch", label: "🏠 Diag Immo Lun 07 & Ven 11 Déc. (2)" },
                                 { key: "mcampaign_dec", label: "📨 mCampaign Sem. 07–11 Déc. (10)" },
-                                { key: "dec_mid", label: "❄️ Sem. 15–17 Décembre (20)" },
-                                { key: "dec_w3", label: "🎄 Sem. 22–23 Décembre (20)" },
-                                { key: "dec_w4", label: "✨ Sem. 29–30 Décembre (20)" },
-                                { key: "jan", label: "🥂 Janvier — 8 envois/pays (80)" },
-                                { key: "feb", label: "🚀 Février — 8 envois/pays (80)" },
+                                { key: "dec_mid", label: "❄️ Sem. 15–17 Décembre (26)" },
+                                { key: "dec_w3", label: "🎄 Sem. 22–23 Décembre (26)" },
+                                { key: "dec_w4", label: "✨ Sem. 29–30 Décembre (26)" },
+                                { key: "jan", label: "🥂 Janvier — 8 envois/pays (104)" },
+                                { key: "feb", label: "🚀 Février — 8 envois/pays (104)" },
                             ].map((w) => (
                                 <button
                                     key={w.key}

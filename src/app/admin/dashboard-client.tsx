@@ -474,7 +474,7 @@ export default function AdminDashboardClient({
                     <Mail className="h-4 w-4 text-emerald-600" />
                     Campagnes Emails & Tracking
                     <Badge className="bg-emerald-600 text-white font-extrabold text-[10px] px-1.5 py-0">
-                        Live 232 HTML
+                        Live 298 HTML
                     </Badge>
                 </button>
                 <button
@@ -676,7 +676,7 @@ export default function AdminDashboardClient({
                                 <Mail className="h-4 w-4 text-emerald-400" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-sm text-emerald-200 mb-4 font-light">232 HTML, dates d&apos;envoi, clics &amp; DIAG100</div>
+                                <div className="text-sm text-emerald-200 mb-4 font-light">298 HTML, dates d&apos;envoi, clics &amp; DIAG100</div>
                                 <Button
                                     variant="secondary"
                                     className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-none font-extrabold text-xs"

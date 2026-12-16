@@ -993,6 +993,9 @@ export async function GET(req: NextRequest) {
             { code: "ES", flag: "🇪🇸", label: "Espagne (DuctedExpert)", channel: "Cloud Resend" },
             { code: "IT", flag: "🇮🇹", label: "Italie (DuctedExpert)", channel: "Cloud Resend" },
             { code: "FI", flag: "🇫🇮", label: "Finlande (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "AE", flag: "🇦🇪", label: "Émirats Arabes Unis — CVC Arabe (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "SA", flag: "🇸🇦", label: "Arabie Saoudite — CVC Arabe (DuctedExpert)", channel: "Cloud Resend" },
+            { code: "QA", flag: "🇶🇦", label: "Qatar — CVC Arabe (DuctedExpert)", channel: "Cloud Resend" },
         ];
 
         const bySegmentProgress = SEGMENT_DEFS.map((seg) => {

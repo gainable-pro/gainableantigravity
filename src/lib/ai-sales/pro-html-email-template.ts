@@ -419,6 +419,67 @@ const LAYOUT_I18N: Record<string, LocalizedLayoutCopy> = {
         demoPath: "/it/contatti",
         registerPath: "/it/inscription",
     },
+    ar: {
+        onlineMirrorPrefix: "إذا لم تظهر هذه الرسالة بشكل صحيح،",
+        onlineMirrorLink: "افتح العرض التقديمي مباشرة على DuctedExpert.com/ar",
+        preheader: () =>
+            "استراتيجية النمو الجديدة لشركات التكييف و MEP: مشاريع تكييف مخفي (كونسيلد/دكت) وأنظمة VRF مباشرة بعمولة 0%.",
+        defaultHeroBadge: () => "DUCTEDEXPERT.COM • الشبكة المعتمدة لشركات التكييف المخفي وأنظمة VRF و MEP",
+        defaultHeroLine1: "خبرتكم الهندسية تصنع الفارق",
+        defaultHeroLine2: () => "كونوا المرجع الأول لمشاريع التكييف في مدينتكم",
+        defaultHeroSubtitle: (_brand, isShort) =>
+            `وداعاً للمنصات التي تبيع نفس طلب عرض السعر لـ 5 شركات منافسة. اكتشفوا خلال ${isShort ? "30 ثانية" : "دقيقة واحدة"} كيف تضع منصة DuctedExpert.com شركتكم في الصدارة على Google وشبكات التواصل ومحركات الذكاء الاصطناعي.`,
+        videoBannerLabel: (_brand, isShort) =>
+            isShort
+                ? "▶ اضغط لمشاهدة الفيديو القصير (30 ثانية) باللغة العربية"
+                : "▶ اضغط لمشاهدة العرض التعريفي الكامل (دقيقة واحدة) باللغة العربية",
+        secondaryTopCta: () => "تسجيل شركتنا مباشرة على DuctedExpert.com/ar ←",
+        defaultSectionTitleHtml: () =>
+            `مشاريع <span style="color:#D59B2B;">التكييف المخفي (دكت)، أنظمة VRF والأعمال الكهروميكانيكية</span> بعمولة 0%`,
+        specialtyPills: [
+            "✓ التكييف المخفي (كونسيلد / دكت)",
+            "✓ أنظمة التكييف المركزي VRF / VRV",
+            "✓ وحدات المياه المبردة (FCU)",
+            "✓ مقاولات التكييف و MEP",
+        ],
+        goldQuote: () =>
+            "« 0% عمولة على عقودكم ومشاريعكم • إظهار رقم هاتفكم وموقعكم الرسمي مباشرة بدون إخفاء • عدم بيع نفس العميل لـ 5 منافسين: تواصل مباشر وحصري 100%. »",
+        duoLeftTitle: "مشاريع الفلل والمباني التجارية",
+        duoLeftDesc:
+            "استقطبوا مباشرة طلبات التكييف المخفي للفلل والقصور، وأنظمة VRF للأبراج والمكاتب والمجمعات التجارية بدون وسطاء.",
+        duoRightTitle: "حضور قوي على الجوال و Google والذكاء الاصطناعي",
+        duoRightDesc:
+            "ملاك العقارات والمطورون والمكاتب الاستشارية يبحثون عبر الجوال على Google و LinkedIn و Instagram ومساعدات الذكاء الاصطناعي.",
+        benefitsHeadingHtml: () =>
+            `لماذا تختار شركات التكييف والهندسة الكهروميكانيكية منصة <span style="color:#D59B2B;">DuctedExpert.com</span>:`,
+        benefit1Title: "0% عمولة، بيانات تواصل مباشرة وحصرية تامة",
+        benefit1DescHtml: () =>
+            "<strong>بدون أي عمولة</strong> على عقودكم، <strong>وبدون إخفاء لرقم هاتفكم أو بريدكم</strong>، <strong>وبدون مضاربة بين 5 شركات</strong>: العميل يختار شركتكم ويتصل بكم مباشرة.",
+        benefit2Title: "شارة «خبير معتمد Verified Expert» وعدد محدود لكل مدينة",
+        benefit2DescHtml:
+            "أبرزوا تراخيصكم، مشاريعكم المنفذة وجودة التنفيذ لحماية هوامش أرباحكم والتميز عن العروض العشوائية منخفضة الجودة.",
+        benefit3Title: "ما يصل إلى 120 مقالاً تقنياً محسّناً لنتائج Google والذكاء الاصطناعي",
+        benefit3DescHtml:
+            "نعزز ظهور شركتكم في مدينتكم حول تخصصاتكم (تكييف مخفي، دكت، VRF، صيانة وعقود MEP) في Google و ChatGPT و Perplexity.",
+        benefit4Title: "جاهزية كاملة قبل ذروة موسم الصيف والمشاريع الكبرى",
+        benefit4DescHtml:
+            "فترة الشتاء والربيع هي التوقيت الأمثل لتثبيت موقعكم الرقمي في الصدارة قبل انطلاق ذروة الطلب على أنظمة التبريد والتكييف.",
+        bottomBadge: "تسجيل إلكتروني خلال دقيقتين • ملف شركة تكييف معتمدة",
+        bottomHeadingHtml:
+            `انطلقوا باستراتيجية رقمية أقوى عبر <span style="color:#D59B2B;">DuctedExpert.com</span>:`,
+        bottomLead: () =>
+            "شاهدوا الفيديو التعريفي باللغة العربية وسجّلوا شركتكم مباشرة لحجز حضوركم في مدينتكم قبل ذروة الموسم القادم.",
+        step1Html: (_brand, videoUrl) =>
+            `<strong>1. مشاهدة الفيديو والمنصة باللغة العربية:</strong> عبر الرابط المباشر على <a href="${videoUrl}" target="_blank" dir="ltr" style="color:#D59B2B;font-weight:700;text-decoration:underline;">DuctedExpert.com/ar</a>`,
+        step2Html: (contactEmail, siteUrl) =>
+            `<strong>2. التسجيل المباشر أو التواصل معنا:</strong> عبر <a href="${siteUrl}/inscription" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">نموذج تسجيل الشركات</a>، أو صفحة <a href="${siteUrl}/contact" target="_blank" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">اتصل بنا</a>، أو مراسلتنا على <a href="mailto:${contactEmail}" dir="ltr" style="color:#D59B2B;font-weight:700;text-decoration:underline;">${contactEmail}</a>.`,
+        bottomSecondaryCta: "تسجيل شركتي مباشرة عبر الإنترنت ←",
+        legalNotice: () =>
+            "مراسلة مهنية موجهة لشركات التكييف والتبريد والأعمال الكهروميكانيكية MEP (DuctedExpert.com — EXCEED DIGITAL SAS).",
+        gdprPrefix: "يمكنكم في أي وقت",
+        demoPath: "/ar/contact",
+        registerPath: "/ar/inscription",
+    },
 };
 
 function escapeHtml(str: string): string {
@@ -455,6 +516,8 @@ export function buildProMarketingEmailHtml(opts: ProMarketingEmailOptions): {
             ? "es"
             : cc === "IT"
             ? "it"
+            : cc === "AE" || cc === "SA" || cc === "QA" || cc === "AE_QA"
+            ? "ar"
             : "en")
     ).toLowerCase();
 
@@ -486,11 +549,14 @@ export function buildProMarketingEmailHtml(opts: ProMarketingEmailOptions): {
     // - For FR/CH/BE 1-min presentation, email-cvc-video-pourquoi.jpg already has the official play button baked in.
     // - For all other cases (30s short or DE/FI/ES/EN/IT), we use universal studio photography (zero French text!) + localized Gold/Dark Play Banner!
     const useFrenchPourquoiThumb = (cc === "FR" || cc === "CH" || cc === "BE") && !opts.useShort30s;
+    const useArabicPourquoiThumb = isRtl && !opts.useShort30s;
     const heroPhotoUrl = useFrenchPourquoiThumb
         ? "https://www.gainable.fr/images/email-cvc-video-pourquoi.jpg?v=1"
+        : useArabicPourquoiThumb
+        ? "https://mppxucdjziuaovdfeknj.supabase.co/storage/v1/object/public/gainable-assets/uploads/email-video-thumb-ar-w3.jpg"
         : "https://www.gainable.fr/images/email-cvc-terrain-wide.jpg?v=1";
 
-    const heroVisualCardHtml = useFrenchPourquoiThumb
+    const heroVisualCardHtml = useFrenchPourquoiThumb || useArabicPourquoiThumb
         ? `<a href="${opts.videoTrackingUrl}" target="_blank" style="text-decoration:none;display:block;margin-bottom:26px;">
              <img src="${heroPhotoUrl}" alt="${escapeHtml(primaryCtaLabel)}" width="548" style="width:100%;max-width:548px;height:auto;border-radius:16px;border:3px solid rgba(213,155,43,0.52);box-shadow:0 12px 28px rgba(0,0,0,0.38);margin:0 auto;display:block;" />
            </a>`
@@ -503,8 +569,8 @@ export function buildProMarketingEmailHtml(opts: ProMarketingEmailOptions): {
                </tr>
                <tr>
                  <td align="center" style="background-color:#16202C;border-top:2px solid #D59B2B;padding:13px 18px;">
-                   <span style="display:inline-block;background-color:#D59B2B;color:#1F2D3D;font-weight:800;font-size:11px;padding:3px 9px;border-radius:999px;margin-right:8px;vertical-align:middle;">${opts.useShort30s ? "30 SEC" : "1 MIN"}</span>
-                   <span style="color:#FFFFFF;font-family:'Montserrat',Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.4px;vertical-align:middle;">
+                   <span style="display:inline-block;background-color:#D59B2B;color:#1F2D3D;font-weight:800;font-size:11px;padding:3px 9px;border-radius:999px;margin-right:8px;vertical-align:middle;">${isRtl ? (opts.useShort30s ? "30 ثانية" : "دقيقة واحدة") : (opts.useShort30s ? "30 SEC" : "1 MIN")}</span>
+                   <span style="color:#FFFFFF;font-family:'Montserrat',Tahoma,Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:${isRtl ? "0" : "0.4px"};vertical-align:middle;">
                      ${escapeHtml(copy.videoBannerLabel(id.brandName, opts.useShort30s))}
                    </span>
                  </td>
@@ -601,12 +667,12 @@ export function buildProMarketingEmailHtml(opts: ProMarketingEmailOptions): {
                             </a>
 
                             <div style="margin-bottom:14px;">
-                                <span style="display:inline-block;background-color:rgba(213,155,43,0.18);color:#D59B2B;border:1px solid rgba(213,155,43,0.45);font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;padding:6px 16px;border-radius:999px;">
+                                <span style="display:inline-block;background-color:rgba(213,155,43,0.18);color:#D59B2B;border:1px solid rgba(213,155,43,0.45);font-size:11px;font-weight:700;letter-spacing:${isRtl ? "0" : "1.2px"};text-transform:uppercase;padding:6px 16px;border-radius:999px;">
                                     ${escapeHtml(heroBadge)}
                                 </span>
                             </div>
 
-                            <h1 class="hero-title" style="margin:0 0 14px 0;font-family:'Montserrat',Helvetica,Arial,sans-serif;font-size:27px;font-weight:800;letter-spacing:0.5px;line-height:1.26;text-transform:uppercase;">
+                            <h1 class="hero-title" style="margin:0 0 14px 0;font-family:'Montserrat',Tahoma,Helvetica,Arial,sans-serif;font-size:27px;font-weight:800;letter-spacing:${isRtl ? "0" : "0.5px"};line-height:1.32;text-transform:uppercase;">
                                 <span style="color:#FFFFFF;">${escapeHtml(heroLine1)}</span><br/>
                                 <span style="color:#D59B2B;">${escapeHtml(heroLine2)}</span>
                             </h1>
@@ -659,7 +725,7 @@ export function buildProMarketingEmailHtml(opts: ProMarketingEmailOptions): {
                                 ${pillsHtml}
                             </div>
 
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F8FAFC;border-left:4px solid #D59B2B;border-radius:0 12px 12px 0;margin:12px 0 6px 0;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F8FAFC;${isRtl ? "border-right:4px solid #D59B2B;border-radius:12px 0 0 12px;" : "border-left:4px solid #D59B2B;border-radius:0 12px 12px 0;"}margin:12px 0 6px 0;">
                                 <tr>
                                     <td style="padding:16px 20px;">
                                         <div style="font-size:13.5px;font-weight:700;color:#1F2D3D;line-height:1.58;">

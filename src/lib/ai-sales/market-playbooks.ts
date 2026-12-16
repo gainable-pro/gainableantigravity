@@ -258,28 +258,97 @@ export const COUNTRY_PLAYBOOKS: Record<string, CountryPlaybook> = {
         videoPosterUrl: "https://www.ductedexpert.com/videos/ductedexpert-presentation-poster.jpg",
         videoCtaLabel: "▶ Watch 30-second overview",
     },
+    AE: {
+        countryCode: "AE",
+        countryLabelFr: "Émirats Arabes Unis (EAU)",
+        flag: "🇦🇪",
+        defaultBrandSlug: "ductedexpert",
+        languages: ["ar", "en"],
+        defaultLanguage: "ar",
+        timezone: "Asia/Dubai",
+        currency: "AED",
+        hvacVocabulary: [
+            "أنظمة التكييف المخفي (كونسيلد / دكت)",
+            "أنظمة التكييف المركزي VRF / VRV",
+            "وحدات مناولة الهواء والمياه المبردة (Chilled Water FCU)",
+            "تكييف الفلل والأبراج والأعمال الكهروميكانيكية (MEP)",
+        ],
+        localCertifications: ["رخصة مقاولات التكييف والأعمال الكهروميكانيكية (دبي / أبوظبي / الشارقة)", "معايير ديوا DEWA واستدامة"],
+        localCompetitorPain: "طلبات عروض أسعار ومشاريع مباشرة من ملاك الفلل والمطورين والاستشاريين في الإمارات بدون أي عمولة (0%) وبدون بيع نفس العميل لـ 5 شركات منافسة.",
+        salesAngleInstructions: "Rédiger en arabe professionnel du Golfe (فصحى مهنية راقية)، orienté projets villas, tours, VRF, concealed ducted AC et MEP aux Émirats.",
+        strictComplianceNote: "Horaires Émirats (UTC+4) respectés + lien de désinscription en 1 clic.",
+        videoUrl: "https://www.ductedexpert.com/ar/why-ducted-expert",
+        videoPosterUrl: "https://mppxucdjziuaovdfeknj.supabase.co/storage/v1/object/public/gainable-assets/uploads/email-video-thumb-ar-w3.jpg",
+        videoCtaLabel: "▶ شاهد الفيديو التعريفي باللغة العربية",
+    },
+    SA: {
+        countryCode: "SA",
+        countryLabelFr: "Arabie Saoudite",
+        flag: "🇸🇦",
+        defaultBrandSlug: "ductedexpert",
+        languages: ["ar", "en"],
+        defaultLanguage: "ar",
+        timezone: "Asia/Riyadh",
+        currency: "SAR",
+        hvacVocabulary: [
+            "التكييف المخفي (كونسيلد / دكت)",
+            "أنظمة التكييف المركزي VRF / VRV عالية الكفاءة T3",
+            "مجاري الهواء المعزولة (SMACNA) والجريلات الخطية",
+            "مقاولات التكييف والأعمال الكهروميكانيكية MEP للفلل والمشاريع التجارية",
+        ],
+        localCertifications: ["مواصفات الهيئة السعودية SASO وكفاءة الطاقة (ترشيد)", "تصنيف مقاولات التكييف و MEP"],
+        localCompetitorPain: "طلبات مشاريع وعروض أسعار مباشرة من ملاك الفلل والمكاتب الهندسية في الرياض وجدة والدمام وكافة مدن المملكة بعمولة 0%.",
+        salesAngleInstructions: "Rédiger en arabe professionnel saoudien/Golfe (فصحى مهنية)، orienté villas, projets commerciaux, systèmes concealed/ducted T3 et VRF.",
+        strictComplianceNote: "Horaires Arabie Saoudite (UTC+3, dim-jeu) respectés + lien opt-out 1 clic.",
+        videoUrl: "https://www.ductedexpert.com/ar/why-ducted-expert",
+        videoPosterUrl: "https://mppxucdjziuaovdfeknj.supabase.co/storage/v1/object/public/gainable-assets/uploads/email-video-thumb-ar-w3.jpg",
+        videoCtaLabel: "▶ شاهد الفيديو التعريفي باللغة العربية",
+    },
+    QA: {
+        countryCode: "QA",
+        countryLabelFr: "Qatar",
+        flag: "🇶🇦",
+        defaultBrandSlug: "ductedexpert",
+        languages: ["ar", "en"],
+        defaultLanguage: "ar",
+        timezone: "Asia/Qatar",
+        currency: "QAR",
+        hvacVocabulary: [
+            "أنظمة التكييف المخفي (كونسيلد / دكت)",
+            "أنظمة التكييف المركزي VRF ووحدات التبريد المركزي FCU",
+            "مشاريع تكييف الفلل والأبراج في الدوحة ولوسيل والريان",
+            "مقاولات الهندسة الكهروميكانيكية (MEP)",
+        ],
+        localCertifications: ["معايير ترشيد كهرماء وتصنيف GSAS", "رخصة مقاولات التكييف و MEP في قطر"],
+        localCompetitorPain: "تواصل مباشر مع ملاك العقارات والمكاتب الاستشارية ومديري المشاريع في الدوحة ولوسيل بعمولة 0%.",
+        salesAngleInstructions: "Rédiger en arabe professionnel du Golfe (فصحى مهنية)، orienté villas haut standing, tours et projets MEP au Qatar.",
+        strictComplianceNote: "Horaires Qatar (UTC+3, dim-jeu) respectés + lien opt-out 1 clic.",
+        videoUrl: "https://www.ductedexpert.com/ar/why-ducted-expert",
+        videoPosterUrl: "https://mppxucdjziuaovdfeknj.supabase.co/storage/v1/object/public/gainable-assets/uploads/email-video-thumb-ar-w3.jpg",
+        videoCtaLabel: "▶ شاهد الفيديو التعريفي باللغة العربية",
+    },
     AE_QA: {
         countryCode: "AE_QA",
         countryLabelFr: "Émirats & Qatar (Golfe)",
         flag: "🇦🇪",
         defaultBrandSlug: "ductedexpert",
-        languages: ["en", "ar"],
-        defaultLanguage: "en",
+        languages: ["ar", "en"],
+        defaultLanguage: "ar",
         timezone: "Asia/Dubai",
         currency: "USD",
         hvacVocabulary: [
-            "Concealed Ducted AC",
+            "أنظمة التكييف المخفي (كونسيلد / دكت)",
             "VRF & Chilled Water MEP Fit-out",
             "High-EER tropicalized HVAC systems",
             "Luxury Villa & Commercial HVAC",
         ],
         localCertifications: ["MEP & HVAC Contracting License (Dubai / Abu Dhabi / Doha)"],
         localCompetitorPain: "Direct villa owner, consultant, and fit-out enquiries in Dubai, Abu Dhabi & Doha with 0% commission.",
-        salesAngleInstructions: "Anglais Business international (ou Arabe professionnel selon la langue sélectionnée sur la campagne), orienté projets MEP / Villas / Hospitality haute température.",
+        salesAngleInstructions: "Arabe professionnel du Golfe (ou Anglais Business selon la langue sélectionnée), orienté projets MEP / Villas / Hospitality.",
         strictComplianceNote: "Horaires Golfe respectés + lien opt-out.",
-        videoUrl: "https://www.ductedexpert.com/en/why-ducted-expert",
-        videoPosterUrl: "https://www.ductedexpert.com/videos/ductedexpert-presentation-poster.jpg",
-        videoCtaLabel: "▶ Watch 30s DuctedExpert Presentation",
+        videoUrl: "https://www.ductedexpert.com/ar/why-ducted-expert",
+        videoPosterUrl: "https://mppxucdjziuaovdfeknj.supabase.co/storage/v1/object/public/gainable-assets/uploads/email-video-thumb-ar-w3.jpg",
+        videoCtaLabel: "▶ شاهد الفيديو التعريفي باللغة العربية",
     },
 };
 
@@ -369,7 +438,7 @@ export const INITIAL_BRANDS = [
         fromEmail: "conseil@gainable.ch",
         replyToEmail: "contact@gainable.fr",
         defaultCountry: "ES",
-        supportedCountries: ["ES", "IT", "FI", "DE", "GB", "US", "CA_QC", "AE_QA"],
+        supportedCountries: ["ES", "IT", "FI", "DE", "GB", "US", "CA_QC", "AE", "SA", "QA", "AE_QA"],
         supportedLanguages: ["es", "it", "fi", "de", "en", "fr", "ar"],
         activityDescription: "International platform connecting homeowners, architects, and commercial builders with certified ducted air conditioning & heat pump contractors — 0% commission.",
         idealCustomerProfile: { sectors: ["HVAC & Ducted AC Contractors", "Heat Pump Specialists", "MEP Engineering Firms"] },
@@ -894,7 +963,17 @@ export function resolveStrictBrandIdentity(countryCode: string, lang?: string): 
     // TOUS LES AUTRES PAYS -> DUCTEDEXPERT.COM DANS LEUR LANGUE !
     const effectiveLang = (
         lang ||
-        (cc === "DE" ? "de" : cc === "FI" ? "fi" : cc === "ES" ? "es" : cc === "IT" ? "it" : cc === "AE_QA" ? "en" : "en")
+        (cc === "DE"
+            ? "de"
+            : cc === "FI"
+              ? "fi"
+              : cc === "ES"
+                ? "es"
+                : cc === "IT"
+                  ? "it"
+                  : cc === "AE" || cc === "SA" || cc === "QA" || cc === "AE_QA"
+                    ? "ar"
+                    : "en")
     ).toLowerCase();
 
     const ductedByLang: Record<string, Omit<StrictBrandIdentity, "brandName" | "logoUrl" | "posterUrl">> = {
