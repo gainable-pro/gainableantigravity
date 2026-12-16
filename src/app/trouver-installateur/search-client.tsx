@@ -2,7 +2,7 @@
 
 import { ProCard } from "@/components/features/pro-card";
 import { Button } from "@/components/ui/button";
-import { Filter, RefreshCcw, ChevronDown, MapPin, ShieldCheck, Check } from "lucide-react";
+import { Filter, RefreshCcw, ChevronDown, MapPin, ShieldCheck, Check, Map as MapIcon, List } from "lucide-react";
 import { useState, useEffect, Suspense, useRef, useId } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -444,6 +444,52 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     };
 
     const [showMobileFilters, setShowMobileFilters] = useState(false);
+    const [mobileView, setMobileView] = useState<"list" | "map">("list");
+    const [shouldMountMap, setShouldMountMap] = useState(false);
+
+    useEffect(() => {
+        if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+            setShouldMountMap(true);
+        }
+        const onResize = () => {
+            if (window.innerWidth >= 1024) setShouldMountMap(true);
+        };
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
+    }, []);
+
+    const toggleMobileMap = () => {
+        setShouldMountMap(true);
+        setMobileView((prev) => (prev === "list" ? "map" : "list"));
+    };
+
+    const handleLocateUserOnMap = async (coords: [number, number]) => {
+        setSearchCoords(coords);
+        try {
+            const params = new URLSearchParams();
+            if (expertFilters.societe) params.append("type", "societe");
+            if (expertFilters.bureau) params.append("type", "bureau");
+            if (expertFilters.diag) params.append("type", "diag");
+            if (verifiedOnly) params.append("verified", "true");
+            if (countryFilter) params.append("country", countryFilter);
+            if (selectedTechs.length) params.append("technologies", selectedTechs.join(","));
+            if (selectedDiags.length) params.append("interventions", selectedDiags.join(","));
+            if (selectedBatiments.length) params.append("batiments", selectedBatiments.join(","));
+            params.append("lat", coords[0].toString());
+            params.append("lng", coords[1].toString());
+
+            const res = await fetch(`/api/experts/search?${params.toString()}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    setExperts(data);
+                    setVisibleCount(INITIAL_BATCH);
+                }
+            }
+        } catch (err) {
+            console.error("GPS search error:", err);
+        }
+    };
 
     return (
         <div className="min-h-screen bg-slate-50 font-sans flex flex-col">
@@ -455,17 +501,40 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                     <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
 
                         {/* Mobile Toggle & Label */}
-                        <div className="flex items-center justify-between w-full lg:w-auto lg:hidden">
+                        <div className="flex items-center justify-between w-full lg:w-auto lg:hidden gap-2">
                             <span className="text-sm font-bold text-[#1F2D3D]">{t.filterLabel || "Filtres :"}</span>
-                            <button
-                                onClick={() => setShowMobileFilters(!showMobileFilters)}
-                                aria-label={showMobileFilters ? (t.hideFilters || "Masquer les filtres") : (t.showFilters || "Afficher les filtres")}
-                                aria-expanded={showMobileFilters}
-                                className="flex items-center gap-2 text-sm font-medium text-[#D59B2B] border border-[#D59B2B] px-3 py-1.5 rounded-md"
-                            >
-                                <Filter className="w-4 h-4" />
-                                {showMobileFilters ? (t.hideFilters || "Masquer") : (t.showFilters || "Afficher")}
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={toggleMobileMap}
+                                    className={`flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-md border transition-colors ${
+                                        mobileView === "map"
+                                            ? "bg-[#1F2D3D] text-white border-[#1F2D3D]"
+                                            : "bg-white text-[#1F2D3D] border-slate-300"
+                                    }`}
+                                >
+                                    {mobileView === "map" ? (
+                                        <>
+                                            <List className="w-4 h-4 text-[#D59B2B]" />
+                                            <span>{isMaroc && language === "ar" ? "القائمة" : "Liste"}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <MapIcon className="w-4 h-4 text-[#D59B2B]" />
+                                            <span>{isMaroc && language === "ar" ? "الخريطة" : "Carte"}</span>
+                                        </>
+                                    )}
+                                </button>
+                                <button
+                                    onClick={() => setShowMobileFilters(!showMobileFilters)}
+                                    aria-label={showMobileFilters ? (t.hideFilters || "Masquer les filtres") : (t.showFilters || "Afficher les filtres")}
+                                    aria-expanded={showMobileFilters}
+                                    className="flex items-center gap-1.5 text-sm font-medium text-[#D59B2B] border border-[#D59B2B] px-3 py-1.5 rounded-md"
+                                >
+                                    <Filter className="w-4 h-4" />
+                                    {showMobileFilters ? (t.hideFilters || "Masquer") : (t.showFilters || "Afficher")}
+                                </button>
+                            </div>
                         </div>
 
                         {/* Filters List - Hidden on Mobile unless toggled */}
@@ -672,12 +741,12 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                 </div>
             </div>
 
-            {/* --- MAIN CONTENT (Split View) --- */}
-            <div className="flex-1 container mx-auto px-4 py-8">
+            {/* --- MAIN CONTENT (Split View on Desktop, Toggleable List/Map on Mobile) --- */}
+            <div className="flex-1 container mx-auto px-4 py-4 lg:py-8">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 h-full">
 
                     {/* --- LEFT: LISTING (Scrollable) --- */}
-                    <main className="lg:col-span-7 space-y-6">
+                    <main className={`${mobileView === "map" ? "hidden lg:block" : "block"} lg:col-span-7 space-y-6 pb-16 lg:pb-0`}>
                         <div className="flex items-center justify-between mb-6">
                             <h2 className="text-2xl font-bold text-[#1F2D3D]">{t.nearbyExperts}</h2>
                             {/* Count hidden as requested */}
@@ -733,13 +802,89 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                         )}
                     </main>
 
-                    {/* --- RIGHT: MAP (Sticky) --- */}
-                    <aside className="hidden lg:block lg:col-span-5 h-[calc(100vh-176px)] sticky top-[156px]">
-                        <div className="w-full h-full bg-slate-200 rounded-xl overflow-hidden relative border border-slate-300 shadow-md group">
-                            {/* Real Interactive Map */}
-                            <SearchMap experts={experts} hasLocationFilter={!!locationFilter} initialView={activeView} searchCoords={searchCoords} countryFilter={countryFilter} />
+                    {/* --- RIGHT: MAP (Sticky on Desktop, Full Interactive View on Mobile when toggled) --- */}
+                    <aside
+                        className={`${
+                            mobileView === "map"
+                                ? "block h-[calc(100dvh-215px)] min-h-[430px] mb-16"
+                                : "hidden"
+                        } lg:block lg:col-span-5 lg:h-[calc(100vh-176px)] lg:mb-0 lg:sticky lg:top-[156px]`}
+                    >
+                        <div className="w-full h-full bg-slate-200 rounded-2xl lg:rounded-xl overflow-hidden relative border border-slate-300 shadow-md group">
+                            {shouldMountMap && (
+                                <SearchMap
+                                    experts={experts}
+                                    hasLocationFilter={!!locationFilter}
+                                    initialView={activeView}
+                                    searchCoords={searchCoords}
+                                    countryFilter={countryFilter}
+                                    visibleKey={mobileView}
+                                    onLocateUser={handleLocateUserOnMap}
+                                    labels={
+                                        isMaroc && language === "ar"
+                                            ? {
+                                                  aroundMe: "بالقرب مني",
+                                                  locating: "جاري تحديد الموقع...",
+                                                  geoDenied: "يرجى تفعيل تحديد الموقع الجغرافي في متصفحك لعرض الخبراء القريبين منك.",
+                                                  verifiedBadge: GAINABLE_MA_I18N.ar.nav.verifiedExpert,
+                                                  viewProfile: GAINABLE_MA_I18N.ar.home.viewProfile,
+                                                  freeQuote: GAINABLE_MA_I18N.ar.home.freeQuote,
+                                              }
+                                            : {
+                                                  aroundMe: "Autour de moi",
+                                                  locating: "Localisation...",
+                                                  verifiedBadge: "Expert Vérifié",
+                                                  viewProfile: t.viewProfile || "Voir la fiche",
+                                                  freeQuote: t.freeQuote || "Devis gratuit",
+                                              }
+                                    }
+                                    renderQuoteAction={(pro) => (
+                                        <ContactWizard
+                                            preSelectedExperts={[{
+                                                id: pro.id,
+                                                nom_entreprise: pro.nom_entreprise || pro.name,
+                                                expert_type: pro.expertTypes?.[0] || 'cvc_climatisation',
+                                                ville: pro.city,
+                                            }]}
+                                            triggerButton={
+                                                <button
+                                                    type="button"
+                                                    className="h-9 w-full rounded-xl bg-[#D59B2B] hover:bg-[#b88622] text-white text-xs font-bold flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+                                                >
+                                                    {t.freeQuote || "Devis gratuit"}
+                                                </button>
+                                            }
+                                        />
+                                    )}
+                                />
+                            )}
                         </div>
                     </aside>
+                </div>
+
+                {/* FLOATING MOBILE PILL: CARTE / LISTE (Airbnb-style thumb button) */}
+                <div
+                    className={`fixed ${
+                        selectedExperts.length > 0 ? "bottom-24" : "bottom-6"
+                    } left-1/2 -translate-x-1/2 z-[4500] lg:hidden`}
+                >
+                    <button
+                        type="button"
+                        onClick={toggleMobileMap}
+                        className="bg-[#1F2D3D] hover:bg-slate-800 text-white border-2 border-[#D59B2B]/80 shadow-2xl rounded-full px-5 py-3 font-bold text-sm flex items-center gap-2.5 active:scale-95 transition-all whitespace-nowrap"
+                    >
+                        {mobileView === "map" ? (
+                            <>
+                                <List className="w-4 h-4 text-[#D59B2B]" />
+                                <span>{isMaroc && language === "ar" ? "عرض القائمة" : "Voir la liste"}</span>
+                            </>
+                        ) : (
+                            <>
+                                <MapIcon className="w-4 h-4 text-[#D59B2B]" />
+                                <span>{isMaroc && language === "ar" ? "البحث في الخريطة" : "Voir la carte"}</span>
+                            </>
+                        )}
+                    </button>
                 </div>
                 {/* FLOATING ACTION BAR FOR SELECTION */}
                 {selectedExperts.length > 0 && (

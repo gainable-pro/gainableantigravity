@@ -1,19 +1,23 @@
 "use client";
 
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, CircleMarker, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { LocateFixed, Loader2, MapPin, ShieldCheck, X, ExternalLink } from "lucide-react";
 
-// Ultra-compact, zoom-adaptive Brand Marker (12px zoomed out -> 16px country -> 20-24px city, instead of 50px)
-function createBrandIcon(size: number) {
-    const half = Math.round(size / 2);
+function createBrandIcon(size: number, isSelected = false) {
+    const finalSize = isSelected ? size + 6 : size;
+    const half = Math.round(finalSize / 2);
     return new L.Icon({
         iconUrl: "/assets/map-marker-g.jpg",
-        iconSize: [size, size],
+        iconSize: [finalSize, finalSize],
         iconAnchor: [half, half],
         popupAnchor: [0, -half],
-        className: "rounded-full border border-white shadow-sm object-cover",
+        className: isSelected
+            ? "rounded-full border-2 border-[#D59B2B] ring-4 ring-[#D59B2B]/40 shadow-lg object-cover"
+            : "rounded-full border border-white shadow-sm object-cover",
     });
 }
 
@@ -33,20 +37,34 @@ function ClusterZoomMarker({
             icon={icon}
             eventHandlers={{
                 click: () => {
-                    map.flyTo(position, Math.min(zoomLevel + 3, 11), { duration: 0.45 });
+                    map.flyTo(position, Math.min(zoomLevel + 3, 12), { duration: 0.45 });
                 },
             }}
         />
     );
 }
 
-function ZoomWatcher({ onZoomChange }: { onZoomChange: (z: number) => void }) {
+function ZoomAndResizeWatcher({
+    onZoomChange,
+    visibleKey,
+}: {
+    onZoomChange: (z: number) => void;
+    visibleKey?: string | boolean;
+}) {
     const map = useMapEvents({
         zoomend: () => onZoomChange(map.getZoom()),
     });
     useEffect(() => {
         onZoomChange(map.getZoom());
     }, [map, onZoomChange]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            map.invalidateSize();
+        }, 80);
+        return () => clearTimeout(timer);
+    }, [map, visibleKey]);
+
     return null;
 }
 
@@ -86,13 +104,13 @@ export const COUNTRY_MAP_VIEWS: Record<string, { center: [number, number]; zoom:
     "qa": { center: [25.3548, 51.1839], zoom: 8 },
 };
 
-// Helper to center map on results
 function MapUpdater({
     experts,
     geocodedCoords,
     hasLocationFilter,
     initialView,
     searchCoords,
+    userCoords,
     countryFilter,
 }: {
     experts: any[];
@@ -100,10 +118,16 @@ function MapUpdater({
     hasLocationFilter: boolean;
     initialView: { center: number[]; zoom: number };
     searchCoords?: [number, number];
+    userCoords?: [number, number] | null;
     countryFilter?: string;
 }) {
     const map = useMap();
     useEffect(() => {
+        if (userCoords) {
+            map.flyTo(userCoords, 10, { duration: 0.6 });
+            return;
+        }
+
         if (searchCoords) {
             map.setView(searchCoords, 10);
             return;
@@ -133,8 +157,17 @@ function MapUpdater({
         }
 
         map.setView(initialView.center as [number, number], initialView.zoom);
-    }, [experts, geocodedCoords, map, hasLocationFilter, initialView, searchCoords, countryFilter]);
+    }, [experts, geocodedCoords, map, hasLocationFilter, initialView, searchCoords, userCoords, countryFilter]);
     return null;
+}
+
+export interface SearchMapLabels {
+    aroundMe?: string;
+    locating?: string;
+    geoDenied?: string;
+    verifiedBadge?: string;
+    viewProfile?: string;
+    freeQuote?: string;
 }
 
 export default function SearchMap({
@@ -143,25 +176,65 @@ export default function SearchMap({
     initialView,
     searchCoords,
     countryFilter,
+    visibleKey,
+    onLocateUser,
+    renderQuoteAction,
+    labels,
 }: {
     experts: any[];
     hasLocationFilter?: boolean;
     initialView?: { center: number[]; zoom: number };
     searchCoords?: [number, number];
     countryFilter?: string;
+    visibleKey?: string | boolean;
+    onLocateUser?: (coords: [number, number]) => void;
+    renderQuoteAction?: (expert: any) => React.ReactNode;
+    labels?: SearchMapLabels;
 }) {
     const [geocodedCoords] = useState<Record<string, [number, number]>>({});
+    const [activeExpert, setActiveExpert] = useState<any | null>(null);
+    const [userCoords, setUserCoords] = useState<[number, number] | null>(null);
+    const [isLocating, setIsLocating] = useState(false);
+
+    const ui = {
+        aroundMe: labels?.aroundMe || "Autour de moi",
+        locating: labels?.locating || "Localisation...",
+        geoDenied: labels?.geoDenied || "Activez la géolocalisation dans votre navigateur pour centrer la carte autour de vous.",
+        verifiedBadge: labels?.verifiedBadge || "Expert Vérifié",
+        viewProfile: labels?.viewProfile || "Voir la fiche",
+        freeQuote: labels?.freeQuote || "Devis gratuit",
+    };
 
     const countryView = countryFilter && COUNTRY_MAP_VIEWS[countryFilter];
     const defaultView = countryView || initialView || { center: [46.603354, 1.888334], zoom: 6 };
     const [zoomLevel, setZoomLevel] = useState<number>(defaultView.zoom);
 
-    // Balanced, clearly visible G pin sizes (~2x previous mini size, still ~3-4x lighter than old 50px)
     const markerSize =
         zoomLevel <= 3 ? 20 : zoomLevel <= 4 ? 24 : zoomLevel <= 5 ? 26 : zoomLevel <= 7 ? 28 : 32;
-    const iconBrand = useMemo(() => createBrandIcon(markerSize), [markerSize]);
+    const iconBrand = useMemo(() => createBrandIcon(markerSize, false), [markerSize]);
+    const iconBrandSelected = useMemo(() => createBrandIcon(markerSize, true), [markerSize]);
 
-    // Only deduplicate pins sitting on the exact same city spot when zoomed out so every city appears full & rich
+    const handleLocateMe = () => {
+        if (typeof navigator === "undefined" || !navigator.geolocation) {
+            alert(ui.geoDenied);
+            return;
+        }
+        setIsLocating(true);
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+                setUserCoords(coords);
+                setIsLocating(false);
+                onLocateUser?.(coords);
+            },
+            () => {
+                setIsLocating(false);
+                alert(ui.geoDenied);
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    };
+
     const renderItems = useMemo(() => {
         const validPoints: { expert: any; lat: number; lng: number }[] = [];
         for (const expert of experts) {
@@ -185,7 +258,6 @@ export default function SearchMap({
             }));
         }
 
-        // Tight city-level grid so distinct cities all show their G icon while exact same-city duplicates stay clean
         const cellDeg =
             zoomLevel <= 3 ? 0.45 : zoomLevel === 4 ? 0.22 : zoomLevel === 5 ? 0.11 : 0.05;
 
@@ -237,65 +309,156 @@ export default function SearchMap({
     }, [experts, geocodedCoords, zoomLevel, markerSize]);
 
     return (
-        <MapContainer
-            center={defaultView.center as [number, number]}
-            zoom={defaultView.zoom}
-            scrollWheelZoom={false}
-            className="w-full h-full z-0"
-        >
-            <TileLayer
-                attribution="&copy; Google Maps"
-                url="https://mt0.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}"
-            />
-            <ZoomWatcher onZoomChange={setZoomLevel} />
-            <MapUpdater
-                experts={experts}
-                geocodedCoords={geocodedCoords}
-                hasLocationFilter={hasLocationFilter}
-                initialView={defaultView}
-                searchCoords={searchCoords}
-                countryFilter={countryFilter}
-            />
+        <div className="relative w-full h-full">
+            {/* Floating GPS "Autour de moi" Button */}
+            <button
+                type="button"
+                onClick={handleLocateMe}
+                disabled={isLocating}
+                className="absolute top-3 right-3 rtl:right-auto rtl:left-3 z-[450] bg-white/95 backdrop-blur hover:bg-white text-[#1F2D3D] border border-slate-200 hover:border-[#D59B2B] shadow-md rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            >
+                {isLocating ? (
+                    <Loader2 className="w-3.5 h-3.5 text-[#D59B2B] animate-spin" />
+                ) : (
+                    <LocateFixed className="w-3.5 h-3.5 text-[#D59B2B]" />
+                )}
+                <span>{isLocating ? ui.locating : ui.aroundMe}</span>
+            </button>
 
-            {renderItems.map((item) => {
-                if (item.type === "cluster") {
+            <MapContainer
+                center={defaultView.center as [number, number]}
+                zoom={defaultView.zoom}
+                scrollWheelZoom={false}
+                className="w-full h-full z-0"
+            >
+                <TileLayer
+                    attribution="&copy; Google Maps"
+                    url="https://mt0.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}"
+                />
+                <ZoomAndResizeWatcher onZoomChange={setZoomLevel} visibleKey={visibleKey} />
+                <MapUpdater
+                    experts={experts}
+                    geocodedCoords={geocodedCoords}
+                    hasLocationFilter={hasLocationFilter}
+                    initialView={defaultView}
+                    searchCoords={searchCoords}
+                    userCoords={userCoords}
+                    countryFilter={countryFilter}
+                />
+
+                {userCoords && (
+                    <CircleMarker
+                        center={userCoords}
+                        radius={8}
+                        pathOptions={{
+                            color: "#ffffff",
+                            weight: 3,
+                            fillColor: "#2563eb",
+                            fillOpacity: 1,
+                        }}
+                    />
+                )}
+
+                {renderItems.map((item) => {
+                    if (item.type === "cluster") {
+                        return (
+                            <ClusterZoomMarker
+                                key={`${item.key}-${markerSize}`}
+                                position={item.position}
+                                icon={iconBrand}
+                                zoomLevel={zoomLevel}
+                            />
+                        );
+                    }
+
+                    const { expert, position } = item;
+                    const isSelected = activeExpert?.id === expert.id;
                     return (
-                        <ClusterZoomMarker
-                            key={`${item.key}-${markerSize}`}
-                            position={item.position}
-                            icon={iconBrand}
-                            zoomLevel={zoomLevel}
+                        <Marker
+                            key={`${item.key}-${isSelected ? "sel" : "norm"}`}
+                            position={position}
+                            icon={isSelected ? iconBrandSelected : iconBrand}
+                            eventHandlers={{
+                                click: () => {
+                                    setActiveExpert(expert);
+                                },
+                            }}
                         />
                     );
-                }
+                })}
+            </MapContainer>
 
-                const { expert, position } = item;
-                return (
-                    <Marker
-                        key={item.key}
-                        position={position}
-                        icon={iconBrand}
-                        eventHandlers={{
-                            click: () => {
-                                if (expert.slug) {
-                                    window.open(`/pro/${expert.slug}`, "_blank");
-                                }
-                            },
-                        }}
+            {/* Interactive Bottom Mini-Fiche Card when a marker is tapped */}
+            {activeExpert && (
+                <div className="absolute bottom-3 left-3 right-3 z-[450] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 animate-in fade-in slide-in-from-bottom-3 duration-200">
+                    <button
+                        type="button"
+                        aria-label="Fermer"
+                        onClick={() => setActiveExpert(null)}
+                        className="absolute top-2.5 right-2.5 rtl:right-auto rtl:left-2.5 w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
                     >
-                        <Popup>
-                            <div className="text-sm font-sans">
-                                <strong className="block mb-1 text-[#1F2D3D]">{expert.name}</strong>
-                                <span className="text-slate-500">{expert.city}</span>
-                                <div className="mt-2 text-xs text-[#D59B2B] font-semibold flex items-center gap-1">
-                                    <span>Voir la fiche</span>
-                                    <span className="text-[10px]">↗</span>
-                                </div>
+                        <X className="w-4 h-4" />
+                    </button>
+
+                    <div className="flex items-center gap-3 pr-7 rtl:pr-0 rtl:pl-7">
+                        <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+                            {activeExpert.logoUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                    src={activeExpert.logoUrl}
+                                    alt={activeExpert.name}
+                                    className="w-full h-full object-contain"
+                                />
+                            ) : (
+                                <span className="text-lg font-bold text-slate-400">
+                                    {(activeExpert.name || "E").charAt(0)}
+                                </span>
+                            )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                <h4 className="text-sm font-bold text-[#1F2D3D] truncate max-w-full">
+                                    {activeExpert.name}
+                                </h4>
+                                {activeExpert.isLabeled && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFF8ED] border border-[#D59B2B]/50 text-[#D59B2B] text-[10px] font-bold">
+                                        <ShieldCheck className="w-3 h-3" />
+                                        {ui.verifiedBadge}
+                                    </span>
+                                )}
                             </div>
-                        </Popup>
-                    </Marker>
-                );
-            })}
-        </MapContainer>
+                            <div className="flex items-center gap-1 text-xs text-slate-500 mt-0.5 truncate">
+                                <MapPin className="w-3.5 h-3.5 text-[#D59B2B] shrink-0" />
+                                <span className="truncate">
+                                    {activeExpert.city}
+                                    {activeExpert.country ? ` – ${activeExpert.country}` : ""}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 mt-3">
+                        <Link
+                            href={`/pro/${activeExpert.slug}`}
+                            className="h-9 rounded-xl border border-slate-300 hover:border-[#1F2D3D] bg-white text-[#1F2D3D] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                            <span>{ui.viewProfile}</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                        {renderQuoteAction ? (
+                            renderQuoteAction(activeExpert)
+                        ) : (
+                            <Link
+                                href={`/pro/${activeExpert.slug}#devis`}
+                                className="h-9 rounded-xl bg-[#D59B2B] hover:bg-[#b88622] text-white text-xs font-bold flex items-center justify-center transition-colors shadow-xs"
+                            >
+                                {ui.freeQuote}
+                            </Link>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
     );
 }
