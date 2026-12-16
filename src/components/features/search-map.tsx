@@ -388,9 +388,9 @@ export default function SearchMap({
                 })}
             </MapContainer>
 
-            {/* Interactive Bottom Mini-Fiche Card when a marker is tapped */}
+            {/* Interactive Bottom Mini-Fiche Card when a marker is tapped (bottom-16 on mobile so it sits cleanly above the Voir la liste pill) */}
             {activeExpert && (
-                <div className="absolute bottom-3 left-3 right-3 z-[450] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 animate-in fade-in slide-in-from-bottom-3 duration-200 text-left rtl:text-right">
+                <div className="absolute bottom-16 lg:bottom-3 left-3 right-3 z-[450] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 animate-in fade-in slide-in-from-bottom-3 duration-200 text-left rtl:text-right">
                     <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0 overflow-hidden p-1.5">

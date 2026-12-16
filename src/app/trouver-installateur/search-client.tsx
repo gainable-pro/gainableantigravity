@@ -460,8 +460,36 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
     const toggleMobileMap = () => {
         setShouldMountMap(true);
-        setMobileView((prev) => (prev === "list" ? "map" : "list"));
+        setShowMobileFilters(false);
+        setMobileView((prev) => {
+            const next = prev === "list" ? "map" : "list";
+            if (next === "map" && typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+            }
+            return next;
+        });
     };
+
+    // Lock page vertical scrolling while mobile map mode is active so the map stays perfectly framed in the center
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const syncScrollLock = () => {
+            if (mobileView === "map" && window.innerWidth < 1024) {
+                document.documentElement.style.overflow = "hidden";
+                document.body.style.overflow = "hidden";
+            } else {
+                document.documentElement.style.overflow = "";
+                document.body.style.overflow = "";
+            }
+        };
+        syncScrollLock();
+        window.addEventListener("resize", syncScrollLock);
+        return () => {
+            window.removeEventListener("resize", syncScrollLock);
+            document.documentElement.style.overflow = "";
+            document.body.style.overflow = "";
+        };
+    }, [mobileView]);
 
     const handleLocateUserOnMap = async (coords: [number, number]) => {
         setSearchCoords(coords);
@@ -492,11 +520,23 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 font-sans flex flex-col">
+        <div
+            className={
+                mobileView === "map"
+                    ? "fixed inset-x-0 top-16 md:top-20 bottom-0 z-40 bg-slate-50 font-sans flex flex-col overflow-hidden overscroll-none lg:static lg:inset-auto lg:z-auto lg:min-h-screen lg:overflow-visible"
+                    : "min-h-screen bg-slate-50 font-sans flex flex-col"
+            }
+        >
 
 
             {/* --- TOP FILTER BAR --- */}
-            <div className="bg-white border-b border-slate-200/80 shadow-xs sticky top-16 md:top-20 z-30 transition-all">
+            <div
+                className={`bg-white border-b border-slate-200/80 shadow-xs z-30 transition-all shrink-0 ${
+                    mobileView === "map"
+                        ? "relative lg:sticky lg:top-20 max-h-[46dvh] overflow-y-auto lg:max-h-none lg:overflow-visible"
+                        : "sticky top-16 md:top-20"
+                }`}
+            >
                 <div className="container mx-auto px-4 py-3">
                     <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
 
@@ -741,9 +781,21 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                 </div>
             </div>
 
-            {/* --- MAIN CONTENT (Split View on Desktop, Toggleable List/Map on Mobile) --- */}
-            <div className="flex-1 container mx-auto px-4 py-4 lg:py-8">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 h-full">
+            {/* --- MAIN CONTENT (Split View on Desktop, Perfectly Framed Locked Map on Mobile) --- */}
+            <div
+                className={
+                    mobileView === "map"
+                        ? "flex-1 min-h-0 flex flex-col px-2.5 py-2.5 lg:block lg:container lg:mx-auto lg:px-4 lg:py-8"
+                        : "flex-1 container mx-auto px-4 py-4 lg:py-8"
+                }
+            >
+                <div
+                    className={
+                        mobileView === "map"
+                            ? "flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 lg:h-full"
+                            : "grid grid-cols-1 lg:grid-cols-12 gap-8 h-full"
+                    }
+                >
 
                     {/* --- LEFT: LISTING (Scrollable) --- */}
                     <main className={`${mobileView === "map" ? "hidden lg:block" : "block"} lg:col-span-7 space-y-6 pb-16 lg:pb-0`}>
@@ -802,15 +854,15 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                         )}
                     </main>
 
-                    {/* --- RIGHT: MAP (Sticky on Desktop, Full Interactive View on Mobile when toggled) --- */}
+                    {/* --- RIGHT: MAP (Sticky on Desktop, Full Framed Viewport on Mobile when toggled) --- */}
                     <aside
                         className={`${
                             mobileView === "map"
-                                ? "block h-[calc(100dvh-215px)] min-h-[430px] mb-16"
+                                ? "flex-1 min-h-0 h-full w-full block"
                                 : "hidden"
-                        } lg:block lg:col-span-5 lg:h-[calc(100vh-176px)] lg:mb-0 lg:sticky lg:top-[156px]`}
+                        } lg:block lg:col-span-5 lg:h-[calc(100vh-176px)] lg:sticky lg:top-[156px]`}
                     >
-                        <div className="w-full h-full bg-slate-200 rounded-2xl lg:rounded-xl overflow-hidden relative border border-slate-300 shadow-md group">
+                        <div className="w-full h-full bg-slate-200 rounded-2xl lg:rounded-xl overflow-hidden relative border border-slate-300 shadow-md group isolate z-0">
                             {shouldMountMap && (
                                 <SearchMap
                                     experts={experts}
@@ -818,7 +870,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                     initialView={activeView}
                                     searchCoords={searchCoords}
                                     countryFilter={countryFilter}
-                                    visibleKey={mobileView}
+                                    visibleKey={`${mobileView}-${showMobileFilters}`}
                                     onLocateUser={handleLocateUserOnMap}
                                     labels={
                                         isMaroc && language === "ar"
@@ -865,8 +917,8 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                 {/* FLOATING MOBILE PILL: CARTE / LISTE (Airbnb-style thumb button) */}
                 <div
                     className={`fixed ${
-                        selectedExperts.length > 0 ? "bottom-24" : "bottom-6"
-                    } left-1/2 -translate-x-1/2 z-[4500] lg:hidden`}
+                        selectedExperts.length > 0 ? "bottom-24" : "bottom-5"
+                    } left-1/2 -translate-x-1/2 z-40 lg:hidden`}
                 >
                     <button
                         type="button"
@@ -888,7 +940,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                 </div>
                 {/* FLOATING ACTION BAR FOR SELECTION */}
                 {selectedExperts.length > 0 && (
-                    <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-[5000] w-[95%] max-w-lg">
+                    <div className="fixed bottom-5 left-1/2 transform -translate-x-1/2 z-40 w-[95%] max-w-lg">
                         <div className="bg-[#1F2D3D] text-white rounded-xl shadow-2xl p-4 flex items-center justify-between border border-slate-700">
                             <div className="flex items-center gap-3">
                                 <div className="bg-[#D59B2B] text-white font-bold w-10 h-10 rounded-full flex items-center justify-center">
