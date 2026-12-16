@@ -39,6 +39,7 @@ export async function GET(request: Request) {
         technologies: searchParams.get("technologies")?.split(",") || [],
         batiments: searchParams.get("batiments")?.split(",") || [],
         interventions: searchParams.get("interventions")?.split(",") || [],
+        verified: searchParams.get("verified") === "true" || searchParams.get("verified") === "1",
         lat: searchParams.get("lat") ? parseFloat(searchParams.get("lat")!) : undefined,
         lng: searchParams.get("lng") ? parseFloat(searchParams.get("lng")!) : undefined,
         ipLat,

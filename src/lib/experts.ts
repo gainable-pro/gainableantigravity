@@ -41,6 +41,7 @@ export type ExpertFilters = {
     technologies?: string[];
     batiments?: string[];
     interventions?: string[];
+    verified?: boolean;
     lat?: number;
     lng?: number;
     ipLat?: number;
@@ -66,7 +67,8 @@ export async function getExperts(filters: ExpertFilters) {
         const where: Prisma.ExpertWhereInput = {
             // Base filter: must be verified/active
             status: { equals: 'active', mode: 'insensitive' },
-            slug: { notIn: SYSTEM_SLUGS_EXCLUDED } // Hide System Profiles
+            slug: { notIn: SYSTEM_SLUGS_EXCLUDED }, // Hide System Profiles
+            ...(filters.verified ? { is_labeled: true } : {}),
         };
 
 
@@ -172,6 +174,7 @@ export async function getExperts(filters: ExpertFilters) {
 
         const filterPoolInMemory = (pool: any[]) =>
             pool.filter((e) => {
+                if (filters.verified && !e.is_labeled) return false;
                 if (filters.q) {
                     const qLow = filters.q.toLowerCase();
                     const matchName = (e.nom_entreprise || "").toLowerCase().includes(qLow);

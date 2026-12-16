@@ -2,7 +2,7 @@
 
 import { ProCard } from "@/components/features/pro-card";
 import { Button } from "@/components/ui/button";
-import { Filter, RefreshCcw, ChevronDown, MapPin } from "lucide-react";
+import { Filter, RefreshCcw, ChevronDown, MapPin, ShieldCheck, Check } from "lucide-react";
 import { useState, useEffect, Suspense, useRef, useId } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -140,6 +140,9 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
     const [locationFilter, setLocationFilter] = useState(getParam('city') || "");
     const [countryFilter, setCountryFilter] = useState(getParam('country') || "");
+    const [verifiedOnly, setVerifiedOnly] = useState(
+        getParam('verified') === 'true' || getParam('verified') === '1'
+    );
     const [selectedTechs, setSelectedTechs] = useState<string[]>(getListParam('technologies').filter(Boolean));
     const [selectedDiags, setSelectedDiags] = useState<string[]>(getListParam('interventions').filter(Boolean));
     const [selectedBatiments, setSelectedBatiments] = useState<string[]>(getListParam('batiments').filter(Boolean));
@@ -151,10 +154,12 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     // Pre-filter initialExperts synchronously for SSR consistency (page.tsx already puts FR first, MA last)
     const [experts, setExperts] = useState<any[]>(() => {
         const urlCountry = (getParam('country') || '').trim();
-        if (isDefault && !getParam('city') && !urlCountry) {
+        const urlVerified = getParam('verified') === 'true' || getParam('verified') === '1';
+        if (isDefault && !getParam('city') && !urlCountry && !urlVerified) {
             return initialExperts;
         }
         return initialExperts.filter((e) => {
+            if (urlVerified && !e.isLabeled) return false;
             if (urlCountry) {
                 if (normalizeExpertCountryIso(e.country) !== normalizeExpertCountryIso(urlCountry)) return false;
             }
@@ -175,7 +180,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
     //   2) Rest of user's country in random order,
     //   3) Other countries in random order at the end.
     useEffect(() => {
-        if (countryFilter || locationFilter || selectedTechs.length > 0 || selectedDiags.length > 0 || selectedBatiments.length > 0 || getParam('q')) {
+        if (verifiedOnly || countryFilter || locationFilter || selectedTechs.length > 0 || selectedDiags.length > 0 || selectedBatiments.length > 0 || getParam('q')) {
             return;
         }
         let cancelled = false;
@@ -352,6 +357,9 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             if (countryFilter) {
                 params.append('country', countryFilter);
             }
+            if (verifiedOnly) {
+                params.append('verified', 'true');
+            }
             if (selectedTechs.length) params.append('technologies', selectedTechs.join(','));
 
             if (selectedDiags.length) params.append('interventions', selectedDiags.join(','));
@@ -400,6 +408,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
             const hasInitialUrlFilters = Boolean(
                 filterParam ||
                 typeParams.length > 0 ||
+                verifiedOnly ||
                 locationFilter ||
                 countryFilter ||
                 selectedTechs.length > 0 ||
@@ -419,7 +428,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
         return () => clearTimeout(timer);
 
-    }, [expertFilters, locationFilter, countryFilter, selectedTechs, selectedDiags, selectedBatiments, pathname, router]);
+    }, [expertFilters, verifiedOnly, locationFilter, countryFilter, selectedTechs, selectedDiags, selectedBatiments, pathname, router]);
 
 
     const handleExpertChange = (key: keyof typeof expertFilters) => {
@@ -461,7 +470,23 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
                         {/* Filters List - Hidden on Mobile unless toggled */}
                         <div className={`${showMobileFilters ? 'flex' : 'hidden'} lg:flex flex-wrap items-center gap-3 w-full lg:w-auto border-b lg:border-b-0 pb-4 lg:pb-0 border-slate-100 mb-2 lg:mb-0`}>
-                            <span className="hidden lg:inline text-sm font-bold text-[#1F2D3D] mr-2">{t.filterLabel || "Filtres :"}</span>
+                            <span className="hidden lg:inline text-sm font-bold text-[#1F2D3D] mr-1">{t.filterLabel || "Filtres :"}</span>
+
+                            {/* Filter 0: 1-Click Expert Vérifié Toggle */}
+                            <button
+                                type="button"
+                                aria-pressed={verifiedOnly}
+                                onClick={() => setVerifiedOnly((prev) => !prev)}
+                                className={`flex items-center gap-1.5 px-3.5 h-10 rounded-md border text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                                    verifiedOnly
+                                        ? 'border-[#D59B2B] bg-[#FFF8ED] text-[#D59B2B] ring-1 ring-[#D59B2B]/30 shadow-xs'
+                                        : 'border-slate-300 bg-white text-slate-700 hover:border-[#D59B2B] hover:text-[#1F2D3D]'
+                                }`}
+                            >
+                                <ShieldCheck className="w-4 h-4 text-[#D59B2B] shrink-0" aria-hidden="true" />
+                                <span>{isMaroc && language === "ar" ? GAINABLE_MA_I18N.ar.nav.verifiedExpert : "Expert Vérifié"}</span>
+                                {verifiedOnly && <Check className="w-3.5 h-3.5 text-[#D59B2B] shrink-0" aria-hidden="true" />}
+                            </button>
 
                             {/* Filter 1: Type d'expert */}
                             <FilterDropdown label={t.expertTypeFilter || "Type d'expert"} active={expertFilters.societe || expertFilters.bureau || expertFilters.diag}>
@@ -608,6 +633,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                 aria-label="Réinitialiser les filtres"
                                 onClick={() => {
                                     setExpertFilters({ societe: true, bureau: true, diag: true });
+                                    setVerifiedOnly(false);
                                     setSelectedTechs([]);
                                     setSelectedDiags([]);
                                     setSelectedBatiments([]);
