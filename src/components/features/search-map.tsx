@@ -310,12 +310,12 @@ export default function SearchMap({
 
     return (
         <div className="relative w-full h-full">
-            {/* Floating GPS "Autour de moi" Button */}
+            {/* Floating GPS "Autour de moi" Button — always top-right so it never overlaps Leaflet's top-left +/- zoom control in RTL */}
             <button
                 type="button"
                 onClick={handleLocateMe}
                 disabled={isLocating}
-                className="absolute top-3 right-3 rtl:right-auto rtl:left-3 z-[450] bg-white/95 backdrop-blur hover:bg-white text-[#1F2D3D] border border-slate-200 hover:border-[#D59B2B] shadow-md rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                className="absolute top-3 right-3 z-[450] bg-white/95 backdrop-blur hover:bg-white text-[#1F2D3D] border border-slate-200 hover:border-[#D59B2B] shadow-md rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
             >
                 {isLocating ? (
                     <Loader2 className="w-3.5 h-3.5 text-[#D59B2B] animate-spin" />
@@ -390,52 +390,54 @@ export default function SearchMap({
 
             {/* Interactive Bottom Mini-Fiche Card when a marker is tapped */}
             {activeExpert && (
-                <div className="absolute bottom-3 left-3 right-3 z-[450] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 animate-in fade-in slide-in-from-bottom-3 duration-200">
-                    <button
-                        type="button"
-                        aria-label="Fermer"
-                        onClick={() => setActiveExpert(null)}
-                        className="absolute top-2.5 right-2.5 rtl:right-auto rtl:left-2.5 w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
-
-                    <div className="flex items-center gap-3 pr-7 rtl:pr-0 rtl:pl-7">
-                        <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0 overflow-hidden p-1.5">
-                            {activeExpert.logoUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                    src={activeExpert.logoUrl}
-                                    alt={activeExpert.name}
-                                    className="w-full h-full object-contain"
-                                />
-                            ) : (
-                                <span className="text-lg font-bold text-slate-400">
-                                    {(activeExpert.name || "E").charAt(0)}
-                                </span>
-                            )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                                <h4 className="text-sm font-bold text-[#1F2D3D] truncate max-w-full">
-                                    {activeExpert.name}
-                                </h4>
-                                {activeExpert.isLabeled && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFF8ED] border border-[#D59B2B]/50 text-[#D59B2B] text-[10px] font-bold">
-                                        <ShieldCheck className="w-3 h-3" />
-                                        {ui.verifiedBadge}
+                <div className="absolute bottom-3 left-3 right-3 z-[450] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 animate-in fade-in slide-in-from-bottom-3 duration-200 text-left rtl:text-right">
+                    <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+                                {activeExpert.logoUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={activeExpert.logoUrl}
+                                        alt={activeExpert.name}
+                                        className="w-full h-full object-contain"
+                                    />
+                                ) : (
+                                    <span className="text-lg font-bold text-slate-400">
+                                        {(activeExpert.name || "E").charAt(0)}
                                     </span>
                                 )}
                             </div>
-                            <div className="flex items-center gap-1 text-xs text-slate-500 mt-0.5 truncate">
-                                <MapPin className="w-3.5 h-3.5 text-[#D59B2B] shrink-0" />
-                                <span className="truncate">
-                                    {activeExpert.city}
-                                    {activeExpert.country ? ` – ${activeExpert.country}` : ""}
-                                </span>
+
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    <h4 className="text-sm font-bold text-[#1F2D3D] truncate max-w-full">
+                                        {activeExpert.name}
+                                    </h4>
+                                    {activeExpert.isLabeled && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFF8ED] border border-[#D59B2B]/50 text-[#D59B2B] text-[10px] font-bold">
+                                            <ShieldCheck className="w-3 h-3" />
+                                            {ui.verifiedBadge}
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-1 text-xs text-slate-500 mt-0.5 truncate">
+                                    <MapPin className="w-3.5 h-3.5 text-[#D59B2B] shrink-0" />
+                                    <span className="truncate">
+                                        {activeExpert.city}
+                                        {activeExpert.country ? ` – ${activeExpert.country}` : ""}
+                                    </span>
+                                </div>
                             </div>
                         </div>
+
+                        <button
+                            type="button"
+                            aria-label="Fermer"
+                            onClick={() => setActiveExpert(null)}
+                            className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 mt-3">
