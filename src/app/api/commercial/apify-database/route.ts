@@ -22,6 +22,9 @@ export const COUNTRY_META: Record<string, { label: string; flag: string; order: 
     IT: { label: "Italie", flag: "🇮🇹", order: 11 },
     ES: { label: "Espagne", flag: "🇪🇸", order: 12 },
     FI: { label: "Finlande", flag: "🇫🇮", order: 13 },
+    AE: { label: "Émirats Arabes Unis (UAE)", flag: "🇦🇪", order: 14 },
+    SA: { label: "Arabie Saoudite (KSA)", flag: "🇸🇦", order: 15 },
+    QA: { label: "Qatar", flag: "🇶🇦", order: 16 },
 };
 
 function resolveCountryFilter(country: string | null) {

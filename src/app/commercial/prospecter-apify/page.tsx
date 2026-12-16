@@ -684,6 +684,9 @@ export default function ProspecterApifyInternationalPage() {
                                     IT: "it",
                                     ES: "es",
                                     FI: "fi",
+                                    AE: "ae",
+                                    SA: "sa",
+                                    QA: "qa",
                                 };
                                 const flagIso = isoMap[c.code];
                                 return (

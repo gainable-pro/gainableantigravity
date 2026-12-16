@@ -37,6 +37,9 @@ const COUNTRY_COORDS: Record<string, { lat: number; lng: number; zoom: number; s
     CA_QC: { lat: 46.8139, lng: -71.208, zoom: 6, shortName: "Québec / CA-FR", iso: "ca" },
     CA: { lat: 51.0, lng: -97.0, zoom: 4, shortName: "Canada EN", iso: "ca" },
     US: { lat: 38.5, lng: -96.5, zoom: 4, shortName: "États-Unis", iso: "us" },
+    AE: { lat: 24.95, lng: 55.25, zoom: 7, shortName: "Émirats (UAE)", iso: "ae" },
+    QA: { lat: 25.2854, lng: 51.531, zoom: 9, shortName: "Qatar", iso: "qa" },
+    SA: { lat: 24.2, lng: 44.5, zoom: 5, shortName: "Arabie Saoudite", iso: "sa" },
 };
 
 // Coordonnées par région française / internationale pour placer les pins même sur les petites villes
@@ -70,6 +73,19 @@ const REGION_COORDS: Record<string, [number, number]> = {
     "florida": [27.9944, -81.7603],
     "texas": [31.0, -99.0],
     "california": [36.7783, -119.4179],
+    "dubai": [25.2048, 55.2708],
+    "abu dhabi": [24.4539, 54.3773],
+    "sharjah": [25.3463, 55.4209],
+    "ajman": [25.4052, 55.5136],
+    "ras al khaimah": [25.7895, 55.9432],
+    "fujairah": [25.1288, 56.3265],
+    "umm al quwain": [25.5647, 55.5552],
+    "riyadh province": [24.7136, 46.6753],
+    "makkah province": [21.4858, 39.1925],
+    "eastern province": [26.4207, 50.0888],
+    "al madinah province": [24.5247, 39.5692],
+    "al-qassim": [26.326, 43.975],
+    "asir": [18.2164, 42.5053],
 };
 
 // Quelques coordonnées des grandes villes internationales pour placer fidèlement les pins d'entreprises
@@ -134,6 +150,74 @@ const MAJOR_CITY_COORDS: Record<string, [number, number]> = {
     "san diego": [32.7157, -117.1611],
     "san francisco": [37.7749, -122.4194],
     phoenix: [33.4484, -112.074],
+    // Moyen-Orient / Golfe (Émirats Arabes Unis, Qatar, Arabie Saoudite)
+    dubai: [25.2048, 55.2708],
+    "deira, dubai": [25.2711, 55.3075],
+    "al quoz, dubai": [25.1537, 55.2367],
+    "jebel ali, dubai": [24.9857, 55.0273],
+    "al nahda al qusais": [25.2869, 55.3772],
+    "bur dubai al karama": [25.2487, 55.3039],
+    "dip dubai investment park": [24.9853, 55.1748],
+    "abu dhabi": [24.4539, 54.3773],
+    "musaffah, abu dhabi": [24.3653, 54.4998],
+    "al ain": [24.1302, 55.8023],
+    sharjah: [25.3463, 55.4209],
+    "sharjah industrial area": [25.3095, 55.4177],
+    ajman: [25.4052, 55.5136],
+    "ras al khaimah": [25.7895, 55.9432],
+    fujairah: [25.1288, 56.3265],
+    "umm al quwain": [25.5647, 55.5552],
+    "khor fakkan": [25.3397, 56.356],
+    "dibba al fujairah": [25.5925, 56.2618],
+    doha: [25.2854, 51.531],
+    "doha industrial area": [25.1844, 51.4414],
+    "al rayyan": [25.2919, 51.4244],
+    "al-rayyan": [25.2919, 51.4244],
+    lusail: [25.4211, 51.5078],
+    "al wakrah": [25.1715, 51.6034],
+    "al khor": [25.6804, 51.4969],
+    "umm salal": [25.41, 51.404],
+    "umm salal muhammed": [25.4169, 51.4064],
+    "birkat al awamer": [25.0592, 51.5142],
+    "mesaieed industrial city": [24.9918, 51.5489],
+    riyadh: [24.7136, 46.6753],
+    jeddah: [21.5433, 39.1728],
+    dammam: [26.4207, 50.0888],
+    khobar: [26.2172, 50.1971],
+    "al khobar": [26.2172, 50.1971],
+    dhahran: [26.2361, 50.0393],
+    mecca: [21.3891, 39.8579],
+    makkah: [21.3891, 39.8579],
+    medina: [24.5247, 39.5692],
+    madinah: [24.5247, 39.5692],
+    jubail: [27.0174, 49.6225],
+    "al jubail": [27.0174, 49.6225],
+    "jubail industrial city": [27.047, 49.559],
+    yanbu: [24.0895, 38.0618],
+    "yanbu industrial city": [23.9876, 38.2216],
+    taif: [21.2703, 40.4158],
+    tabuk: [28.3838, 36.555],
+    abha: [18.2164, 42.5053],
+    "khamis mushait": [18.306, 42.7297],
+    buraidah: [26.326, 43.975],
+    buraydah: [26.326, 43.975],
+    unaizah: [26.084, 43.9935],
+    "al hofuf": [25.38, 49.5888],
+    "al ahsa hofuf": [25.38, 49.5888],
+    hail: [27.5114, 41.7208],
+    jazan: [16.8892, 42.5511],
+    najran: [17.4924, 44.1277],
+    "al kharj": [24.1556, 47.312],
+    "al-kharj": [24.1556, 47.312],
+    "al qatif": [26.5652, 50.0089],
+    "hafar al batin": [28.4342, 45.9636],
+    sakaka: [29.9697, 40.2064],
+    arar: [30.9753, 41.0381],
+    "al bahah": [20.0129, 41.4677],
+    rabigh: [22.7986, 39.0349],
+    "al majma'ah": [25.9041, 45.3446],
+    "al majmaah": [25.9041, 45.3446],
+    afif: [23.9065, 42.9172],
 };
 
 export default function ApifyCountriesInteractiveMap({
@@ -146,7 +230,7 @@ export default function ApifyCountriesInteractiveMap({
     const mapRef = useRef<L.Map | null>(null);
     const layerGroupRef = useRef<L.LayerGroup | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const [viewPreset, setViewPreset] = useState<"WORLD" | "EUROPE" | "AMERICA" | "SELECTED">("EUROPE");
+    const [viewPreset, setViewPreset] = useState<"WORLD" | "EUROPE" | "GULF" | "AMERICA" | "SELECTED">("EUROPE");
 
     // Initialisation unique de la carte Leaflet
     useEffect(() => {
@@ -305,9 +389,10 @@ export default function ApifyCountriesInteractiveMap({
                 const cMarker = L.marker([lat, lng], { icon: pinIcon, zIndexOffset: 200 }).addTo(group);
 
                 const popupHtml = `
-                    <div style="font-family:sans-serif;padding:4px;max-width:220px;">
+                    <div style="font-family:sans-serif;padding:4px;max-width:230px;">
                         <div style="font-weight:800;font-size:12px;color:#1F2D3D;">${comp.name}</div>
                         <div style="font-size:11px;color:#64748b;margin-top:1px;">${comp.countryFlag} ${comp.city || ""}</div>
+                        ${comp.address ? `<div style="font-size:10px;color:#475569;margin-top:2px;">📍 ${comp.address}</div>` : ""}
                         ${
                             comp.googleRating
                                 ? `<div style="color:#b45309;font-weight:bold;font-size:11px;margin-top:3px;">⭐ ${comp.googleRating}/5 (${comp.googleReviewsCount} avis)</div>`
@@ -334,14 +419,16 @@ export default function ApifyCountriesInteractiveMap({
         }
     }, [countries, selectedCountry, companies, onSelectCountry, onOpenBrowser]);
 
-    const applyPreset = (preset: "WORLD" | "EUROPE" | "AMERICA") => {
+    const applyPreset = (preset: "WORLD" | "EUROPE" | "GULF" | "AMERICA") => {
         const map = mapRef.current;
         if (!map) return;
         setViewPreset(preset);
         if (preset === "WORLD") {
-            map.flyTo([36.0, -28.0], 2, { duration: 0.8 });
+            map.flyTo([30.0, 2.0], 2, { duration: 0.8 });
         } else if (preset === "EUROPE") {
             map.flyTo([47.5, 6.0], 4, { duration: 0.8 });
+        } else if (preset === "GULF") {
+            map.flyTo([24.8, 49.5], 5, { duration: 0.8 });
         } else if (preset === "AMERICA") {
             map.flyTo([44.0, -92.0], 3, { duration: 0.8 });
         }
@@ -366,6 +453,15 @@ export default function ApifyCountriesInteractiveMap({
                         }`}
                     >
                         🇪🇺 Europe & Maroc
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => applyPreset("GULF")}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                            viewPreset === "GULF" ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                        }`}
+                    >
+                        🕌 Golfe (AE • SA • QA)
                     </button>
                     <button
                         type="button"
