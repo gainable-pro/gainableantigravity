@@ -82,7 +82,15 @@ export default function VillesIndexPage() {
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                 {regionNames.map(regionName => (
-                                    <Link key={regionName} href={`/trouver-installateur/${slugify(regionName)}`} className="group">
+                                    <Link
+                                        key={regionName}
+                                        href={
+                                            code === 'MA'
+                                                ? `https://www.gainable.ma/trouver-installateur/${slugify(regionName)}`
+                                                : `/trouver-installateur/${slugify(regionName)}`
+                                        }
+                                        className="group"
+                                    >
                                         <div className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#D59B2B] hover:shadow-lg transition-all flex justify-between items-center group-hover:-translate-y-1 h-full">
                                             <div>
                                                 <h3 className="text-lg font-bold text-slate-800 group-hover:text-[#D59B2B] transition-colors mb-1">

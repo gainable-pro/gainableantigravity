@@ -135,12 +135,53 @@ export function middleware(request: NextRequest) {
                 return gone410Response();
             }
         }
+
+        // /pro/[slug] on gainable.ma: only allow Moroccan company profiles (containing -ma-)
+        if (pathParts[0] === 'pro' && pathParts.length >= 2) {
+            const proSlug = pathParts[1].toLowerCase();
+            if (!proSlug.includes('-ma-')) {
+                return gone410Response();
+            }
+        }
     } else {
         // On gainable.fr: handle root-level legacy French city slugs with 301 redirect
         if (pathParts.length === 1) {
             const slug = pathParts[0].toLowerCase();
             if (LEGACY_CITY_ROOTS.has(slug)) {
                 return NextResponse.redirect(new URL(`/climatisation/${slug}`, request.url), 301);
+            }
+        }
+
+        // Bilateral isolation: 301 redirect Moroccan cities, regions & company profiles from gainable.fr -> gainable.ma
+        if (host.includes('gainable.fr')) {
+            if (pathParts[0] === 'climatisation' && pathParts.length === 2) {
+                const citySlug = pathParts[1].toLowerCase();
+                if (MOROCCO_CITY_SLUGS.has(citySlug)) {
+                    return NextResponse.redirect(
+                        `https://www.gainable.ma/climatisation/${citySlug}${request.nextUrl.search}`,
+                        301
+                    );
+                }
+            }
+
+            if (pathParts[0] === 'trouver-installateur' && pathParts.length === 2) {
+                const regSlug = pathParts[1].toLowerCase();
+                if (MOROCCO_REGION_SLUGS.has(regSlug)) {
+                    return NextResponse.redirect(
+                        `https://www.gainable.ma/trouver-installateur/${regSlug}${request.nextUrl.search}`,
+                        301
+                    );
+                }
+            }
+
+            if (pathParts[0] === 'pro' && pathParts.length === 2) {
+                const proSlug = pathParts[1];
+                if (proSlug.toLowerCase().includes('-ma-')) {
+                    return NextResponse.redirect(
+                        `https://www.gainable.ma/pro/${proSlug}${request.nextUrl.search}`,
+                        301
+                    );
+                }
             }
         }
     }
