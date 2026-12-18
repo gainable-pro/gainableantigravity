@@ -1,18 +1,24 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { ArrowLeft, Building2, Globe2, Scale } from 'lucide-react';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 
-export const metadata: Metadata = {
-    title: "Conditions Générales d'Utilisation (CGU) - Gainable.fr",
-    description: "Conditions Générales d'Utilisation régissant l'accès et l'utilisation de la plateforme Gainable.fr et de ses fonctionnalités numériques (EXCEED DIGITAL SAS).",
-    alternates: {
-        canonical: "https://www.gainable.fr/cgu",
-    },
-    robots: {
-        index: false,
-        follow: true,
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const h = await headers();
+    const brand = resolveGainableBrand(h.get('x-forwarded-host') || h.get('host'));
+    return {
+        title: { absolute: `Conditions Générales d'Utilisation (CGU) - ${brand.siteName}` },
+        description: `Conditions Générales d'Utilisation régissant l'accès et l'utilisation de la plateforme ${brand.siteName} (EXCEED DIGITAL SAS).`,
+        alternates: {
+            canonical: `${brand.baseUrl}/cgu`,
+        },
+        robots: {
+            index: false,
+            follow: true,
+        },
+    };
+}
 
 export default function ConditionsGeneralesUtilisation() {
     return (

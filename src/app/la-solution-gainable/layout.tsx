@@ -7,7 +7,9 @@ export async function generateMetadata(): Promise<Metadata> {
     const brand = resolveGainableBrand(headerList.get('host'));
 
     return {
-        title: `Climatisation Gainable & Réversible : Tout sur la Solution Invisible | ${brand.siteName}`,
+        title: {
+            absolute: `Climatisation Gainable & Réversible : Tout sur la Solution Invisible | ${brand.siteName}`,
+        },
         description: "Découvrez la climatisation gainable : fonctionnement, esthétique, silence et performance. Trouvez un installateur expert pour votre projet de clim réversible.",
         alternates: {
             canonical: `${brand.baseUrl}/la-solution-gainable`,

@@ -75,10 +75,6 @@ export async function GET(
             ...(isMoroccoHost ? [] : ['/articles']),
             '/plan-du-site',
             '/contact',
-            '/mentions-legales',
-            '/cgu',
-            '/cgv',
-            '/politique-confidentialite',
         ];
 
         for (const route of staticRoutes) {

@@ -110,9 +110,11 @@ export function Header({ countryCode = 'FR' }: { countryCode?: string }) {
                     <Link href="/pourquoi-gainable" className="text-[13.5px] font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
                         {t.whyUs}
                     </Link>
-                    <Link href="/materiel" className="text-[13.5px] font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
-                        {t.brands}
-                    </Link>
+                    {!isMaroc && (
+                        <Link href="/materiel" className="text-[13.5px] font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
+                            {t.brands}
+                        </Link>
+                    )}
                     <Link href="/contact" className="text-[13.5px] font-medium text-slate-600 hover:text-[#D59B2B] transition-colors">
                         {t.contact}
                     </Link>
@@ -177,9 +179,11 @@ function MobileMenu() {
                     <Link href="/pourquoi-gainable" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
                         {t.whyUs}
                     </Link>
-                    <Link href="/materiel" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
-                        {t.brands}
-                    </Link>
+                    {!isMaroc && (
+                        <Link href="/materiel" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
+                            {t.brands}
+                        </Link>
+                    )}
                     <Link href="/contact" onClick={() => setIsOpen(false)} className="text-lg font-medium text-slate-700 hover:text-[#D59B2B] transition-colors">
                         {t.contact}
                     </Link>

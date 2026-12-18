@@ -1,18 +1,24 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { FileText, ShieldAlert, CheckCircle2, ArrowLeft, Mail, Building2, Scale, Globe2 } from 'lucide-react';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 
-export const metadata: Metadata = {
-    title: "Conditions Générales de Vente Professionnelles (CGV) - Gainable.fr",
-    description: "Conditions Générales de Vente professionnelles régissant les abonnements et prestations de visibilité numérique Gainable.fr (EXCEED DIGITAL SAS).",
-    alternates: {
-        canonical: "https://www.gainable.fr/cgv",
-    },
-    robots: {
-        index: false,
-        follow: true,
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const h = await headers();
+    const brand = resolveGainableBrand(h.get('x-forwarded-host') || h.get('host'));
+    return {
+        title: { absolute: `Conditions Générales de Vente Professionnelles (CGV) - ${brand.siteName}` },
+        description: `Conditions Générales de Vente professionnelles régissant les abonnements et prestations de visibilité numérique ${brand.siteName} (EXCEED DIGITAL SAS).`,
+        alternates: {
+            canonical: `${brand.baseUrl}/cgv`,
+        },
+        robots: {
+            index: false,
+            follow: true,
+        },
+    };
+}
 
 export default function ConditionsGeneralesVentePage() {
     return (

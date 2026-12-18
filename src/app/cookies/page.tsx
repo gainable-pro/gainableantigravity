@@ -1,5 +1,5 @@
-import PolitiqueCookiesPage, { metadata } from '../politique-cookies/page';
+import PolitiqueCookiesPage, { generateMetadata } from '../politique-cookies/page';
 
-export { metadata };
+export { generateMetadata };
 export default PolitiqueCookiesPage;
 

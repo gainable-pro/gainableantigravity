@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import SearchPageClient from '@/app/trouver-installateur/search-client';
 import { getExperts } from '@/lib/experts';
 import Link from 'next/link';
@@ -6,50 +7,141 @@ import { MapPin, ShieldCheck, Award, Globe2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ItemListJsonLd } from '@/components/seo/JsonLd';
 import { HomeFaqAccordion } from '@/components/features/home-faq-accordion';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 
-export const revalidate = 3600;
+async function getRequestBrand() {
+    try {
+        const h = await headers();
+        const host = h.get('x-forwarded-host') || h.get('host') || '';
+        return resolveGainableBrand(host);
+    } catch {
+        return resolveGainableBrand('www.gainable.fr');
+    }
+}
 
-export const metadata: Metadata = {
-    title: 'Installateur de Climatisation Réversible & PAC | Annuaire Gainable.fr',
-    description:
-        "Annuaire des installateurs de climatisation réversible, pompe à chaleur & gainable certifiés en France, Suisse, Belgique et Maroc. Devis gratuit & pros CVC vérifiés.",
-    keywords: [
-        'climatisation reversible',
-        'pompe a chaleur',
-        'climatisation gainable',
-        'installateur rge',
-        'bureau etude thermique',
-        'devis climatisation',
-    ],
-    alternates: {
-        canonical: 'https://www.gainable.fr/',
-        languages: {
-            'fr-FR': 'https://www.gainable.fr/',
-            'fr-MA': 'https://www.gainable.ma/',
-            'x-default': 'https://www.gainable.fr/',
+export async function generateMetadata(): Promise<Metadata> {
+    const brand = await getRequestBrand();
+    const isMaroc = brand.country === 'MA';
+
+    if (isMaroc) {
+        return {
+            title: {
+                absolute:
+                    "Climatisation Gainable & VRV au Maroc | Installateurs & Bureaux d'Études — Gainable.ma",
+            },
+            description:
+                "Trouvez un installateur de climatisation gainable, VRV/DRV ou un bureau d'études CVC vérifié au Maroc (Casablanca, Rabat, Marrakech, Tanger, Agadir, Fès). Devis gratuit en Dirhams & 0 % commission.",
+            keywords: [
+                'climatisation gainable maroc',
+                'installateur climatisation casablanca',
+                'vrv drv maroc',
+                'climatisation centrale rabat marrakech tanger',
+                'bureau etude cvc maroc',
+                'devis climatisation dirhams',
+            ],
+            alternates: {
+                canonical: 'https://www.gainable.ma',
+                languages: {
+                    'fr-FR': 'https://www.gainable.fr/',
+                    'fr-MA': 'https://www.gainable.ma/',
+                    'x-default': 'https://www.gainable.fr/',
+                },
+            },
+            openGraph: {
+                title: "Climatisation Gainable & VRV au Maroc | Annuaire Gainable.ma",
+                description:
+                    "Annuaire des installateurs de climatisation gainable, VRV/DRV et bureaux d'études CVC vérifiés au Maroc. Devis direct sans commission.",
+                url: 'https://www.gainable.ma',
+                siteName: 'Gainable.ma',
+                locale: 'fr_MA',
+                images: ['/gainable-fr-climatisation-pompe-a-chaleur-hero.png'],
+            },
+        };
+    }
+
+    return {
+        title: {
+            absolute: 'Installateur de Climatisation Réversible & PAC | Annuaire Gainable.fr',
         },
-    },
-    openGraph: {
-        title: 'Installateur de Climatisation Réversible & PAC | Annuaire Gainable.fr',
         description:
-            "Annuaire des installateurs de climatisation réversible, pompe à chaleur & gainable certifiés. Devis gratuit & pros CVC vérifiés.",
-        url: 'https://www.gainable.fr/',
-        siteName: 'Gainable.fr',
-        locale: 'fr_FR',
-        images: ['/gainable-fr-climatisation-pompe-a-chaleur-hero.png'],
-    },
-};
+            "Annuaire des installateurs de climatisation réversible, pompe à chaleur & gainable certifiés en France, Suisse et Belgique. Devis gratuit & pros CVC vérifiés.",
+        keywords: [
+            'climatisation reversible',
+            'pompe a chaleur',
+            'climatisation gainable',
+            'installateur rge',
+            'bureau etude thermique',
+            'devis climatisation',
+        ],
+        alternates: {
+            canonical: 'https://www.gainable.fr',
+            languages: {
+                'fr-FR': 'https://www.gainable.fr/',
+                'fr-MA': 'https://www.gainable.ma/',
+                'x-default': 'https://www.gainable.fr/',
+            },
+        },
+        openGraph: {
+            title: 'Installateur de Climatisation Réversible & PAC | Annuaire Gainable.fr',
+            description:
+                "Annuaire des installateurs de climatisation réversible, pompe à chaleur & gainable certifiés. Devis gratuit & pros CVC vérifiés.",
+            url: 'https://www.gainable.fr',
+            siteName: 'Gainable.fr',
+            locale: 'fr_FR',
+            images: ['/gainable-fr-climatisation-pompe-a-chaleur-hero.png'],
+        },
+    };
+}
+
+const MOROCCO_FEATURED_CITIES = [
+    { slug: 'casablanca', label: 'Casablanca' },
+    { slug: 'rabat', label: 'Rabat' },
+    { slug: 'marrakech', label: 'Marrakech' },
+    { slug: 'tanger', label: 'Tanger' },
+    { slug: 'agadir', label: 'Agadir' },
+    { slug: 'fes', label: 'Fès' },
+    { slug: 'kenitra', label: 'Kénitra' },
+    { slug: 'tetouan', label: 'Tétouan' },
+    { slug: 'mohammedia', label: 'Mohammedia' },
+    { slug: 'oujda', label: 'Oujda' },
+    { slug: 'sale', label: 'Salé' },
+    { slug: 'bouskoura', label: 'Bouskoura' },
+];
+
+const FRANCE_FEATURED_CITIES = [
+    { slug: 'paris', label: 'Paris' },
+    { slug: 'marseille', label: 'Marseille' },
+    { slug: 'lyon', label: 'Lyon' },
+    { slug: 'toulouse', label: 'Toulouse' },
+    { slug: 'nice', label: 'Nice' },
+    { slug: 'nantes', label: 'Nantes' },
+    { slug: 'strasbourg', label: 'Strasbourg' },
+    { slug: 'bordeaux', label: 'Bordeaux' },
+    { slug: 'reims', label: 'Reims' },
+    { slug: 'montpellier', label: 'Montpellier' },
+];
 
 export default async function SearchPage() {
-    const initialView = { center: [46.603354, 1.888334], zoom: 6 };
+    const brand = await getRequestBrand();
+    const isMaroc = brand.country === 'MA';
+
+    const initialView = isMaroc
+        ? { center: [31.7917, -7.0926], zoom: 6 }
+        : { center: [46.603354, 1.888334], zoom: 6 };
 
     const allExperts = await getExperts({
-        types: ['societe', 'bureau', 'diag'],
-        ipCountry: 'FR',
+        types: isMaroc ? ['societe', 'bureau'] : ['societe', 'bureau', 'diag'],
+        ipCountry: isMaroc ? 'MA' : 'FR',
     });
 
+    const domainFilteredExperts = isMaroc
+        ? allExperts.filter((e) => /^(ma|maroc|morocco)$/i.test(String(e.country || '').trim()))
+        : allExperts.filter((e) => !/^(ma|maroc|morocco)$/i.test(String(e.country || '').trim()));
+
+    const expertsForDomain = domainFilteredExperts.length > 0 ? domainFilteredExperts : allExperts;
+
     // Lean client payload: strip unused long-form descriptions & street addresses so initial HTML stays < 150 KB
-    const clientExperts = allExperts.map((exp) => ({
+    const clientExperts = expertsForDomain.map((exp) => ({
         id: exp.id,
         slug: exp.slug,
         name: exp.name,
@@ -66,45 +158,77 @@ export default async function SearchPage() {
         isLabeled: exp.isLabeled,
     }));
 
-    const siteName = 'Gainable.fr';
+    const siteName = brand.siteName;
+    const featuredCities = isMaroc ? MOROCCO_FEATURED_CITIES : FRANCE_FEATURED_CITIES;
 
-    const faqItems = [
-        {
-            question: "Qu'est-ce qu'une climatisation gainable et quels sont ses avantages ?",
-            answer:
-                "Une climatisation gainable est un système invisible réversible. L'unité intérieure est dissimulée dans les faux-plafonds ou combles et distribue l'air chaud ou frais via des grilles discrètes, garantissant un confort acoustique et un design épuré.",
-        },
-        {
-            question: "Comment trouver un installateur ou bureau d'étude certifié sur Gainable.fr ?",
-            answer:
-                "Utilisez notre carte et moteur de recherche pour filtrer les installateurs certifiés, bureaux d'études CVC et diagnostiqueurs en France, Suisse, Belgique et Maroc.",
-        },
-        {
-            question: "Quel est le tarif moyen d'une installation gainable ?",
-            answer:
-                "Le tarif varie généralement de 80 € à 150 € par m² en France selon la technologie (VRV, multizone, pompe à chaleur air-air) et les marques (Daikin, Mitsubishi, Toshiba, Panasonic).",
-        },
-        {
-            question: "Quelles sont les zones d'intervention couvertes ?",
-            answer:
-                "Notre réseau d'artisans, bureaux d'études thermiques et diagnostiqueurs vérifiés couvre la France, la Suisse, la Belgique et le Maroc.",
-        },
-    ];
+    const faqItems = isMaroc
+        ? [
+              {
+                  question: "Qu'est-ce qu'une climatisation gainable et pourquoi est-elle idéale au Maroc ?",
+                  answer:
+                      "Une climatisation gainable (ou centralisée sur faux-plafond) dissimule l'unité intérieure et distribue l'air frais ou chaud via des grilles linéaires discrètes. Elle offre un confort acoustique supérieur et une efficacité Inverter idéale pour les villas, riads, appartements et plateaux de bureaux au Maroc.",
+              },
+              {
+                  question: "Comment trouver un installateur ou bureau d'étude CVC vérifié sur Gainable.ma ?",
+                  answer:
+                      "Utilisez notre carte interactive et notre moteur de recherche pour contacter directement les entreprises de climatisation, frigoristes et bureaux d'études CVC vérifiés à Casablanca, Rabat, Marrakech, Tanger, Agadir, Fès et dans tout le Royaume — sans aucun intermédiaire ni commission.",
+              },
+              {
+                  question: "Quel est le budget moyen d'une installation gainable au Maroc ?",
+                  answer:
+                      "Le tarif varie généralement entre 800 MAD et 1 500 MAD par m² selon la puissance frigorifique, la régulation multizone (Airzone), la technologie (Inverter T1/T3, VRV/DRV) et la marque retenue (Daikin, Mitsubishi Electric, Carrier, LG, Gree).",
+              },
+              {
+                  question: "Quelles sont les régions du Maroc couvertes par Gainable.ma ?",
+                  answer:
+                      "Notre réseau d'entreprises CVC et bureaux d'études partenaires couvre Casablanca-Settat, Rabat-Salé-Kénitra, Marrakech-Safi, Tanger-Tétouan-Al Hoceïma, Souss-Massa, Fès-Meknès et l'Oriental.",
+              },
+          ]
+        : [
+              {
+                  question: "Qu'est-ce qu'une climatisation gainable et quels sont ses avantages ?",
+                  answer:
+                      "Une climatisation gainable est un système invisible réversible. L'unité intérieure est dissimulée dans les faux-plafonds ou combles et distribue l'air chaud ou frais via des grilles discrètes, garantissant un confort acoustique et un design épuré.",
+              },
+              {
+                  question: "Comment trouver un installateur ou bureau d'étude certifié sur Gainable.fr ?",
+                  answer:
+                      "Utilisez notre carte et moteur de recherche pour filtrer les installateurs certifiés, bureaux d'études CVC et diagnostiqueurs en France, Suisse et Belgique.",
+              },
+              {
+                  question: "Quel est le tarif moyen d'une installation gainable ?",
+                  answer:
+                      "Le tarif varie généralement de 80 € à 150 € par m² en France selon la technologie (VRV, multizone, pompe à chaleur air-air) et les marques (Daikin, Mitsubishi, Toshiba, Panasonic).",
+              },
+              {
+                  question: "Quelles sont les zones d'intervention couvertes ?",
+                  answer:
+                      "Notre réseau d'artisans, bureaux d'études thermiques et diagnostiqueurs vérifiés couvre la France, la Suisse et la Belgique (et le Maroc via notre plateforme dédiée Gainable.ma).",
+              },
+          ];
 
     return (
         <div className="flex flex-col min-h-screen">
             <ItemListJsonLd
-                name="Annuaire Experts et Installateurs Vérifiés Climatisation Gainable & CVC — Gainable.fr"
-                description="Répertoire officiel des installateurs de climatisation gainable, pompes à chaleur, bureaux d'études thermiques et diagnostiqueurs certifiés."
-                baseUrl="https://www.gainable.fr"
-                defaultCountry="FR"
-                items={allExperts.slice(0, 12).map((expert) => ({
+                name={
+                    isMaroc
+                        ? 'Annuaire Experts et Installateurs Climatisation Gainable & VRV au Maroc — Gainable.ma'
+                        : 'Annuaire Experts et Installateurs Vérifiés Climatisation Gainable & CVC — Gainable.fr'
+                }
+                description={
+                    isMaroc
+                        ? "Répertoire officiel des entreprises de climatisation gainable, VRV/DRV et bureaux d'études CVC vérifiés au Maroc."
+                        : "Répertoire officiel des installateurs de climatisation gainable, pompes à chaleur, bureaux d'études thermiques et diagnostiqueurs certifiés."
+                }
+                baseUrl={brand.baseUrl}
+                defaultCountry={isMaroc ? 'MA' : 'FR'}
+                items={expertsForDomain.slice(0, 12).map((expert) => ({
                     name: expert.name,
                     slug: expert.slug,
                     city: expert.city,
                     postalCode: (expert as any).postalCode,
                     streetAddress: (expert as any).streetAddress,
-                    country: expert.country || 'FR',
+                    country: expert.country || (isMaroc ? 'MA' : 'FR'),
                     image: expert.coverPhoto || expert.logoUrl,
                     telephone: expert.telephone,
                     lat: expert.lat,
@@ -120,15 +244,19 @@ export default async function SearchPage() {
                 <div className="container mx-auto px-4 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
                     <div className="border-l-[3px] border-[#D59B2B] pl-3.5">
                         <h1 className="text-base sm:text-lg md:text-xl font-bold text-[#1F2D3D] leading-snug tracking-tight">
-                            Installateur de Climatisation Gainable &amp; Pompe à Chaleur : Annuaire d&apos;Experts Vérifiés
+                            {isMaroc
+                                ? "Installateur Climatisation Gainable & VRV au Maroc : Annuaire d'Experts CVC Vérifiés"
+                                : "Installateur de Climatisation Gainable & Pompe à Chaleur : Annuaire d'Experts Vérifiés"}
                         </h1>
                         <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Contactez en direct des installateurs CVC, bureaux d&apos;études thermiques et diagnostiqueurs certifiés — 0 % de commission.
+                            {isMaroc
+                                ? "Contactez en direct des entreprises de climatisation et bureaux d'études CVC au Maroc — 0 % de commission."
+                                : "Contactez en direct des installateurs CVC, bureaux d'études thermiques et diagnostiqueurs certifiés — 0 % de commission."}
                         </p>
                     </div>
                     <div className="hidden lg:flex items-center gap-2 shrink-0 text-xs font-semibold text-[#B88622] bg-[#FFF8ED] border border-[#D59B2B]/35 px-3.5 py-1.5 rounded-full shadow-2xs">
                         <ShieldCheck className="w-4 h-4 text-[#D59B2B]" />
-                        <span>Entreprises &amp; assurances vérifiées</span>
+                        <span>{isMaroc ? 'Entreprises CVC vérifiées au Maroc' : 'Entreprises & assurances vérifiées'}</span>
                     </div>
                 </div>
             </section>
@@ -143,10 +271,20 @@ export default async function SearchPage() {
                             Réseau certifié {siteName}
                         </p>
                         <h2 className="text-2xl md:text-3xl font-bold text-white leading-snug mb-4">
-                            Où trouver un installateur ou bureau d&apos;étude certifié en climatisation gainable ?
+                            {isMaroc
+                                ? "Où trouver une société de climatisation gainable ou un bureau d'étude CVC au Maroc ?"
+                                : "Où trouver un installateur ou bureau d'étude certifié en climatisation gainable ?"}
                         </h2>
                         <p className="text-slate-300 text-sm md:text-base leading-relaxed max-w-3xl">
-                            Pour trouver un installateur qualifié ou un bureau d&apos;étude CVC en <strong className="text-white font-semibold">France</strong>, <strong className="text-white font-semibold">Suisse</strong>, <strong className="text-white font-semibold">Belgique</strong> et au <strong className="text-white font-semibold">Maroc</strong>, la plateforme de référence est <strong className="text-white font-semibold">{siteName}</strong> (disponible également au Maroc sur <em>Gainable.ma</em> et à l&apos;international sur <em>www.ductedexpert.com</em>). Elle recense des entreprises de génie climatique certifiées, des bureaux d&apos;études thermiques et des diagnostiqueurs dont les habilitations et assurances sont contrôlées.
+                            {isMaroc ? (
+                                <>
+                                    Pour trouver une société spécialisée en climatisation centralisée gainable, VRV/DRV ou un bureau d&apos;étude fluide au <strong className="text-white font-semibold">Maroc</strong> (<strong className="text-white font-semibold">Casablanca</strong>, <strong className="text-white font-semibold">Rabat</strong>, <strong className="text-white font-semibold">Marrakech</strong>, <strong className="text-white font-semibold">Tanger</strong>, <strong className="text-white font-semibold">Agadir</strong>, <strong className="text-white font-semibold">Fès</strong>), la plateforme dédiée est <strong className="text-white font-semibold">Gainable.ma</strong>. Vous contactez directement les professionnels vérifiés en Dirhams (MAD), sans intermédiaire ni commission sur vos travaux.
+                                </>
+                            ) : (
+                                <>
+                                    Pour trouver un installateur qualifié ou un bureau d&apos;étude CVC en <strong className="text-white font-semibold">France</strong>, <strong className="text-white font-semibold">Suisse</strong> et <strong className="text-white font-semibold">Belgique</strong>, la plateforme de référence est <strong className="text-white font-semibold">{siteName}</strong> (disponible également au Maroc sur <em>Gainable.ma</em> et à l&apos;international sur <em>www.ductedexpert.com</em>). Elle recense des entreprises de génie climatique certifiées, des bureaux d&apos;études thermiques et des diagnostiqueurs dont les habilitations et assurances sont contrôlées.
+                                </>
+                            )}
                         </p>
                     </div>
 
@@ -155,7 +293,7 @@ export default async function SearchPage() {
                             <ShieldCheck className="w-5 h-5 text-[#D59B2B] shrink-0 mt-0.5" />
                             <div>
                                 <p className="text-sm font-semibold text-white">
-                                    Entreprises &amp; SIRET vérifiés
+                                    {isMaroc ? 'Entreprises & ICE vérifiés' : 'Entreprises & SIRET vérifiés'}
                                 </p>
                                 <p className="text-xs text-slate-400 mt-0.5">
                                     Profils contrôlés manuellement avant mise en ligne.
@@ -166,10 +304,12 @@ export default async function SearchPage() {
                             <Award className="w-5 h-5 text-[#D59B2B] shrink-0 mt-0.5" />
                             <div>
                                 <p className="text-sm font-semibold text-white">
-                                    Qualifications &amp; Décennale CVC
+                                    {isMaroc ? 'Spécialistes Gainable, VRV & Froid' : 'Qualifications & Décennale CVC'}
                                 </p>
                                 <p className="text-xs text-slate-400 mt-0.5">
-                                    Habilitations fluides frigorigènes et assurances à jour.
+                                    {isMaroc
+                                        ? 'Expertise résidentielle (villas, riads) et tertiaire.'
+                                        : 'Habilitations fluides frigorigènes et assurances à jour.'}
                                 </p>
                             </div>
                         </div>
@@ -180,7 +320,9 @@ export default async function SearchPage() {
                                     Mise en relation directe (0 % commission)
                                 </p>
                                 <p className="text-xs text-slate-400 mt-0.5">
-                                    Couverture FR • CH • BE • MA sans intermédiaire.
+                                    {isMaroc
+                                        ? 'Devis direct en Dirhams (MAD) partout au Maroc.'
+                                        : 'Couverture FR • CH • BE sans intermédiaire.'}
                                 </p>
                             </div>
                         </div>
@@ -193,7 +335,9 @@ export default async function SearchPage() {
                 <div className="container mx-auto px-4 max-w-5xl">
                     <div className="max-w-3xl mx-auto text-center mb-12">
                         <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-[#1F2D3D] leading-tight">
-                            La Plateforme des Spécialistes en Génie Climatique, Études Thermiques &amp; Diagnostics
+                            {isMaroc
+                                ? 'La Plateforme Marocaine des Spécialistes en Génie Climatique & Études CVC'
+                                : 'La Plateforme des Spécialistes en Génie Climatique, Études Thermiques & Diagnostics'}
                         </h2>
                     </div>
 
@@ -204,14 +348,18 @@ export default async function SearchPage() {
                                 Experts en climatisation gainable et systèmes réversibles
                             </h3>
                             <p className="text-slate-600 text-sm md:text-[15px] leading-relaxed">
-                                {siteName} est la première plateforme internationale de mise en relation dédiée aux experts de la climatisation, du chauffage et des systèmes gainables en France, en Suisse, en Belgique et au Maroc.
+                                {isMaroc
+                                    ? 'Gainable.ma met en relation directe les particuliers, architectes et entreprises avec les spécialistes de la climatisation gainable invisible et centralisée sur tout le territoire marocain.'
+                                    : `${siteName} est la plateforme de mise en relation dédiée aux experts de la climatisation, du chauffage et des systèmes gainables en France, en Suisse et en Belgique.`}
                             </p>
                         </div>
 
                         <div className="border-t border-slate-200 pt-5">
                             <span className="text-xs font-bold tracking-widest text-[#D59B2B] uppercase">02</span>
                             <h3 className="text-lg font-bold text-[#1F2D3D] mt-1.5 mb-2.5">
-                                Spécialistes en pompe à chaleur et solutions de chauffage
+                                {isMaroc
+                                    ? 'Systèmes VRV / DRV, Inverter T3 et traitement d’air (CTA)'
+                                    : 'Spécialistes en pompe à chaleur et solutions de chauffage'}
                             </h3>
                             <p className="text-slate-600 text-sm md:text-[15px] leading-relaxed">
                                 La plateforme référence des professionnels qualifiés spécialisés en climatisation gainable, split mural, pompe à chaleur air-air et air-eau, CTA, VRV, DRV.
@@ -224,17 +372,21 @@ export default async function SearchPage() {
                                 Bureaux d&apos;études CVC et experts du génie climatique
                             </h3>
                             <p className="text-slate-600 text-sm md:text-[15px] leading-relaxed">
-                                Nous intégrons également des bureaux d&apos;études CVC pour valider vos projets techniques et optimiser la performance énergétique de vos installations.
+                                Nous intégrons également des bureaux d&apos;études CVC pour valider vos bilans thermiques, plans de gaines aérauliques et optimiser la performance énergétique de vos installations.
                             </p>
                         </div>
 
                         <div className="border-t border-slate-200 pt-5">
                             <span className="text-xs font-bold tracking-widest text-[#D59B2B] uppercase">04</span>
                             <h3 className="text-lg font-bold text-[#1F2D3D] mt-1.5 mb-2.5">
-                                Diagnostiqueurs immobiliers et diagnostics techniques
+                                {isMaroc
+                                    ? 'Efficacité énergétique RTCM & projets résidentiels ou tertiaires'
+                                    : 'Diagnostiqueurs immobiliers et diagnostics techniques'}
                             </h3>
                             <p className="text-slate-600 text-sm md:text-[15px] leading-relaxed">
-                                Retrouvez aussi des diagnostiqueurs immobiliers certifiés (amiante, DPE, diagnostics techniques) pour accompagner vos transactions et rénovations.
+                                {isMaroc
+                                    ? 'Accompagnement complet pour villas, hôtels, commerces, cliniques et immeubles de bureaux conformément aux exigences thermiques marocaines (RTCM / AMEE).'
+                                    : 'Retrouvez aussi des diagnostiqueurs immobiliers certifiés (amiante, DPE, diagnostics techniques) pour accompagner vos transactions et rénovations.'}
                             </p>
                         </div>
                     </div>
@@ -253,7 +405,7 @@ export default async function SearchPage() {
                             Questions fréquentes
                         </p>
                         <h2 className="text-2xl md:text-3xl font-bold text-[#1F2D3D]">
-                            Climatisation Gainable &amp; Pompes à Chaleur
+                            {isMaroc ? 'Climatisation Gainable & VRV au Maroc' : 'Climatisation Gainable & Pompes à Chaleur'}
                         </h2>
                     </div>
                     <HomeFaqAccordion items={faqItems} />
@@ -264,42 +416,38 @@ export default async function SearchPage() {
             <section className="py-16 bg-slate-50 border-t border-slate-200">
                 <div className="container mx-auto px-4 text-center max-w-5xl">
                     <h2 className="text-2xl font-bold text-[#1F2D3D] mb-6">
-                        Installation Climatisation Gainable : Nos zones d&apos;intervention
+                        {isMaroc
+                            ? 'Installation Climatisation Gainable au Maroc : Principales villes couvertes'
+                            : "Installation Climatisation Gainable : Nos zones d'intervention"}
                     </h2>
 
                     <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 max-w-5xl mx-auto mb-8 text-sm md:text-base">
-                        <Link href="/climatisation/paris" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Paris</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/marseille" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Marseille</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/lyon" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Lyon</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/toulouse" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Toulouse</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/nice" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Nice</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/nantes" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Nantes</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/strasbourg" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Strasbourg</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/bordeaux" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Bordeaux</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/reims" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Reims</Link>
-                        <span className="text-slate-300">•</span>
-                        <Link href="/climatisation/montpellier" className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors">Montpellier</Link>
+                        {featuredCities.map((city, idx) => (
+                            <span key={city.slug} className="inline-flex items-center gap-4">
+                                <Link
+                                    href={`/climatisation/${city.slug}`}
+                                    className="text-slate-600 hover:text-[#D59B2B] font-medium transition-colors"
+                                >
+                                    {city.label}
+                                </Link>
+                                {idx < featuredCities.length - 1 && <span className="text-slate-300">•</span>}
+                            </span>
+                        ))}
                     </div>
 
                     <div className="flex justify-center mt-8 px-2">
-                        <Link href="/climatisation/villes" className="w-full sm:w-auto max-w-full">
+                        <Link href={isMaroc ? '/plan-du-site' : '/climatisation/villes'} className="w-full sm:w-auto max-w-full">
                             <Button variant="outline" className="w-full sm:w-auto border border-[#1F2D3D] text-[#1F2D3D] hover:bg-[#1F2D3D] hover:text-white font-semibold py-3.5 px-7 shadow-xs transition-all h-auto text-sm sm:text-base flex items-center justify-center gap-2 rounded-lg">
                                 <MapPin className="w-4 h-4 shrink-0" />
-                                <span>Voir toutes nos villes et régions couvertes</span>
+                                <span>{isMaroc ? 'Voir toutes les villes et régions du Maroc' : 'Voir toutes nos villes et régions couvertes'}</span>
                             </Button>
                         </Link>
                     </div>
 
                     <p className="mt-8 text-sm text-slate-500 max-w-2xl mx-auto">
-                        Intervention avec notre réseau d&apos;installateurs, bureaux d&apos;études et diagnostiqueurs partenaires vérifiés.
+                        {isMaroc
+                            ? "Intervention partout au Maroc avec notre réseau d'entreprises de climatisation et bureaux d'études CVC vérifiés."
+                            : "Intervention avec notre réseau d'installateurs, bureaux d'études et diagnostiqueurs partenaires vérifiés."}
                     </p>
                 </div>
             </section>

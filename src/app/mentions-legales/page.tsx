@@ -1,18 +1,24 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { ArrowLeft, Building2, Server, Globe2, ShieldAlert, Award, FileText, Lock, Cookie, HelpCircle, Scale } from 'lucide-react';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 
-export const metadata: Metadata = {
-    title: "Mentions Légales - Gainable.fr",
-    description: "Mentions légales officielles de la plateforme Gainable.fr éditée par EXCEED DIGITAL SAS (SIREN 101 447 944, RCS Salon-de-Provence). Marque déposée INPI.",
-    alternates: {
-        canonical: "https://www.gainable.fr/mentions-legales",
-    },
-    robots: {
-        index: false,
-        follow: true,
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const h = await headers();
+    const brand = resolveGainableBrand(h.get('x-forwarded-host') || h.get('host'));
+    return {
+        title: { absolute: `Mentions Légales - ${brand.siteName}` },
+        description: `Mentions légales officielles de la plateforme ${brand.siteName} éditée par EXCEED DIGITAL SAS (SIREN 101 447 944, RCS Salon-de-Provence).`,
+        alternates: {
+            canonical: `${brand.baseUrl}/mentions-legales`,
+        },
+        robots: {
+            index: false,
+            follow: true,
+        },
+    };
+}
 
 export default function MentionsLegales() {
     return (

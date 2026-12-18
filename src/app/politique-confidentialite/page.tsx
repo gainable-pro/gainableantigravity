@@ -1,18 +1,24 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Building2, Globe2, Lock, UserCheck } from 'lucide-react';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 
-export const metadata: Metadata = {
-    title: "Politique de Confidentialité & Protection des Données - Gainable.fr",
-    description: "Politique de confidentialité et de protection des données personnelles de Gainable.fr exploitée par EXCEED DIGITAL SAS (RGPD, droits d'accès, conservation, sécurité).",
-    alternates: {
-        canonical: "https://www.gainable.fr/politique-confidentialite",
-    },
-    robots: {
-        index: false,
-        follow: true,
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const h = await headers();
+    const brand = resolveGainableBrand(h.get('x-forwarded-host') || h.get('host'));
+    return {
+        title: { absolute: `Politique de Confidentialité & Protection des Données - ${brand.siteName}` },
+        description: `Politique de confidentialité et de protection des données personnelles de ${brand.siteName} exploitée par EXCEED DIGITAL SAS.`,
+        alternates: {
+            canonical: `${brand.baseUrl}/politique-confidentialite`,
+        },
+        robots: {
+            index: false,
+            follow: true,
+        },
+    };
+}
 
 export default function PolitiqueConfidentialite() {
     return (

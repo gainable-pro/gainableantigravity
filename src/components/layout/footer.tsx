@@ -69,21 +69,25 @@ export function Footer() {
                                     {isMaroc ? "Annuaire Installateurs CVC Maroc" : "Annuaire Installateurs RGE"}
                                 </Link>
                             </li>
-                            <li>
-                                <Link href="/materiel" className="hover:text-[#D59B2B] transition-colors">
-                                    Catalogue Matériel
-                                </Link>
-                            </li>
+                            {!isMaroc && (
+                                <li>
+                                    <Link href="/materiel" className="hover:text-[#D59B2B] transition-colors">
+                                        Catalogue Matériel
+                                    </Link>
+                                </li>
+                            )}
                             <li>
                                 <Link href="/la-solution-gainable" className="hover:text-[#D59B2B] transition-colors">
                                     La Solution Gainable
                                 </Link>
                             </li>
-                            <li>
-                                <Link href="/articles" className="hover:text-[#D59B2B] transition-colors">
-                                    Articles & Guides
-                                </Link>
-                            </li>
+                            {!isMaroc && (
+                                <li>
+                                    <Link href="/articles" className="hover:text-[#D59B2B] transition-colors">
+                                        Articles & Guides
+                                    </Link>
+                                </li>
+                            )}
                             <li>
                                 <Link href="/plan-du-site" className="hover:text-[#D59B2B] transition-colors">
                                     Zones d&apos;intervention

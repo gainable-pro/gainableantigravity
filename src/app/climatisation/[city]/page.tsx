@@ -151,17 +151,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const canonicalUrl = `${siteDomain}/climatisation/${city.slug}`;
 
     if (moroccoProfile) {
+        const cleanMaTitle = moroccoProfile.metaTitle.replace(/\s*\|\s*Gainable\.(fr|ma)\s*$/i, '').trim();
         return {
-            title: moroccoProfile.metaTitle,
+            title: {
+                absolute: `${cleanMaTitle} | Gainable.ma`,
+            },
             description: moroccoProfile.metaDesc,
             robots: robotsDirective,
             alternates: {
                 canonical: canonicalUrl,
             },
             openGraph: {
-                title: moroccoProfile.metaTitle,
+                title: `${cleanMaTitle} | Gainable.ma`,
                 description: moroccoProfile.metaDesc,
                 url: canonicalUrl,
+                siteName: 'Gainable.ma',
                 type: 'website',
                 images: [moroccoProfile.imageHero || '/gainable-fr-climatisation-villa-residentiel.png'],
             }
@@ -214,8 +218,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         `Installation de climatisation gainable et pompe à chaleur réversible à ${city.name} (${city.zip}) : comparez les tarifs de pose de nos frigoristes vérifiés.`,
     ];
 
+    const pickedTitle = pick(seed, titleChoices, 0);
     return {
-        title: pick(seed, titleChoices, 0),
+        title: isMorocco ? { absolute: `${pickedTitle} | Gainable.ma` } : pickedTitle,
         description: pick(seed, descChoices, 0),
         robots: robotsDirective,
         alternates: {
@@ -225,6 +230,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             title: `Installateur Climatisation à ${city.name}`,
             description: pick(seed, descChoices, 0),
             url: canonicalUrl,
+            siteName: isMorocco ? 'Gainable.ma' : 'Gainable.fr',
             type: 'website',
             images: ['/gainable-fr-climatisation-villa-residentiel.png'],
         }

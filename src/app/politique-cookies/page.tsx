@@ -1,18 +1,24 @@
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { ArrowLeft, Cookie, ShieldCheck, Settings, Globe2, Building2 } from 'lucide-react';
+import { resolveGainableBrand } from '@/lib/seo-directory';
 
-export const metadata: Metadata = {
-    title: "Politique de Cookies et Traceurs - Gainable.fr",
-    description: "Politique de gestion des cookies et traceurs de Gainable.fr (EXCEED DIGITAL SAS) : finalités, consentement CNIL, paramétrage et inventaire technique.",
-    alternates: {
-        canonical: "https://www.gainable.fr/politique-cookies",
-    },
-    robots: {
-        index: false,
-        follow: true,
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const h = await headers();
+    const brand = resolveGainableBrand(h.get('x-forwarded-host') || h.get('host'));
+    return {
+        title: { absolute: `Politique de Cookies et Traceurs - ${brand.siteName}` },
+        description: `Politique de gestion des cookies et traceurs de ${brand.siteName} (EXCEED DIGITAL SAS).`,
+        alternates: {
+            canonical: `${brand.baseUrl}/politique-cookies`,
+        },
+        robots: {
+            index: false,
+            follow: true,
+        },
+    };
+}
 
 export default function PolitiqueCookiesPage() {
     return (

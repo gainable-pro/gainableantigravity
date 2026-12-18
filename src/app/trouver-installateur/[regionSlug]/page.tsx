@@ -77,7 +77,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         : `Comparez les meilleurs artisans et installateurs RGE certifiés Gainable pour votre projet de climatisation ou de chauffage en ${regionName}. Obtenez un devis local gratuit.`;
 
     return {
-        title,
+        title: isMoroccoRegion ? { absolute: title } : title,
         description,
         alternates: {
             canonical: `${baseUrl}/trouver-installateur/${regionSlug}`,

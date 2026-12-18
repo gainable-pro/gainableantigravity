@@ -1,4 +1,3 @@
-
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
@@ -6,6 +5,10 @@ import type { NextRequest } from 'next/server';
  * STRATEGY:
  * 1. Return 410 Gone for deleted legacy Wix resources (Tags, Posts, Guides).
  * 2. Return 301 Redirect for high-value legacy city URLs to the new structure.
+ * 3. Strict domain isolation on gainable.ma: return 410 Gone + X-Robots-Tag: noindex
+ *    for French/European-only routes (/materiel, /diagnostic-immobilier, /articles,
+ *    /carrieres, non-Moroccan cities and regions, system editorial slugs) so zero
+ *    cross-domain duplicate content pollutes gainable.ma's Google index.
  */
 
 const LEGACY_410_PATHS = [
@@ -21,32 +24,75 @@ const LEGACY_410_PREFIXES = [
     '/installation-climatisation-',
 ];
 
-// Specific legacy root city URLs that must be 410
+// Specific legacy root city URLs that must be 410 / 301
 const LEGACY_CITY_ROOTS = new Set([
     'paris', 'marseille', 'lyon', 'toulouse', 'nice', 'nantes', 'montpellier', 'strasbourg', 'bordeaux', 'lille',
-    'frejus' // explicitely mentioned in screenshot
+    'frejus'
 ]);
+
+// Exhaustive 74 Moroccan city slugs present in Gainable datasets
+const MOROCCO_CITY_SLUGS = new Set([
+    'casablanca', 'rabat', 'marrakech', 'fes', 'tanger', 'agadir', 'meknes', 'oujda', 'kenitra', 'tetouan',
+    'safi', 'mohammedia', 'khouribga', 'el-jadida', 'beni-mellal', 'nador', 'taza', 'settat', 'berrechid',
+    'khemisset', 'larache', 'ksar-el-kebir', 'guelmim', 'errachidia', 'taroudant', 'ouarzazate', 'essaouira',
+    'al-hoceima', 'tiznit', 'berkane', 'azrou', 'ifrane', 'sefrou', 'sale', 'temara', 'skhirat', 'bouskoura',
+    'dar-bouazza', 'bouznika', 'martil', 'mdiq', 'fnideq', 'chefchaouen', 'asilah', 'dakhla', 'laayoune',
+    'harhoura', 'tiflet', 'mehdia', 'sidi-yahya-el-gharb', 'sidi-slimane', 'sidi-kacem', 'benslimane',
+    'ain-harrouda', 'tit-mellil', 'mediouna', 'nouaceur', 'had-soualem', 'sidi-rahal', 'azemmour',
+    'sidi-bennour', 'benguerir', 'tahanaout', 'ait-ourir', 'chichaoua', 'inezgane', 'ait-melloul',
+    'dcheira-el-jihadia', 'taghazout', 'biougra', 'gzenaya', 'ksar-sghir', 'oued-laou', 'saidia',
+]);
+
+// Exhaustive 12 Moroccan administrative region slugs
+const MOROCCO_REGION_SLUGS = new Set([
+    'casablanca-settat',
+    'rabat-sale-kenitra',
+    'marrakech-safi',
+    'fes-meknes',
+    'tanger-tetouan-al-hoceima',
+    'souss-massa',
+    'oriental',
+    'beni-mellal-khenifra',
+    'guelmim-oued-noun',
+    'draa-tafilalet',
+    'dakhla-oued-ed-dahab',
+    'laayoune-sakia-el-hamra',
+]);
+
+const MOROCCO_410_PREFIXES = [
+    '/materiel',
+    '/diagnostic-immobilier',
+    '/articles',
+    '/carrieres',
+    '/entreprise/gainable-fr',
+    '/entreprise/redaction-gainable',
+    '/entreprise/gainable-redaction',
+    '/entreprise/bureau-etude-gainable',
+];
+
+function gone410Response() {
+    return new NextResponse(null, {
+        status: 410,
+        statusText: 'Gone',
+        headers: {
+            'X-Robots-Tag': 'noindex, nofollow',
+        },
+    });
+}
 
 export function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
+    const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').toLowerCase();
+    const isMoroccoHost = host.includes('gainable.ma');
 
     // Handle exact 410 paths
     if (LEGACY_410_PATHS.includes(pathname)) {
-        return new NextResponse(null, { status: 410, statusText: 'Gone' });
+        return gone410Response();
     }
 
     // Handle 410 prefixes
     if (LEGACY_410_PREFIXES.some(prefix => pathname.startsWith(prefix))) {
-        return new NextResponse(null, { status: 410, statusText: 'Gone' });
-    }
-
-    // Handle root-level legacy city slugs with 301 redirect to new hub /climatisation/[city]
-    const pathParts = pathname.split('/').filter(Boolean);
-    if (pathParts.length === 1) {
-        const slug = pathParts[0].toLowerCase();
-        if (LEGACY_CITY_ROOTS.has(slug)) {
-            return NextResponse.redirect(new URL(`/climatisation/${slug}`, request.url), 301);
-        }
+        return gone410Response();
     }
 
     // Redirect 301 trailing slashes to clean canonical non-trailing slash URL
@@ -55,11 +101,48 @@ export function middleware(request: NextRequest) {
         return NextResponse.redirect(new URL(cleanPath + request.nextUrl.search, request.url), 301);
     }
 
-    const host = request.headers.get('host') || '';
+    const pathParts = pathname.split('/').filter(Boolean);
 
-    // Morocco domain (gainable.ma): diagnostic-immobilier is France-specific, redirect to root
-    if (host.includes('gainable.ma') && pathname.startsWith('/diagnostic-immobilier')) {
-        return NextResponse.redirect(new URL('/', request.url), 301);
+    // Strict Domain Isolation for gainable.ma: purge all non-Moroccan pages with 410 Gone
+    if (isMoroccoHost) {
+        if (
+            MOROCCO_410_PREFIXES.some(
+                (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+            )
+        ) {
+            return gone410Response();
+        }
+
+        if (pathParts.length === 1 && LEGACY_CITY_ROOTS.has(pathParts[0].toLowerCase())) {
+            return gone410Response();
+        }
+
+        // /climatisation/[city] on gainable.ma: redirect /climatisation/villes -> /plan-du-site, and 410 all non-Moroccan cities
+        if (pathParts[0] === 'climatisation' && pathParts.length >= 2) {
+            const subSlug = pathParts[1].toLowerCase();
+            if (subSlug === 'villes') {
+                return NextResponse.redirect(new URL('/plan-du-site', request.url), 301);
+            }
+            if (!MOROCCO_CITY_SLUGS.has(subSlug)) {
+                return gone410Response();
+            }
+        }
+
+        // /trouver-installateur/[regionSlug] on gainable.ma: only allow Moroccan regions
+        if (pathParts[0] === 'trouver-installateur' && pathParts.length >= 2) {
+            const regSlug = pathParts[1].toLowerCase();
+            if (!MOROCCO_REGION_SLUGS.has(regSlug)) {
+                return gone410Response();
+            }
+        }
+    } else {
+        // On gainable.fr: handle root-level legacy French city slugs with 301 redirect
+        if (pathParts.length === 1) {
+            const slug = pathParts[0].toLowerCase();
+            if (LEGACY_CITY_ROOTS.has(slug)) {
+                return NextResponse.redirect(new URL(`/climatisation/${slug}`, request.url), 301);
+            }
+        }
     }
 
     const response = NextResponse.next();
@@ -70,7 +153,7 @@ export function middleware(request: NextRequest) {
     const targetCountry =
         queryCountry === 'CH' || queryCountry === 'BE' || queryCountry === 'MA'
             ? queryCountry
-            : host.includes('gainable.ma')
+            : isMoroccoHost
               ? 'MA'
               : host.includes('gainable.ch')
                 ? 'CH'
@@ -93,15 +176,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
     matcher: [
-        /*
-         * Match all request paths except for the ones starting with:
-         * - api (API routes)
-         * - _next/static (static files)
-         * - _next/image (image optimization files)
-         * - favicon.ico (favicon file)
-         * - sitemap (sitemap files)
-         * - robots.txt (robots file)
-         */
         '/((?!api|_next/static|_next/image|favicon.ico|sitemap|robots).*)',
     ],
 };

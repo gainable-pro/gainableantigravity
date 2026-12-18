@@ -1,35 +1,56 @@
 import { Metadata } from "next";
+import { headers } from "next/headers";
 import { Button } from "@/components/ui/button";
 import { Search, MapPin, ShieldCheck, Zap, Users, Check } from "lucide-react";
 import Link from "next/link";
 import { HeroSlider } from "@/components/climatisation/HeroSlider";
 import { PourquoiGainableVideoPlayer } from "@/components/features/video/PourquoiGainableVideoPlayer";
+import { resolveGainableBrand } from "@/lib/seo-directory";
 
-export const metadata: Metadata = {
-  title: "Installateur Climatisation Réversible & PAC | Devis & Artisans RGE",
-  description: "Trouvez un installateur qualifié en climatisation réversible, pompe à chaleur air-air & gainable invisible. Comparez les devis des meilleurs frigoristes et artisans CVC certifiés.",
-  alternates: {
-    canonical: "https://www.gainable.fr/climatisation",
-  },
-  openGraph: {
-    title: "Installateur Climatisation Réversible & PAC | Gainable.fr",
-    description: "Le réseau national des installateurs et experts de la climatisation réversible, pompe à chaleur & gainable.",
-    url: "https://www.gainable.fr/climatisation",
-    type: "website",
-    images: ["/gainable-fr-climatisation-pompe-a-chaleur-hero.png"],
-  }
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const headerList = await headers();
+  const brand = resolveGainableBrand(headerList.get("x-forwarded-host") || headerList.get("host"));
+  const isMaroc = brand.country === "MA";
 
-export default function ClimatisationPage() {
+  const title = isMaroc
+    ? "Climatisation Gainable & VRV au Maroc | Devis & Installateurs CVC Vérifiés"
+    : "Installateur Climatisation Réversible & PAC | Devis & Artisans RGE";
+
+  const description = isMaroc
+    ? "Trouvez un installateur qualifié en climatisation gainable invisible, VRV/DRV et Inverter au Maroc (Casablanca, Rabat, Marrakech, Tanger). Devis direct en Dirhams sans commission."
+    : "Trouvez un installateur qualifié en climatisation réversible, pompe à chaleur air-air & gainable invisible. Comparez les devis des meilleurs frigoristes et artisans CVC certifiés.";
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: `${brand.baseUrl}/climatisation`,
+    },
+    openGraph: {
+      title: `${title} | ${brand.siteName}`,
+      description,
+      url: `${brand.baseUrl}/climatisation`,
+      siteName: brand.siteName,
+      locale: isMaroc ? "fr_MA" : "fr_FR",
+      type: "website",
+      images: ["/gainable-fr-climatisation-pompe-a-chaleur-hero.png"],
+    },
+  };
+}
+
+export default async function ClimatisationPage() {
+  const headerList = await headers();
+  const brand = resolveGainableBrand(headerList.get("x-forwarded-host") || headerList.get("host"));
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "name": "Gainable.fr - Climatisation",
-    "url": "https://www.gainable.fr/climatisation",
+    "name": `${brand.siteName} - Climatisation`,
+    "url": `${brand.baseUrl}/climatisation`,
     "description": "La plateforme de référence pour la climatisation réversible, gainable, VRV et l'efficacité énergétique.",
     "potentialAction": {
       "@type": "SearchAction",
-      "target": "https://www.gainable.fr/trouver-installateur?q={search_term_string}",
+      "target": `${brand.baseUrl}/trouver-installateur?q={search_term_string}`,
       "query-input": "required name=search_term_string"
     }
   };

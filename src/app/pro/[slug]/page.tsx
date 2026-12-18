@@ -157,7 +157,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
             : `${brand.baseUrl}/pro/${expert.slug}`;
 
         return {
-            title,
+            title: {
+                absolute: `${title} | ${brand.siteName}`,
+            },
             description,
             ...(isDuctedExpertCanonical
                 ? { robots: { index: false, follow: true } }
