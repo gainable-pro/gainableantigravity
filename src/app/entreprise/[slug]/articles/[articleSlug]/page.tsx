@@ -141,6 +141,7 @@ function resolveCleanArticleTitle(params: {
     return { cleanTitle: title || params.rawTitle, domain, usedFirstBlockAsTitle };
 }
 
+export const dynamic = "force-static";
 export const revalidate = 3600;
 
 export async function generateStaticParams() {

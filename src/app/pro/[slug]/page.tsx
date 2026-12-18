@@ -27,6 +27,7 @@ import {
     resolveGainableBrand,
 } from "@/lib/seo-directory";
 
+export const dynamic = "force-static";
 export const revalidate = 1800; // Full SSR + 30-min ISR (no Suspense loading shell, 100% crawlable HTML on first byte)
 
 const BLOCKED_SYSTEM_PRO_SLUGS = new Set([

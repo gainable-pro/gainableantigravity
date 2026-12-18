@@ -6,6 +6,7 @@ import { BookOpen, MapPin, ArrowLeft, ArrowRight } from "lucide-react";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { JsonLd } from "@/components/seo/JsonLd";
 
+export const dynamic = "force-static";
 export const revalidate = 86400;
 
 export async function generateStaticParams() {
