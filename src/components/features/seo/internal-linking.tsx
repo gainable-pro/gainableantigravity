@@ -36,6 +36,30 @@ const TOP_SEO_CITIES = [
     { name: "Strasbourg", slug: "strasbourg", zip: "67000" },
 ];
 
+const TOP_MOROCCO_SEO_CITIES = [
+    { name: "Casablanca", slug: "casablanca", zip: "20000" },
+    { name: "Rabat", slug: "rabat", zip: "10000" },
+    { name: "Marrakech", slug: "marrakech", zip: "40000" },
+    { name: "Tanger", slug: "tanger", zip: "90000" },
+    { name: "Agadir", slug: "agadir", zip: "80000" },
+    { name: "Fès", slug: "fes", zip: "30000" },
+    { name: "Kénitra", slug: "kenitra", zip: "14000" },
+    { name: "Meknès", slug: "meknes", zip: "50000" },
+    { name: "Tétouan", slug: "tetouan", zip: "93000" },
+    { name: "Oujda", slug: "oujda", zip: "60000" },
+    { name: "Essaouira", slug: "essaouira", zip: "44000" },
+    { name: "Dakhla", slug: "dakhla", zip: "73000" },
+];
+
+const MOROCCO_REGIONAL_HUBS = [
+    { title: "Grand Casablanca & Settat", href: "/trouver-installateur/casablanca-settat", subtitle: "Entreprises CVC, VRV & Gainable" },
+    { title: "Rabat, Salé & Kénitra", href: "/trouver-installateur/rabat-sale-kenitra", subtitle: "Installateurs & Bureaux d'études" },
+    { title: "Marrakech, Essaouira & Safi", href: "/trouver-installateur/marrakech-safi", subtitle: "Hôtellerie, Riads & Villas" },
+    { title: "Tanger, Tétouan & Nord", href: "/trouver-installateur/tanger-tetouan-al-hoceima", subtitle: "Climatisation côtière & Tertiaire" },
+    { title: "Agadir, Taghazout & Souss", href: "/trouver-installateur/souss-massa", subtitle: "Resorts balnéaires & Froid CVC" },
+    { title: "Bureaux d'Études Thermiques CVC", href: "/bureau-etude", subtitle: "Dimensionnement aéraulique & lots fluides" },
+];
+
 // Top equipment references for cross-linking
 const TOP_EQUIPMENT_REFS = [
     { title: "Mitsubishi PUZ-M100VKA3-TH", slug: "puz-m100vka3-th", brand: "Mitsubishi Electric", type: "Gainable" },
@@ -174,6 +198,8 @@ export async function InternalLinking({
     const citiesToDisplay =
         neighborCities.length > 0
             ? neighborCities.map((c) => ({ name: c.name, slug: c.slug, zip: c.zip }))
+            : territory.kind === "MA"
+            ? TOP_MOROCCO_SEO_CITIES
             : TOP_SEO_CITIES;
 
     const isProductPage = Boolean(brand || productSku);
@@ -291,21 +317,45 @@ export async function InternalLinking({
                         </div>
                     </div>
 
-                    {/* Column 3: Matériels Phares ou Guides SEO */}
+                    {/* Column 3: Matériels Phares (FR/EU) ou Pôles Régionaux CVC (Maroc, sans liens /materiel 410) */}
                     <div className="bg-slate-800/60 rounded-2xl p-6 border border-slate-700/60 space-y-5 md:col-span-2 lg:col-span-1">
                         <div className="flex items-center gap-2 text-[#D59B2B]">
                             {isProductPage ? <FileText className="w-5 h-5" /> : <Wrench className="w-5 h-5" />}
                             <h3 className="font-bold text-lg text-white">
-                                {isProductPage ? "Derniers Guides & Conseils" : "Matériels Climatisation Phares"}
+                                {territory.kind === "MA"
+                                    ? "Pôles Régionaux CVC au Maroc"
+                                    : isProductPage
+                                    ? "Derniers Guides & Conseils"
+                                    : "Matériels Climatisation Phares"}
                             </h3>
                         </div>
                         <p className="text-xs text-slate-400">
-                            {isProductPage
+                            {territory.kind === "MA"
+                                ? "Accès direct aux annuaires régionaux et bureaux d'études vérifiés sur Gainable.ma."
+                                : isProductPage
                                 ? "Articles rédigés par nos frigoristes et bureaux d'étude."
                                 : "Fiches techniques & tarifs indicatifs par référence constructeur."}
                         </p>
                         <div className="space-y-3">
-                            {isProductPage && relatedArticles.length > 0
+                            {territory.kind === "MA"
+                                ? MOROCCO_REGIONAL_HUBS.map((hub) => (
+                                      <Link
+                                          key={hub.href}
+                                          href={hub.href}
+                                          className="group bg-slate-800 p-3.5 rounded-xl border border-slate-700 hover:border-[#D59B2B] transition-all flex items-center justify-between"
+                                      >
+                                          <div>
+                                              <h4 className="font-semibold text-xs text-slate-200 group-hover:text-[#D59B2B] transition-colors">
+                                                  {hub.title}
+                                              </h4>
+                                              <span className="text-[10px] text-slate-400 block mt-0.5">
+                                                  {hub.subtitle}
+                                              </span>
+                                          </div>
+                                          <ArrowRight className="w-3.5 h-3.5 text-[#D59B2B] group-hover:translate-x-1 transition-transform" />
+                                      </Link>
+                                  ))
+                                : isProductPage && relatedArticles.length > 0
                                 ? relatedArticles.map((article) => (
                                       <Link
                                           key={article.slug}

@@ -452,9 +452,8 @@ export function shouldIndexCityPage(
     const territory = resolveTerritoryConfig(city);
 
     if (isMoroccoHost) {
-        if (territory.countryIso !== 'MA') return false;
-        if (PRIMARY_MOROCCO_HUBS.has(city.slug)) return true;
-        return findNearbyHvacExpertsForCity(city, allActiveExperts, 80).length >= 1;
+        // All 74 curated Moroccan cities on gainable.ma carry bespoke local editorial profiles
+        return territory.countryIso === 'MA';
     }
 
     // On gainable.fr: Moroccan cities belong to gainable.ma canonical

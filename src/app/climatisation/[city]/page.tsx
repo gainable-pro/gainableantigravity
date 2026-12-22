@@ -383,7 +383,10 @@ export default async function CityPage({ params }: PageProps) {
     const siteDomain = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
 
     // FAQ Items 100% adaptés au pays / territoire et à sa vraie devise (CHF, MAD, XPF, €)
-    const faqItems = isMorocco ? [
+    const moroccoCustomProfile = isMorocco ? getMoroccoCityProfile(city.slug) : null;
+    const faqItems = isMorocco && moroccoCustomProfile?.faqs?.length
+        ? moroccoCustomProfile.faqs.map((f) => ({ q: f.question, a: f.answer }))
+        : isMorocco ? [
         {
             q: `Quel budget prévoir pour une climatisation gainable à ${city.name} ?`,
             a: `Pour une installation complète de climatisation gainable à ${city.name}, comptez entre ${priceMin.toLocaleString('fr-FR')} MAD et ${priceMax.toLocaleString('fr-FR')} MAD pour 100 m² à 150 m², matériel Inverter tropicalisé et pose sur-mesure inclus selon la configuration des faux-plafonds.`
@@ -592,14 +595,14 @@ export default async function CityPage({ params }: PageProps) {
                 />
             )}
 
-            <section className="relative h-[500px] lg:h-[600px] flex items-center justify-center overflow-hidden">
+            <section className="relative h-[440px] lg:h-[520px] flex items-center justify-center overflow-hidden">
                 <div className="absolute inset-0 z-0">
                     <Image src={heroImage} alt={`Climatisation à ${city.name}`} fill className="object-cover" priority sizes="100vw" />
                     <div className="absolute inset-0 bg-gradient-to-r from-slate-900/85 via-slate-900/70 to-slate-900/85"></div>
                 </div>
 
                 <div className="container mx-auto px-6 relative z-10 text-center text-white">
-                    <span className="inline-block py-1 px-4 rounded-full bg-white/20 backdrop-blur-md !text-white font-medium text-sm mb-6 border border-white/30 shadow-sm">
+                    <span className="inline-block py-1 px-4 rounded-full bg-white/20 backdrop-blur-md !text-white font-medium text-sm mb-5 border border-white/30 shadow-sm">
                         {isMorocco ? (
                             <>
                                 🇲🇦 {city.name} {moroccoProfile?.arabicName ? `(${moroccoProfile.arabicName})` : ''} • {city.region}
@@ -608,14 +611,16 @@ export default async function CityPage({ params }: PageProps) {
                             `${city.department} • ${city.region}`
                         )}
                     </span>
-                    <h1 style={{ color: '#ffffff' }} className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 font-montserrat tracking-tight leading-tight !text-white text-white drop-shadow-md" dangerouslySetInnerHTML={{ __html: heroH1 }}></h1>
-                    <p className="text-xl md:text-2xl text-slate-100 max-w-2xl mx-auto mb-10 leading-relaxed font-light drop-shadow-sm">
-                        {pick(seed, [
-                            "Dites adieu aux unités apparentes.",
-                            "Le confort thermique intégral toute l'année.",
-                            "Technologie d'avenir pour votre bien.",
-                            "La solution invisible et silencieuse."
-                        ], 6)} {capitalizeSentence(city.catchphrase)}.
+                    <h1 style={{ color: '#ffffff' }} className="text-3xl md:text-5xl lg:text-6xl font-extrabold mb-5 font-montserrat tracking-tight leading-tight !text-white text-white drop-shadow-md" dangerouslySetInnerHTML={{ __html: heroH1 }}></h1>
+                    <p className="text-lg md:text-2xl text-slate-100 max-w-3xl mx-auto mb-8 leading-relaxed font-light drop-shadow-sm">
+                        {isMorocco && moroccoProfile?.heroSubtitle
+                            ? moroccoProfile.heroSubtitle
+                            : `${pick(seed, [
+                                "Dites adieu aux unités apparentes.",
+                                "Le confort thermique intégral toute l'année.",
+                                "Technologie d'avenir pour votre bien.",
+                                "La solution invisible et silencieuse."
+                            ], 6)} ${capitalizeSentence(city.catchphrase)}.`}
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
@@ -698,287 +703,422 @@ export default async function CityPage({ params }: PageProps) {
                 </section>
             )}
 
-            <section className="py-16 bg-slate-900 text-white overflow-hidden relative">
-                <div className="container mx-auto px-6 relative z-10">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 text-center">
-                        <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
-                            <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">{totalDeptExperts > 0 ? totalDeptExperts : "Ouvert"}</div>
-                            <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">{totalDeptExperts > 0 ? "Installateurs à proximité" : "Secteur ouvert aux pros"}</div>
-                        </div>
-                        <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
-                            <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">{priceMinStr} {currency}</div>
-                            <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">Prix estimé (Min)</div>
-                        </div>
-                        <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
-                            <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">48h</div>
-                            <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">Délai moyen</div>
-                        </div>
-                        <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
-                            <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">{city.priceIndex > 1.1 ? 'Forte' : 'Stable'}</div>
-                            <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">Demande Locale</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* SECTION SPÉCIFIQUE MAROC : DYNAMISME ÉCONOMIQUE, INFRASTRUCTURES 2030, CLIMAT TROPICAL T3 & AMPF */}
-            {isMorocco && (
-                <section className="py-20 bg-gradient-to-b from-slate-900 to-slate-800 text-white border-t border-slate-700/50">
-                    <div className="container mx-auto px-6 max-w-6xl">
-                        {/* HEADER SECTION */}
-                        <div className="text-center max-w-4xl mx-auto mb-16">
-                            <span className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-[#D59B2B]/20 text-[#D59B2B] text-xs font-bold uppercase tracking-wider border border-[#D59B2B]/30 mb-4">
-                                <Sparkles className="w-4 h-4" />
-                                Vision Maroc 2030 & Essor Économique
-                            </span>
-                            <h2 style={{ color: '#ffffff' }} className="text-3xl md:text-5xl font-extrabold font-montserrat tracking-tight leading-tight mb-6 !text-white text-white drop-shadow-md">
-                                {moroccoProfile?.editorialH2 || `Génie Climatique & Vision 2030 à ${city.name} : Confort Thermique Haute Précision`}
-                            </h2>
-                            <p className="text-slate-300 text-lg md:text-xl leading-relaxed font-light">
-                                {moroccoProfile?.editorialText || `Locomotive économique de l'Afrique du Nord, le Maroc vit une mutation spectaculaire portée par la Coupe du Monde 2030, l'expansion du réseau TGV Al Boraq, le pôle Tanger Med et le boom touristique historique (dépassant 19,8 millions de visiteurs). À ${city.name}, cette modernisation des infrastructures tertiaires, industrielles et résidentielles s'accompagne d'une exigence accrue en matière de génie climatique. Face au dérèglement climatique et aux étés caniculaires, les installations de climatisation gainable et de systèmes VRV/DRV Inverter garantissent une température intérieure optimale tout en réduisant la facture d'électricité de 35% à 50%.`}
-                            </p>
-                        </div>
-
-                        {/* PHOTO EMBLEMÈATIQUE CASABLANCA (OU GRAND MAROC) */}
-                        {city.slug === 'casablanca' && (
-                            <div className="mb-16 rounded-3xl overflow-hidden border border-white/10 shadow-2xl relative h-72 md:h-96 group">
-                                <Image 
-                                    src="/images/casablanca-business-hassan2.jpg" 
-                                    alt="Casablanca - Mosquée Hassan II et Quartier d'Affaires" 
-                                    fill 
-                                    className="object-cover group-hover:scale-105 transition-transform duration-700" 
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
-                                <div className="absolute bottom-6 left-6 right-6 flex items-center justify-between text-white">
-                                    <div>
-                                        <div className="text-sm uppercase tracking-wider text-[#D59B2B] font-bold">Casablanca • Hub Financier & Rayonnement Mondial</div>
-                                        <div className="text-lg md:text-xl font-bold !text-white">Mosquée Hassan II & Pôle d'Affaires : Le Génie Climatique au Cœur de la Métropole</div>
+            {isMorocco && moroccoProfile ? (
+                <>
+                    {/* REPÈRES CLIMATIQUES & THERMIQUES SUR FOND CLAIR (ÉVITE L'EFFET FAUX FOOTER SOMBRE SOUS LES PROS) */}
+                    <section className="py-10 bg-[#FAF8F5] border-b border-slate-200/80">
+                        <div className="container mx-auto px-6 max-w-6xl">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+                                    <div className="text-xs font-bold uppercase tracking-wider text-[#B88622] mb-1">Climat local</div>
+                                    <div className="text-base font-bold text-[#1F2D3D] leading-snug">{moroccoProfile.climateSummary.zoneLabel}</div>
+                                    <div className="text-xs text-slate-500 mt-1">Région {moroccoProfile.region}</div>
+                                </div>
+                                <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+                                    <div className="text-xs font-bold uppercase tracking-wider text-[#B88622] mb-1">Amplitudes thermiques</div>
+                                    <div className="text-base font-bold text-[#1F2D3D] leading-snug">
+                                        Été {moroccoProfile.climateSummary.summerPeak} • Hiver {moroccoProfile.climateSummary.winterLow}
                                     </div>
-                                    <span className="hidden md:inline-block py-1 px-3 rounded-full bg-white/20 backdrop-blur-md text-xs border border-white/30">
-                                        Vision 2030
-                                    </span>
+                                    <div className="text-xs text-slate-500 mt-1">Dimensionnement réversible</div>
                                 </div>
-                            </div>
-                        )}
-
-                        {/* 3 STATS CLÉS */}
-                        <div className="grid md:grid-cols-3 gap-6 mb-16">
-                            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
-                                <div className="w-12 h-12 rounded-xl bg-[#D59B2B]/10 text-[#D59B2B] flex items-center justify-center mb-4">
-                                    <TrendingUp className="w-6 h-6" />
+                                <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+                                    <div className="text-xs font-bold uppercase tracking-wider text-[#B88622] mb-1">Contrainte terrain</div>
+                                    <div className="text-base font-bold text-[#1F2D3D] leading-snug">{moroccoProfile.climateSummary.mainConstraint}</div>
+                                    <div className="text-xs text-slate-500 mt-1">Protection & entretien adaptés</div>
                                 </div>
-                                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Dynamisme Économique</div>
-                                <div className="text-xl font-bold !text-white text-white mb-2">{moroccoProfile?.stats.visitorsOrBiz || "Hub Économique & Mondial 2030"}</div>
-                                <p className="text-sm text-slate-400">Croissance soutenue des investissements dans l'hôtellerie, les parcs d'affaires et les infrastructures d'accueil.</p>
-                            </div>
-
-                            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
-                                <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-4">
-                                    <Zap className="w-6 h-6" />
-                                </div>
-                                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Efficacité Énergétique</div>
-                                <div className="text-xl font-bold !text-white text-white mb-2">{moroccoProfile?.stats.energySavingTarget || "Jusqu'à -45% Électricité (Inverter T3)"}</div>
-                                <p className="text-sm text-slate-400">Compresseurs inverter modulants pour amortir les coûts énergétiques sur le réseau de distribution.</p>
-                            </div>
-
-                            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
-                                <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center mb-4">
-                                    <Fan className="w-6 h-6" />
-                                </div>
-                                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Technologie Préconisée</div>
-                                <div className="text-xl font-bold !text-white text-white mb-2">{moroccoProfile?.stats.keyTech || "Gainable Silencieux & VRV Multizone"}</div>
-                                <p className="text-sm text-slate-400">Régulation pièce par pièce Airzone et diffusion sans nuisance sonore (&lt; 21 dB).</p>
-                            </div>
-                        </div>
-
-                        {/* BOX DIRECTIVES AMPF & FLUIDES FRIGORIGÈNES (KIGALI) */}
-                        <div className="bg-gradient-to-r from-emerald-950/40 to-slate-900 border border-emerald-500/30 rounded-3xl p-8 md:p-10 mb-16 relative overflow-hidden">
-                            <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
-                            <div className="flex flex-col md:flex-row gap-6 items-start">
-                                <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0 border border-emerald-500/30">
-                                    <ShieldAlert className="w-8 h-8" />
-                                </div>
-                                <div className="space-y-4 flex-1">
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <h3 className="text-2xl font-bold !text-white text-white font-montserrat">
-                                            Réglementation CVC, Recommandations AMPF & Amendement de Kigali
-                                        </h3>
-                                        <span className="py-1 px-3 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30">
-                                            Normes Marocaines
-                                        </span>
-                                    </div>
-                                    <p className="text-slate-300 leading-relaxed">
-                                        {moroccoProfile?.refrigerantAdvice || "Dans le cadre de l'Amendement de Kigali ratifié par le Royaume du Maroc et des orientations techniques de l'AMPF (Association Marocaine des Professionnels du Froid), les installations professionnelles et résidentielles amorcent le basculement définitif du fluide R410A vers le R32 et les fluides naturels (R290, CO2 transcritique). Pour résister aux canicules estivales dépassant +48°C, nos frigoristes préconisent des compresseurs tropicalisés (classe T3 jusqu'à +52°C) avec échangeurs traités anti-corrosion, couplés à des variateurs de fréquence Inverter limitant les pointes d'intensité sur le réseau électrique."}
-                                    </p>
-                                    <div className="pt-2 flex flex-wrap gap-4 text-xs text-slate-400">
-                                        <span className="flex items-center gap-1.5"><CheckCircle className="w-4 h-4 text-emerald-400" /> Respect du Protocole de Montréal & Kigali</span>
-                                        <span className="flex items-center gap-1.5"><CheckCircle className="w-4 h-4 text-emerald-400" /> Partenariat Professionnel AMPF (ampf.ma)</span>
-                                        <span className="flex items-center gap-1.5"><CheckCircle className="w-4 h-4 text-emerald-400" /> Compresseurs Tropicalisés T3 (+52°C)</span>
+                                <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+                                    <div className="text-xs font-bold uppercase tracking-wider text-[#B88622] mb-1">Budget Gainable indicatif</div>
+                                    <div className="text-base font-bold text-[#1F2D3D] leading-snug">{priceMinStr} - {priceMaxStr} {currency}</div>
+                                    <div className="text-xs text-slate-500 mt-1">
+                                        {totalDeptExperts > 0 ? `${totalDeptExperts} entreprise(s) CVC sur le secteur` : "Devis direct sans commission"}
                                     </div>
                                 </div>
                             </div>
                         </div>
+                    </section>
 
-                        {/* GRANDS PROJETS STRUCTURANTS (SI DISPONIBLE) */}
-                        {moroccoProfile?.keyProjects && moroccoProfile.keyProjects.length > 0 && (
-                            <div className="mb-16">
-                                <h3 className="text-2xl font-bold !text-white text-white mb-8 text-center font-montserrat flex items-center justify-center gap-3">
-                                    <Building2 className="w-7 h-7 text-[#D59B2B]" />
-                                    Grands Chantiers & Infrastructures Régionales à {city.name}
-                                </h3>
-                                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    {moroccoProfile.keyProjects.map((project, pIdx) => (
-                                        <div key={pIdx} className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-[#D59B2B]/40 transition-colors">
-                                            <div className="w-2 h-2 rounded-full bg-[#D59B2B] mb-3"></div>
-                                            <div className="font-semibold !text-white text-white text-sm leading-snug">{project}</div>
+                    {/* DOSSIER ÉDITORIAL COMPLET DE LA VILLE (100% UNIQUE, HUMAIN & ANCRÉ LOCALEMENT) */}
+                    <section className="py-16 bg-white">
+                        <div className="container mx-auto px-6 max-w-6xl">
+                            <div className="grid lg:grid-cols-12 gap-12 items-start">
+                                <article className="lg:col-span-8 space-y-14">
+                                    {/* 1. HISTOIRE, URBANISME & ARCHITECTURE DE LA VILLE */}
+                                    <div className="space-y-4">
+                                        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B88622] bg-[#FFF8ED] border border-[#D59B2B]/30 px-3 py-1 rounded-full">
+                                            <Building2 className="w-3.5 h-3.5 text-[#D59B2B]" />
+                                            Identité urbaine & architecture à {city.name}
                                         </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+                                        <h2 className="text-2xl md:text-3xl font-bold text-[#1F2D3D] font-montserrat leading-snug">
+                                            {moroccoProfile.historyTitle}
+                                        </h2>
+                                        <div className="space-y-4 text-slate-700 leading-relaxed text-base md:text-lg">
+                                            {moroccoProfile.historyParagraphs.map((paragraph, idx) => (
+                                                <p key={idx}>{paragraph}</p>
+                                            ))}
+                                        </div>
+                                    </div>
 
-                        {/* 4 APPLICATIONS MÉTIERS CLIMATISATION AU MAROC */}
-                        <div>
-                            <h3 className="text-2xl font-bold !text-white text-white mb-8 text-center font-montserrat">
-                                Solutions de Climatisation Adaptées à Chaque Secteur à {city.name}
-                            </h3>
-                            <div className="grid md:grid-cols-4 gap-6">
-                                <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Bureaux & Tertiaire</h4>
-                                    <p className="text-sm text-slate-300 leading-relaxed">
-                                        Systèmes VRV / DRV 3 tubes à récupération d'énergie pour open spaces, call centers et sièges d'entreprises. Régulation zone par zone et filtration médicale.
-                                    </p>
+                                    {city.slug === 'casablanca' && (
+                                        <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-lg relative h-64 md:h-80">
+                                            <Image
+                                                src="/images/casablanca-business-hassan2.jpg"
+                                                alt="Casablanca, littoral atlantique et quartiers tertiaires"
+                                                fill
+                                                className="object-cover"
+                                            />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+                                            <div className="absolute bottom-4 left-5 right-5 text-white">
+                                                <div className="text-xs uppercase tracking-wider text-[#D59B2B] font-bold">Casablanca • Front Atlantique & Pôles Tertiaires</div>
+                                                <div className="text-base md:text-lg font-bold !text-white">Intégration CVC en immeubles vitrés, villas côtières et équipements publics</div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* 2. CLIMAT LOCAL, IMPORTANCE DE LA CLIMATISATION & BUDGET EN DIRHAMS */}
+                                    <div className="space-y-5 pt-4 border-t border-slate-100">
+                                        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B88622] bg-[#FFF8ED] border border-[#D59B2B]/30 px-3 py-1 rounded-full">
+                                            <Snowflake className="w-3.5 h-3.5 text-[#D59B2B]" />
+                                            Climat & dimensionnement thermique
+                                        </div>
+                                        <h2 className="text-2xl md:text-3xl font-bold text-[#1F2D3D] font-montserrat leading-snug">
+                                            {moroccoProfile.climateTitle}
+                                        </h2>
+                                        <div className="space-y-4 text-slate-700 leading-relaxed text-base md:text-lg">
+                                            {moroccoProfile.climateParagraphs.map((paragraph, idx) => (
+                                                <p key={idx}>{paragraph}</p>
+                                            ))}
+                                        </div>
+
+                                        <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-xs bg-white mt-6">
+                                            <table className="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr className="bg-slate-50 text-slate-700 uppercase text-xs font-bold border-b border-slate-200">
+                                                        <th className="p-4">Configuration à {city.name}</th>
+                                                        <th className="p-4">Usage courant</th>
+                                                        <th className="p-4 text-right">Budget indicatif (pose incluse)</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100 text-slate-600 text-sm">
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Mono-split Inverter R32</td>
+                                                        <td className="p-4">20 à 45 m² (chambre, bureau, commerce)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#B88622]">{priceMonoMin.toLocaleString('fr-FR')} {currency} - {priceMonoMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Multi-split Réversible (2 à 4 unités)</td>
+                                                        <td className="p-4">60 à 95 m² (appartement familial, cabinet)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#B88622]">{priceMultiMin.toLocaleString('fr-FR')} {currency} - {priceMultiMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Climatisation Gainable Encastrée</td>
+                                                        <td className="p-4">90 à 130 m² (faux-plafond discret, salon & suites)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#B88622]">{priceGainableMin.toLocaleString('fr-FR')} {currency} - {priceGainableMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Gainable Multizone Airzone / Mini-VRV</td>
+                                                        <td className="p-4">120 à 200 m²+ (villa, riad, hôtel, plateau tertiaire)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#B88622]">{priceAirzoneMin.toLocaleString('fr-FR')} {currency} - {priceAirzoneMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    {/* 3. ESSOR ÉCONOMIQUE, TOURISME, INFRASTRUCTURES & COUPE DU MONDE 2030 */}
+                                    <div className="space-y-5 pt-4 border-t border-slate-100">
+                                        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B88622] bg-[#FFF8ED] border border-[#D59B2B]/30 px-3 py-1 rounded-full">
+                                            <TrendingUp className="w-3.5 h-3.5 text-[#D59B2B]" />
+                                            Tourisme, infrastructures & horizon Mondial 2030
+                                        </div>
+                                        <h2 className="text-2xl md:text-3xl font-bold text-[#1F2D3D] font-montserrat leading-snug">
+                                            {moroccoProfile.economy2030Title}
+                                        </h2>
+                                        <div className="space-y-4 text-slate-700 leading-relaxed text-base md:text-lg">
+                                            {moroccoProfile.economy2030Paragraphs.map((paragraph, idx) => (
+                                                <p key={idx}>{paragraph}</p>
+                                            ))}
+                                        </div>
+
+                                        {moroccoProfile.keyProjects.length > 0 && (
+                                            <div className="bg-[#FAF8F5] border border-slate-200/80 rounded-2xl p-6 mt-4">
+                                                <h3 className="text-base font-bold text-[#1F2D3D] mb-4 flex items-center gap-2">
+                                                    <Award className="w-5 h-5 text-[#D59B2B]" />
+                                                    Axes d&apos;aménagement et projets structurants autour de {city.name}
+                                                </h3>
+                                                <div className="grid sm:grid-cols-2 gap-3">
+                                                    {moroccoProfile.keyProjects.map((project, pIdx) => (
+                                                        <div key={pIdx} className="bg-white border border-slate-200/70 rounded-xl p-3.5 flex items-start gap-3">
+                                                            <span className="w-2 h-2 rounded-full bg-[#D59B2B] mt-2 shrink-0" />
+                                                            <span className="text-sm font-medium text-slate-800 leading-snug">{project}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* 4. CONSEILS D'ENTRETIEN & MAINTENANCE CVC ADAPTÉS À LA VILLE */}
+                                    <div className="space-y-5 pt-4 border-t border-slate-100">
+                                        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B88622] bg-[#FFF8ED] border border-[#D59B2B]/30 px-3 py-1 rounded-full">
+                                            <Wrench className="w-3.5 h-3.5 text-[#D59B2B]" />
+                                            Entretien & longévité des installations
+                                        </div>
+                                        <h2 className="text-2xl md:text-3xl font-bold text-[#1F2D3D] font-montserrat leading-snug">
+                                            {moroccoProfile.maintenanceTitle}
+                                        </h2>
+                                        <p className="text-slate-700 leading-relaxed text-base md:text-lg">
+                                            {moroccoProfile.maintenanceIntro}
+                                        </p>
+
+                                        <div className="grid sm:grid-cols-2 gap-4">
+                                            {moroccoProfile.maintenanceChecklist.map((tip, idx) => (
+                                                <div key={idx} className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 flex items-start gap-3.5">
+                                                    <div className="w-7 h-7 rounded-full bg-[#1F2D3D] text-[#D59B2B] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                                                        {idx + 1}
+                                                    </div>
+                                                    <p className="text-sm text-slate-700 leading-relaxed">{tip}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 flex items-start gap-3.5">
+                                            <Info className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                                            <div className="text-sm text-emerald-950 leading-relaxed">
+                                                <strong className="font-bold block mb-1">Fluides frigorigènes & efficacité énergétique (RTCM / AMPF)</strong>
+                                                {moroccoProfile.refrigerantAdvice}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* 5. POURQUOI DES EXPERTS CVC SPÉCIALISÉS & LE RÔLE DE GAINABLE.MA */}
+                                    <div className="bg-[#1F2D3D] text-white rounded-3xl p-8 md:p-10 space-y-5 shadow-lg">
+                                        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#D59B2B] bg-white/10 border border-white/15 px-3 py-1 rounded-full">
+                                            <ShieldCheck className="w-4 h-4 text-[#D59B2B]" />
+                                            Réseau d&apos;experts CVC vérifiés au Maroc
+                                        </div>
+                                        <h2 className="text-2xl md:text-3xl font-bold !text-white font-montserrat leading-snug">
+                                            {moroccoProfile.gainableTitle}
+                                        </h2>
+                                        <div className="space-y-4 text-slate-200 leading-relaxed text-base">
+                                            {moroccoProfile.gainableParagraphs.map((paragraph, idx) => (
+                                                <p key={idx}>{paragraph}</p>
+                                            ))}
+                                        </div>
+                                        <div className="pt-3 flex flex-wrap gap-3">
+                                            <Button asChild className="bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold h-11 px-6 rounded-xl">
+                                                <a href="#devis-ville">Demander une étude gratuite à {city.name}</a>
+                                            </Button>
+                                            <Button asChild variant="outline" className="bg-transparent border-white/30 text-white hover:bg-white hover:text-[#1F2D3D] font-semibold h-11 px-6 rounded-xl">
+                                                <Link href="/bureau-etude">Consulter les bureaux d&apos;études CVC</Link>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </article>
+
+                                {/* SIDEBAR TECHNIQUE & MISE EN RELATION DIRECTE */}
+                                <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+                                    <div className="bg-[#FAF8F5] p-7 rounded-3xl border border-slate-200/90 space-y-5">
+                                        <h3 className="text-lg font-bold text-[#1F2D3D] font-montserrat">
+                                            Repères CVC • {city.name}
+                                        </h3>
+                                        <div className="space-y-4 text-sm">
+                                            <div className="pb-3 border-b border-slate-200/70">
+                                                <div className="text-xs text-slate-500 uppercase font-semibold">Vocation locale</div>
+                                                <div className="font-bold text-[#1F2D3D] mt-0.5">{moroccoProfile.stats.visitorsOrBiz}</div>
+                                            </div>
+                                            <div className="pb-3 border-b border-slate-200/70">
+                                                <div className="text-xs text-slate-500 uppercase font-semibold">Systèmes recommandés</div>
+                                                <div className="font-bold text-[#1F2D3D] mt-0.5">{moroccoProfile.stats.keyTech}</div>
+                                            </div>
+                                            <div className="pb-3 border-b border-slate-200/70">
+                                                <div className="text-xs text-slate-500 uppercase font-semibold">Objectif sobriété</div>
+                                                <div className="font-bold text-emerald-700 mt-0.5">{moroccoProfile.stats.energySavingTarget}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-xs text-slate-500 uppercase font-semibold">Cadre technique</div>
+                                                <div className="font-medium text-slate-700 mt-0.5">Norme RTCM (AMEE) & bonnes pratiques AMPF</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white p-7 rounded-3xl shadow-lg border border-slate-200/80 relative overflow-hidden">
+                                        <h3 className="text-xl font-bold text-[#1F2D3D] mb-6 font-montserrat">
+                                            Votre projet CVC à {city.name} en direct
+                                        </h3>
+                                        <ul className="space-y-5">
+                                            <li className="flex gap-3.5">
+                                                <div className="w-7 h-7 rounded-full bg-[#1F2D3D] text-white text-xs flex items-center justify-center font-bold shrink-0">1</div>
+                                                <div>
+                                                    <h4 className="font-bold text-sm text-[#1F2D3D]">Qualification du besoin</h4>
+                                                    <p className="text-xs text-slate-500 mt-0.5">Villa, riad, hôtel, commerce ou plateau de bureaux à {city.name}.</p>
+                                                </div>
+                                            </li>
+                                            <li className="flex gap-3.5">
+                                                <div className="w-7 h-7 rounded-full bg-[#1F2D3D] text-white text-xs flex items-center justify-center font-bold shrink-0">2</div>
+                                                <div>
+                                                    <h4 className="font-bold text-sm text-[#1F2D3D]">Entreprises CVC vérifiées</h4>
+                                                    <p className="text-xs text-slate-500 mt-0.5">Contact direct avec des frigoristes et bureaux d&apos;études contrôlés (ICE & références).</p>
+                                                </div>
+                                            </li>
+                                            <li className="flex gap-3.5">
+                                                <div className="w-7 h-7 rounded-full bg-[#1F2D3D] text-white text-xs flex items-center justify-center font-bold shrink-0">3</div>
+                                                <div>
+                                                    <h4 className="font-bold text-sm text-[#1F2D3D]">0 % de commission</h4>
+                                                    <p className="text-xs text-slate-500 mt-0.5">Devis chiffrés en Dirhams (MAD) sans intermédiaire sur vos travaux.</p>
+                                                </div>
+                                            </li>
+                                        </ul>
+                                        <div className="mt-7 pt-5 border-t border-slate-100 space-y-2.5">
+                                            <a href="#devis-ville" className="block">
+                                                <Button className="w-full bg-[#D59B2B] hover:bg-[#b88622] text-white font-bold h-11 rounded-xl">
+                                                    Recevoir un devis en MAD
+                                                </Button>
+                                            </a>
+                                            <Link href="/" className="block">
+                                                <Button variant="outline" className="w-full border-slate-300 text-[#1F2D3D] hover:bg-slate-50 font-semibold h-11 rounded-xl">
+                                                    Explorer la carte Gainable.ma
+                                                </Button>
+                                            </Link>
+                                        </div>
+                                    </div>
+                                </aside>
+                            </div>
+                        </div>
+                    </section>
+                </>
+            ) : (
+                <>
+                    <section className="py-16 bg-slate-900 text-white overflow-hidden relative">
+                        <div className="container mx-auto px-6 relative z-10">
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 text-center">
+                                <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
+                                    <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">{totalDeptExperts > 0 ? totalDeptExperts : "Ouvert"}</div>
+                                    <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">{totalDeptExperts > 0 ? "Installateurs à proximité" : "Secteur ouvert aux pros"}</div>
                                 </div>
-                                <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Hôtellerie & Riads</h4>
-                                    <p className="text-sm text-slate-300 leading-relaxed">
-                                        Climatisation gainable ultra-silencieuse (&lt; 21 dB) conçue pour les suites hôtelières, maisons d'hôtes et résidences de standing sans altérer le cachet architectural.
-                                    </p>
+                                <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
+                                    <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">{priceMinStr} {currency}</div>
+                                    <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">Prix estimé (Min)</div>
                                 </div>
-                                <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Villas & Résidentiel</h4>
-                                    <p className="text-sm text-slate-300 leading-relaxed">
-                                        Climatisation invisible gainable Airzone : diffusion discrète par grilles linéaires et contrôle thermique indépendant depuis smartphone ou domotique.
-                                    </p>
+                                <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
+                                    <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">48h</div>
+                                    <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">Délai moyen</div>
                                 </div>
-                                <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
-                                    <h4 className="font-bold !text-[#D59B2B] text-lg mb-2">Froid Commercial</h4>
-                                    <p className="text-sm text-slate-300 leading-relaxed">
-                                        Chambres froides positives et négatives, vitrines réfrigérées et tunnels de surgélation conformes aux normes d'hygiène ONSSA pour l'agro-alimentaire.
-                                    </p>
+                                <div className="p-4 md:p-6 bg-white/5 rounded-2xl backdrop-blur-sm border border-white/10">
+                                    <div className="text-3xl md:text-4xl font-extrabold text-[#D59B2B] mb-2">{city.priceIndex > 1.1 ? 'Forte' : 'Stable'}</div>
+                                    <div className="text-[10px] md:text-sm text-slate-300 font-medium uppercase tracking-wider">Demande Locale</div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </section>
+                    </section>
+
+                    {/* UNIQUE SEO CONTENU SPINTAXÉ ET ENRICHI (FR / CH / BE / DOM-TOM) */}
+                    <section className="py-16">
+                        <div className="container mx-auto px-6 max-w-5xl">
+                            <div className="grid md:grid-cols-3 gap-12 items-start">
+                                <div className="md:col-span-2 space-y-12">
+                                    {/* SECTION 1: INSTALLATEUR */}
+                                    <div className="space-y-4">
+                                        <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
+                                            <Wrench className="w-8 h-8 text-[#D59B2B]" />
+                                            Installateur de climatisation à {city.name} : Trouver un pro qualifié
+                                        </h2>
+                                        <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentInstaller }} />
+                                    </div>
+
+                                    {/* SECTION 2: PRIX COMPARATIF */}
+                                    <div className="space-y-4">
+                                        <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
+                                            <Euro className="w-8 h-8 text-[#D59B2B]" />
+                                            Tarif & Prix climatisation à {city.name} : Grille comparative
+                                        </h2>
+                                        <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentPricing }} />
+                                        
+                                        {/* HTML Pricing Table */}
+                                        <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm bg-white mt-6">
+                                            <table className="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr className="bg-slate-50 text-slate-700 uppercase text-xs font-bold border-b border-slate-200">
+                                                        <th className="p-4">Type de climatiseur</th>
+                                                        <th className="p-4">Surface conseillée</th>
+                                                        <th className="p-4 text-right">Budget estimé (Pose incluse)</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100 text-slate-600 text-sm">
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Climatiseur Mono-split</td>
+                                                        <td className="p-4">20m² - 50m² (chambre, salon)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceMonoMin.toLocaleString('fr-FR')} {currency} - {priceMonoMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Climatiseur Multi-split</td>
+                                                        <td className="p-4">60m² - 90m² (2 à 4 pièces)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceMultiMin.toLocaleString('fr-FR')} {currency} - {priceMultiMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Clim Gainable Standard</td>
+                                                        <td className="p-4">80m² - 120m² (invisible)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceGainableMin.toLocaleString('fr-FR')} {currency} - {priceGainableMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="p-4 font-bold text-slate-800">Clim Gainable Premium (Régulation Airzone)</td>
+                                                        <td className="p-4">100m² - 150m² (pièce par pièce)</td>
+                                                        <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceAirzoneMin.toLocaleString('fr-FR')} {currency} - {priceAirzoneMax.toLocaleString('fr-FR')} {currency}</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    {/* SECTION 3: POMPE A CHALEUR / INVERTER */}
+                                    <div className="space-y-4">
+                                        <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
+                                            <Timer className="w-8 h-8 text-[#D59B2B]" />
+                                            {isTropical
+                                                ? `Climatisation Inverter & Déshumidification à ${city.name}`
+                                                : `Pompe à chaleur réversible à ${city.name} : Confort & Économies d'énergie`}
+                                        </h2>
+                                        <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentPac }} />
+                                    </div>
+
+                                    {/* SECTION 4: GAINABLE */}
+                                    <div className="space-y-4">
+                                        <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
+                                            <ShieldCheck className="w-8 h-8 text-[#D59B2B]" />
+                                            Climatisation gainable à {city.name} : La solution intégrée invisible
+                                        </h2>
+                                        <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentGainable }} />
+                                    </div>
+                                </div>
+
+                                {/* SIDEBAR */}
+                                <div className="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 relative overflow-hidden sticky top-24">
+                                    <div className="absolute top-0 right-0 w-32 h-32 bg-[#D59B2B]/5 rounded-bl-full"></div>
+                                    <h3 className="text-2xl font-bold text-[#1F2D3D] mb-8 font-montserrat">Comment trouver le bon installateur à {city.name} ?</h3>
+                                    <ul className="space-y-6">
+                                        <li className="flex gap-4">
+                                            <div className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center font-bold flex-shrink-0">1</div>
+                                            <div><h4 className="font-bold text-[#1F2D3D]">Décrivez votre projet</h4><p className="text-sm text-slate-500">Remplissez notre formulaire en 1 minute.</p></div>
+                                        </li>
+                                        <li className="flex gap-4">
+                                            <div className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center font-bold flex-shrink-0">2</div>
+                                            <div><h4 className="font-bold text-[#1F2D3D]">Comparaison locale</h4><p className="text-sm text-slate-500">Nous cherchons les experts intervenant à {city.name}.</p></div>
+                                        </li>
+                                        <li className="flex gap-4">
+                                            <div className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center font-bold flex-shrink-0">3</div>
+                                            <div><h4 className="font-bold text-[#1F2D3D]">Recevez vos devis</h4><p className="text-sm text-slate-500">Gratuitement. Comparez et choisissez.</p></div>
+                                        </li>
+                                    </ul>
+                                    <div className="mt-8 pt-6 border-t border-slate-100 text-center">
+                                        <Link href="/trouver-installateur">
+                                            <Button className="w-full bg-[#1F2D3D] hover:bg-[#2c3e50] text-white font-bold h-12 rounded-xl">Voir les experts disponibles</Button>
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </>
             )}
-
-            {/* UNIQUE SEO CONTENU SPINTAXÉ ET ENRICHI */}
-            <section className="py-16">
-                <div className="container mx-auto px-6 max-w-5xl">
-                    <div className="grid md:grid-cols-3 gap-12 items-start">
-                        <div className="md:col-span-2 space-y-12">
-                            {/* SECTION 1: INSTALLATEUR */}
-                            <div className="space-y-4">
-                                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
-                                    <Wrench className="w-8 h-8 text-[#D59B2B]" />
-                                    Installateur de climatisation à {city.name} : Trouver un pro qualifié
-                                </h2>
-                                <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentInstaller }} />
-                            </div>
-
-                            {/* SECTION 2: PRIX COMPARATIF */}
-                            <div className="space-y-4">
-                                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
-                                    {isMorocco ? <TrendingUp className="w-8 h-8 text-[#D59B2B]" /> : <Euro className="w-8 h-8 text-[#D59B2B]" />}
-                                    Tarif & Prix climatisation à {city.name} : Grille comparative
-                                </h2>
-                                <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentPricing }} />
-                                
-                                {/* HTML Pricing Table */}
-                                <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm bg-white mt-6">
-                                    <table className="w-full text-left border-collapse">
-                                        <thead>
-                                            <tr className="bg-slate-50 text-slate-700 uppercase text-xs font-bold border-b border-slate-200">
-                                                <th className="p-4">Type de climatiseur</th>
-                                                <th className="p-4">Surface conseillée</th>
-                                                <th className="p-4 text-right">Budget estimé (Pose incluse)</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-100 text-slate-600 text-sm">
-                                            <tr>
-                                                <td className="p-4 font-bold text-slate-800">Climatiseur Mono-split</td>
-                                                <td className="p-4">20m² - 50m² (chambre, salon)</td>
-                                                <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceMonoMin.toLocaleString('fr-FR')} {currency} - {priceMonoMax.toLocaleString('fr-FR')} {currency}</td>
-                                            </tr>
-                                            <tr>
-                                                <td className="p-4 font-bold text-slate-800">Climatiseur Multi-split</td>
-                                                <td className="p-4">60m² - 90m² (2 à 4 pièces)</td>
-                                                <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceMultiMin.toLocaleString('fr-FR')} {currency} - {priceMultiMax.toLocaleString('fr-FR')} {currency}</td>
-                                            </tr>
-                                            <tr>
-                                                <td className="p-4 font-bold text-slate-800">Clim Gainable Standard</td>
-                                                <td className="p-4">80m² - 120m² (invisible)</td>
-                                                <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceGainableMin.toLocaleString('fr-FR')} {currency} - {priceGainableMax.toLocaleString('fr-FR')} {currency}</td>
-                                            </tr>
-                                            <tr>
-                                                <td className="p-4 font-bold text-slate-800">Clim Gainable Premium (Régulation Airzone)</td>
-                                                <td className="p-4">100m² - 150m² (pièce par pièce)</td>
-                                                <td className="p-4 text-right font-semibold text-[#D59B2B]">{priceAirzoneMin.toLocaleString('fr-FR')} {currency} - {priceAirzoneMax.toLocaleString('fr-FR')} {currency}</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-
-                            {/* SECTION 3: POMPE A CHALEUR / INVERTER */}
-                            <div className="space-y-4">
-                                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
-                                    <Timer className="w-8 h-8 text-[#D59B2B]" />
-                                    {isTropical
-                                        ? `Climatisation Inverter & Déshumidification à ${city.name}`
-                                        : `Pompe à chaleur réversible à ${city.name} : Confort & Économies d'énergie`}
-                                </h2>
-                                <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentPac }} />
-                            </div>
-
-                            {/* SECTION 4: GAINABLE */}
-                            <div className="space-y-4">
-                                <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4 flex items-center gap-2 font-montserrat">
-                                    <ShieldCheck className="w-8 h-8 text-[#D59B2B]" />
-                                    Climatisation gainable à {city.name} : La solution intégrée invisible
-                                </h2>
-                                <p className="text-slate-600 leading-relaxed text-lg" dangerouslySetInnerHTML={{ __html: contentGainable }} />
-                            </div>
-                        </div>
-
-                        {/* SIDEBAR */}
-                        <div className="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 relative overflow-hidden sticky top-24">
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-[#D59B2B]/5 rounded-bl-full"></div>
-                            <h3 className="text-2xl font-bold text-[#1F2D3D] mb-8 font-montserrat">Comment trouver le bon installateur à {city.name} ?</h3>
-                            <ul className="space-y-6">
-                                <li className="flex gap-4">
-                                    <div className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center font-bold flex-shrink-0">1</div>
-                                    <div><h4 className="font-bold text-[#1F2D3D]">Décrivez votre projet</h4><p className="text-sm text-slate-500">Remplissez notre formulaire en 1 minute.</p></div>
-                                </li>
-                                <li className="flex gap-4">
-                                    <div className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center font-bold flex-shrink-0">2</div>
-                                    <div><h4 className="font-bold text-[#1F2D3D]">Comparaison locale</h4><p className="text-sm text-slate-500">Nous cherchons les experts intervenant à {city.name}.</p></div>
-                                </li>
-                                <li className="flex gap-4">
-                                    <div className="w-8 h-8 rounded-full bg-[#1F2D3D] text-white flex items-center justify-center font-bold flex-shrink-0">3</div>
-                                    <div><h4 className="font-bold text-[#1F2D3D]">Recevez vos devis</h4><p className="text-sm text-slate-500">Gratuitement. Comparez et choisissez.</p></div>
-                                </li>
-                            </ul>
-                            <div className="mt-8 pt-6 border-t border-slate-100 text-center">
-                                <Link href="/trouver-installateur">
-                                    <Button className="w-full bg-[#1F2D3D] hover:bg-[#2c3e50] text-white font-bold h-12 rounded-xl">Voir les experts disponibles</Button>
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
 
             {relatedArticles.length > 0 && (
                 <section className="py-16 bg-white border-t border-slate-100">
