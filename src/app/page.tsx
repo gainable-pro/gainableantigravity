@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ItemListJsonLd } from '@/components/seo/JsonLd';
 import { HomeFaqAccordion } from '@/components/features/home-faq-accordion';
 import { resolveGainableBrand } from '@/lib/seo-directory';
+import { getCountryMapView, normalizeExpertCountryIso } from '@/lib/geo-sort';
 
 async function getRequestBrand() {
     try {
@@ -121,17 +122,45 @@ const FRANCE_FEATURED_CITIES = [
     { slug: 'montpellier', label: 'Montpellier' },
 ];
 
-export default async function SearchPage() {
-    const brand = await getRequestBrand();
+export default async function SearchPage({
+    searchParams,
+}: {
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+    const resolvedParams = searchParams ? await searchParams : {};
+    const h = await headers();
+    const host = h.get('x-forwarded-host') || h.get('host') || '';
+    const brand = resolveGainableBrand(host);
     const isMaroc = brand.country === 'MA';
 
-    const initialView = isMaroc
-        ? { center: [31.7917, -7.0926], zoom: 6 }
-        : { center: [46.603354, 1.888334], zoom: 6 };
+    const testCountryParam = typeof resolvedParams.testCountry === 'string' ? resolvedParams.testCountry : '';
+    const rawIpCountry = h.get('x-vercel-ip-country') || h.get('cf-ipcountry') || '';
+    const detectedCountry = testCountryParam
+        ? normalizeExpertCountryIso(testCountryParam)
+        : rawIpCountry
+          ? normalizeExpertCountryIso(rawIpCountry)
+          : isMaroc
+            ? 'MA'
+            : brand.country || 'FR';
+
+    // gainable.ma stays dedicated to Morocco unless explicit testCountry is passed; gainable.fr follows visitor IP country
+    const effectiveIpCountry = isMaroc && !testCountryParam ? 'MA' : detectedCountry;
+
+    const testLat = typeof resolvedParams.testLat === 'string' ? parseFloat(resolvedParams.testLat) : undefined;
+    const testLng = typeof resolvedParams.testLng === 'string' ? parseFloat(resolvedParams.testLng) : undefined;
+    const hdrLat = h.get('x-vercel-ip-latitude') ? parseFloat(h.get('x-vercel-ip-latitude')!) : undefined;
+    const hdrLng = h.get('x-vercel-ip-longitude') ? parseFloat(h.get('x-vercel-ip-longitude')!) : undefined;
+    const useIpCoords = Boolean(testLat && testLng) || !isMaroc || detectedCountry === 'MA';
+    const ipLat = useIpCoords ? (Number.isFinite(testLat) ? testLat : hdrLat) : undefined;
+    const ipLng = useIpCoords ? (Number.isFinite(testLng) ? testLng : hdrLng) : undefined;
+
+    const initialView = getCountryMapView(effectiveIpCountry);
 
     const allExperts = await getExperts({
         types: isMaroc ? ['societe', 'bureau'] : ['societe', 'bureau', 'diag'],
-        ipCountry: isMaroc ? 'MA' : 'FR',
+        ipCountry: effectiveIpCountry,
+        ipLat: Number.isFinite(ipLat) ? ipLat : undefined,
+        ipLng: Number.isFinite(ipLng) ? ipLng : undefined,
     });
 
     const domainFilteredExperts = isMaroc

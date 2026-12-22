@@ -6,6 +6,7 @@ import L from "leaflet";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { LocateFixed, Loader2, MapPin, ShieldCheck, X, ExternalLink } from "lucide-react";
+import { COUNTRY_ISO_MAP_VIEWS, getCountryMapView, normalizeExpertCountryIso } from "@/lib/geo-sort";
 
 function createBrandIcon(size: number, isSelected = false) {
     const finalSize = isSelected ? size + 6 : size;
@@ -69,46 +70,56 @@ function ZoomAndResizeWatcher({
 }
 
 export const COUNTRY_MAP_VIEWS: Record<string, { center: [number, number]; zoom: number }> = {
-    "France": { center: [46.603354, 1.888334], zoom: 6 },
-    "fr": { center: [46.603354, 1.888334], zoom: 6 },
-    "Maroc": { center: [32.8, -6.8], zoom: 6 },
-    "Morocco": { center: [32.8, -6.8], zoom: 6 },
-    "ma": { center: [32.8, -6.8], zoom: 6 },
-    "Suisse": { center: [46.8182, 8.2275], zoom: 7 },
-    "Switzerland": { center: [46.8182, 8.2275], zoom: 7 },
-    "ch": { center: [46.8182, 8.2275], zoom: 7 },
-    "Belgique": { center: [50.5039, 4.4699], zoom: 7 },
-    "Belgium": { center: [50.5039, 4.4699], zoom: 7 },
-    "be": { center: [50.5039, 4.4699], zoom: 7 },
-    "United Kingdom": { center: [54.5, -3.5], zoom: 6 },
-    "gb": { center: [54.5, -3.5], zoom: 6 },
-    "United States": { center: [39.8283, -98.5795], zoom: 4 },
-    "us": { center: [39.8283, -98.5795], zoom: 4 },
-    "Germany": { center: [51.1657, 10.4515], zoom: 6 },
-    "de": { center: [51.1657, 10.4515], zoom: 6 },
-    "Spain": { center: [40.4637, -3.7492], zoom: 6 },
-    "es": { center: [40.4637, -3.7492], zoom: 6 },
-    "Italy": { center: [41.8719, 12.5674], zoom: 6 },
-    "it": { center: [41.8719, 12.5674], zoom: 6 },
-    "Finland": { center: [64.0, 26.0], zoom: 5 },
-    "fi": { center: [64.0, 26.0], zoom: 5 },
-    "Canada": { center: [56.1304, -106.3468], zoom: 4 },
-    "ca": { center: [56.1304, -106.3468], zoom: 4 },
-    "Australia": { center: [-25.2744, 133.7751], zoom: 4 },
-    "au": { center: [-25.2744, 133.7751], zoom: 4 },
-    "Saudi Arabia": { center: [23.8859, 45.0792], zoom: 5 },
-    "sa": { center: [23.8859, 45.0792], zoom: 5 },
-    "United Arab Emirates": { center: [23.4241, 53.8478], zoom: 7 },
-    "ae": { center: [23.4241, 53.8478], zoom: 7 },
-    "Qatar": { center: [25.3548, 51.1839], zoom: 8 },
-    "qa": { center: [25.3548, 51.1839], zoom: 8 },
+    ...COUNTRY_ISO_MAP_VIEWS,
+    "France": COUNTRY_ISO_MAP_VIEWS.FR,
+    "fr": COUNTRY_ISO_MAP_VIEWS.FR,
+    "Maroc": COUNTRY_ISO_MAP_VIEWS.MA,
+    "Morocco": COUNTRY_ISO_MAP_VIEWS.MA,
+    "ma": COUNTRY_ISO_MAP_VIEWS.MA,
+    "Suisse": COUNTRY_ISO_MAP_VIEWS.CH,
+    "Switzerland": COUNTRY_ISO_MAP_VIEWS.CH,
+    "ch": COUNTRY_ISO_MAP_VIEWS.CH,
+    "Belgique": COUNTRY_ISO_MAP_VIEWS.BE,
+    "Belgium": COUNTRY_ISO_MAP_VIEWS.BE,
+    "be": COUNTRY_ISO_MAP_VIEWS.BE,
+    "United Kingdom": COUNTRY_ISO_MAP_VIEWS.GB,
+    "gb": COUNTRY_ISO_MAP_VIEWS.GB,
+    "United States": COUNTRY_ISO_MAP_VIEWS.US,
+    "us": COUNTRY_ISO_MAP_VIEWS.US,
+    "Germany": COUNTRY_ISO_MAP_VIEWS.DE,
+    "de": COUNTRY_ISO_MAP_VIEWS.DE,
+    "Spain": COUNTRY_ISO_MAP_VIEWS.ES,
+    "es": COUNTRY_ISO_MAP_VIEWS.ES,
+    "Italy": COUNTRY_ISO_MAP_VIEWS.IT,
+    "it": COUNTRY_ISO_MAP_VIEWS.IT,
+    "Finland": COUNTRY_ISO_MAP_VIEWS.FI,
+    "fi": COUNTRY_ISO_MAP_VIEWS.FI,
+    "Canada": COUNTRY_ISO_MAP_VIEWS.CA,
+    "ca": COUNTRY_ISO_MAP_VIEWS.CA,
+    "Australia": COUNTRY_ISO_MAP_VIEWS.AU,
+    "au": COUNTRY_ISO_MAP_VIEWS.AU,
+    "Saudi Arabia": COUNTRY_ISO_MAP_VIEWS.SA,
+    "sa": COUNTRY_ISO_MAP_VIEWS.SA,
+    "United Arab Emirates": COUNTRY_ISO_MAP_VIEWS.AE,
+    "ae": COUNTRY_ISO_MAP_VIEWS.AE,
+    "Qatar": COUNTRY_ISO_MAP_VIEWS.QA,
+    "qa": COUNTRY_ISO_MAP_VIEWS.QA,
 };
+
+function resolveExplicitCountryView(countryVal?: string | null) {
+    if (!countryVal || !countryVal.trim()) return undefined;
+    if (COUNTRY_MAP_VIEWS[countryVal]) return COUNTRY_MAP_VIEWS[countryVal];
+    const iso = normalizeExpertCountryIso(countryVal);
+    return COUNTRY_ISO_MAP_VIEWS[iso];
+}
 
 function MapUpdater({
     experts,
     geocodedCoords,
     hasLocationFilter,
-    initialView,
+    targetLat,
+    targetLng,
+    targetZoom,
     searchCoords,
     userCoords,
     countryFilter,
@@ -116,26 +127,33 @@ function MapUpdater({
     experts: any[];
     geocodedCoords: Record<string, [number, number]>;
     hasLocationFilter: boolean;
-    initialView: { center: number[]; zoom: number };
+    targetLat: number;
+    targetLng: number;
+    targetZoom: number;
     searchCoords?: [number, number];
     userCoords?: [number, number] | null;
     countryFilter?: string;
 }) {
     const map = useMap();
+    const searchLat = searchCoords?.[0];
+    const searchLng = searchCoords?.[1];
+    const userLat = userCoords?.[0];
+    const userLng = userCoords?.[1];
+
     useEffect(() => {
-        if (userCoords) {
-            map.flyTo(userCoords, 10, { duration: 0.6 });
+        if (typeof userLat === "number" && typeof userLng === "number") {
+            map.flyTo([userLat, userLng], 10, { duration: 0.6 });
             return;
         }
 
-        if (searchCoords) {
-            map.setView(searchCoords, 10);
+        if (typeof searchLat === "number" && typeof searchLng === "number") {
+            map.setView([searchLat, searchLng], 10);
             return;
         }
 
-        if (countryFilter && COUNTRY_MAP_VIEWS[countryFilter]) {
-            const cv = COUNTRY_MAP_VIEWS[countryFilter];
-            map.setView(cv.center as [number, number], cv.zoom);
+        const explicitCountryView = resolveExplicitCountryView(countryFilter);
+        if (explicitCountryView) {
+            map.setView(explicitCountryView.center, explicitCountryView.zoom);
             return;
         }
 
@@ -156,8 +174,21 @@ function MapUpdater({
             }
         }
 
-        map.setView(initialView.center as [number, number], initialView.zoom);
-    }, [experts, geocodedCoords, map, hasLocationFilter, initialView, searchCoords, userCoords, countryFilter]);
+        map.setView([targetLat, targetLng], targetZoom);
+    }, [
+        map,
+        hasLocationFilter,
+        targetLat,
+        targetLng,
+        targetZoom,
+        searchLat,
+        searchLng,
+        userLat,
+        userLng,
+        countryFilter,
+        hasLocationFilter ? experts : null,
+        hasLocationFilter ? geocodedCoords : null,
+    ]);
     return null;
 }
 
@@ -205,8 +236,11 @@ export default function SearchMap({
         freeQuote: labels?.freeQuote || "Devis gratuit",
     };
 
-    const countryView = countryFilter && COUNTRY_MAP_VIEWS[countryFilter];
-    const defaultView = countryView || initialView || { center: [46.603354, 1.888334], zoom: 6 };
+    const countryView = resolveExplicitCountryView(countryFilter);
+    const fallbackView = initialView
+        ? getCountryMapView(undefined, initialView)
+        : COUNTRY_ISO_MAP_VIEWS.FR;
+    const defaultView = countryView || fallbackView;
     const [zoomLevel, setZoomLevel] = useState<number>(defaultView.zoom);
 
     const markerSize =
@@ -340,7 +374,9 @@ export default function SearchMap({
                     experts={experts}
                     geocodedCoords={geocodedCoords}
                     hasLocationFilter={hasLocationFilter}
-                    initialView={defaultView}
+                    targetLat={defaultView.center[0]}
+                    targetLng={defaultView.center[1]}
+                    targetZoom={defaultView.zoom}
                     searchCoords={searchCoords}
                     userCoords={userCoords}
                     countryFilter={countryFilter}

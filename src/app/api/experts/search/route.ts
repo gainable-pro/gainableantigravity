@@ -9,7 +9,10 @@ export async function GET(request: Request) {
 
     const latStr = request.headers.get("x-vercel-ip-latitude");
     const lngStr = request.headers.get("x-vercel-ip-longitude");
-    const rawIpCountry = request.headers.get("x-vercel-ip-country") || "";
+    const rawIpCountry =
+        request.headers.get("x-vercel-ip-country") ||
+        request.headers.get("cf-ipcountry") ||
+        "";
     const testCountry = searchParams.get("testCountry");
     const testLat = searchParams.get("testLat") ? parseFloat(searchParams.get("testLat")!) : undefined;
     const testLng = searchParams.get("testLng") ? parseFloat(searchParams.get("testLng")!) : undefined;

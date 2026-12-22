@@ -8,7 +8,10 @@ export async function GET(request: Request) {
     const host = (request.headers.get("host") || "").toLowerCase();
     const isMoroccoHost = host.includes("gainable.ma");
 
-    const rawIpCountry = request.headers.get("x-vercel-ip-country") || "";
+    const rawIpCountry =
+        request.headers.get("x-vercel-ip-country") ||
+        request.headers.get("cf-ipcountry") ||
+        "";
     const testCountry = searchParams.get("testCountry");
     const ipCountry = testCountry
         ? normalizeExpertCountryIso(testCountry)

@@ -4,9 +4,68 @@ export function normalizeExpertCountryIso(countryVal?: string | null): string {
     if (raw === "ma" || raw.includes("maroc") || raw.includes("morocco")) return "MA";
     if (raw === "ch" || raw.includes("suisse") || raw.includes("switzerland") || raw.includes("schweiz")) return "CH";
     if (raw === "be" || raw.includes("belgique") || raw.includes("belgium") || raw.includes("belgie")) return "BE";
-    if (raw === "ca" || raw.includes("canada")) return "CA";
+    if (raw === "ca" || raw.includes("canada") || raw.includes("quebec") || raw.includes("québec")) return "CA";
+    if (raw === "gb" || raw === "uk" || raw.includes("united kingdom") || raw.includes("royaume-uni") || raw.includes("england")) return "GB";
+    if (raw === "us" || raw === "usa" || raw.includes("united states") || raw.includes("états-unis") || raw.includes("etats-unis")) return "US";
+    if (raw === "de" || raw.includes("germany") || raw.includes("deutschland") || raw.includes("allemagne")) return "DE";
+    if (raw === "es" || raw.includes("spain") || raw.includes("espagne") || raw.includes("españa") || raw.includes("espana")) return "ES";
+    if (raw === "it" || raw.includes("italy") || raw.includes("italie") || raw.includes("italia")) return "IT";
+    if (raw === "fi" || raw.includes("finland") || raw.includes("finlande") || raw.includes("suomi")) return "FI";
+    if (raw === "au" || raw.includes("australia") || raw.includes("australie")) return "AU";
+    if (raw === "sa" || raw.includes("saudi") || raw.includes("arabie saoudite")) return "SA";
+    if (raw === "ae" || raw === "uae" || raw.includes("emirates") || raw.includes("émirats") || raw.includes("emirats") || raw.includes("dubai")) return "AE";
+    if (raw === "qa" || raw.includes("qatar")) return "QA";
     if (raw === "lu" || raw.includes("luxembourg")) return "LU";
+    if (raw === "pt" || raw.includes("portugal")) return "PT";
+    if (raw === "nl" || raw.includes("netherlands") || raw.includes("pays-bas")) return "NL";
+    if (raw === "at" || raw.includes("austria") || raw.includes("autriche")) return "AT";
     return raw.toUpperCase();
+}
+
+export interface MapViewport {
+    center: [number, number];
+    zoom: number;
+}
+
+export const COUNTRY_ISO_MAP_VIEWS: Record<string, MapViewport> = {
+    FR: { center: [46.603354, 1.888334], zoom: 6 },
+    MA: { center: [32.2, -6.8], zoom: 6 },
+    CH: { center: [46.8182, 8.2275], zoom: 7 },
+    BE: { center: [50.5039, 4.4699], zoom: 7 },
+    GB: { center: [54.2, -2.5], zoom: 6 },
+    US: { center: [39.5, -96.5], zoom: 4 },
+    CA: { center: [50.5, -88.0], zoom: 4 },
+    DE: { center: [51.1657, 10.4515], zoom: 6 },
+    ES: { center: [40.2, -3.7], zoom: 6 },
+    IT: { center: [42.2, 12.5], zoom: 6 },
+    FI: { center: [63.5, 25.8], zoom: 5 },
+    AU: { center: [-26.5, 134.5], zoom: 4 },
+    SA: { center: [24.2, 44.5], zoom: 5 },
+    AE: { center: [24.3, 54.5], zoom: 7 },
+    QA: { center: [25.35, 51.25], zoom: 8 },
+    LU: { center: [49.8153, 6.1296], zoom: 9 },
+    PT: { center: [39.5, -8.0], zoom: 6 },
+    NL: { center: [52.1326, 5.2913], zoom: 7 },
+    AT: { center: [47.5162, 14.5501], zoom: 7 },
+};
+
+export function getCountryMapView(
+    countryOrIso?: string | null,
+    fallback?: { center: number[]; zoom: number }
+): MapViewport {
+    if (countryOrIso && countryOrIso.trim()) {
+        const iso = normalizeExpertCountryIso(countryOrIso);
+        if (COUNTRY_ISO_MAP_VIEWS[iso]) {
+            return COUNTRY_ISO_MAP_VIEWS[iso];
+        }
+    }
+    if (fallback && Array.isArray(fallback.center) && fallback.center.length >= 2) {
+        return {
+            center: [fallback.center[0], fallback.center[1]],
+            zoom: fallback.zoom,
+        };
+    }
+    return COUNTRY_ISO_MAP_VIEWS.FR;
 }
 
 export function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {

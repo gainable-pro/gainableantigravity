@@ -16,7 +16,7 @@ import { NoResultsForm } from "./no-results-form";
 import { useCountry } from "@/components/layout/country-provider";
 import { GAINABLE_MA_I18N } from "@/lib/morocco-i18n";
 import { CountryFlag } from "@/components/ui/country-flag";
-import { sortExpertsByIpGeo, normalizeExpertCountryIso } from "@/lib/geo-sort";
+import { sortExpertsByIpGeo, normalizeExpertCountryIso, getCountryMapView } from "@/lib/geo-sort";
 
 const INTERNATIONAL_COUNTRIES = [
     { value: "France", label: "France", code: "fr" },
@@ -96,16 +96,11 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
 
     const [geoCountry, setGeoCountry] = useState<string | null>(null);
 
-    // Cadrage carte selon le domaine ou le pays de l'IP détecté
-    const effectiveMapCountry = isMaroc ? "MA" : (geoCountry || "FR");
-    const activeView =
-        effectiveMapCountry === "MA"
-            ? { center: [32.8, -6.8], zoom: 6 }
-            : effectiveMapCountry === "CH"
-              ? { center: [46.8182, 8.2275], zoom: 7 }
-              : effectiveMapCountry === "BE"
-                ? { center: [50.5039, 4.4699], zoom: 7 }
-                : initialView;
+    // Cadrage carte selon le domaine (gainable.ma = MA) ou le pays de l'IP détecté (tous les pays proposés)
+    const effectiveMapCountry = isMaroc ? "MA" : geoCountry;
+    const activeView = effectiveMapCountry
+        ? getCountryMapView(effectiveMapCountry, initialView)
+        : initialView;
 
     const t = isMaroc
         ? (language === "ar" ? GAINABLE_MA_I18N.ar.home : GAINABLE_MA_I18N.fr.home)
@@ -748,6 +743,7 @@ function SearchPageContent({ initialExperts, initialView }: { initialExperts: an
                                     setSelectedBatiments([]);
                                     setLocationFilter("");
                                     setCountryFilter("");
+                                    setSearchCoords(undefined);
                                 }}
                                 className="p-2 text-slate-400 hover:text-[#D59B2B] hover:bg-slate-50 rounded-md transition-colors"
                             >
