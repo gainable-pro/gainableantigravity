@@ -13,16 +13,30 @@ export async function generateMetadata(): Promise<Metadata> {
   const isMaroc = brand.country === "MA";
 
   const title = isMaroc
-    ? "Climatisation Gainable & VRV au Maroc | Devis & Installateurs CVC Vérifiés"
+    ? "Installation Climatisation, Gainable & VRV au Maroc | Sociétés CVC Vérifiées"
     : "Installateur Climatisation Réversible & PAC | Devis & Artisans RGE";
 
   const description = isMaroc
-    ? "Trouvez un installateur qualifié en climatisation gainable invisible, VRV/DRV et Inverter au Maroc (Casablanca, Rabat, Marrakech, Tanger). Devis direct en Dirhams sans commission."
+    ? "Trouvez une société de climatisation et un installateur CVC vérifié au Maroc (Casablanca, Rabat, Marrakech, Tanger, Agadir) : climatisation gainable, VRV/DRV, Inverter et entretien. Devis direct en Dirhams."
     : "Trouvez un installateur qualifié en climatisation réversible, pompe à chaleur air-air & gainable invisible. Comparez les devis des meilleurs frigoristes et artisans CVC certifiés.";
 
   return {
     title,
     description,
+    ...(isMaroc
+      ? {
+          keywords: [
+            "installation climatisation Maroc",
+            "société de climatisation Maroc",
+            "entreprise climatisation Maroc",
+            "installateur climatisation Maroc",
+            "climatisation gainable Maroc",
+            "climatisation VRV Maroc",
+            "entretien climatisation Maroc",
+            "entreprise CVC Maroc",
+          ],
+        }
+      : {}),
     alternates: {
       canonical: `${brand.baseUrl}/climatisation`,
     },
@@ -41,13 +55,16 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ClimatisationPage() {
   const headerList = await headers();
   const brand = resolveGainableBrand(headerList.get("x-forwarded-host") || headerList.get("host"));
+  const isMaroc = brand.country === "MA";
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "name": `${brand.siteName} - Climatisation`,
+    "name": `${brand.siteName} - Climatisation & CVC`,
     "url": `${brand.baseUrl}/climatisation`,
-    "description": "La plateforme de référence pour la climatisation réversible, gainable, VRV et l'efficacité énergétique.",
+    "description": isMaroc
+      ? "Annuaire des sociétés de climatisation, installateurs CVC, gainable et VRV vérifiés au Maroc."
+      : "La plateforme de référence pour la climatisation réversible, gainable, VRV et l'efficacité énergétique.",
     "potentialAction": {
       "@type": "SearchAction",
       "target": `${brand.baseUrl}/trouver-installateur?q={search_term_string}`,
@@ -69,10 +86,17 @@ export default async function ClimatisationPage() {
 
         <div className="container relative z-10 mx-auto text-center px-4">
           <h1 className="text-3xl md:text-5xl lg:text-6xl font-normal text-[#1F2D3D] mb-6 tracking-wide leading-tight uppercase font-montserrat">
-            TROUVEZ VOTRE INSTALLATEUR DE<br />CLIMATISATION REVERSIBLE & GAINABLE
+            {isMaroc ? (
+              <>SOCIÉTÉS D&apos;INSTALLATION DE CLIMATISATION<br />GAINABLE, VRV &amp; CVC AU MAROC</>
+            ) : (
+              <>TROUVEZ VOTRE INSTALLATEUR DE<br />CLIMATISATION REVERSIBLE &amp; GAINABLE</>
+            )}
           </h1>
           <h2 className="text-lg md:text-xl text-[#1F2D3D] mb-10 max-w-4xl mx-auto font-light font-montserrat leading-relaxed">
-            <span className="text-[#D59B2B] font-bold">La plateforme de référence</span> qui sélectionne les meilleurs artisans et experts certifiés RGE pour vos devis.
+            <span className="text-[#D59B2B] font-bold">La plateforme de référence</span>{" "}
+            {isMaroc
+              ? "qui sélectionne les sociétés de climatisation, frigoristes et bureaux d'études CVC vérifiés au Maroc."
+              : "qui sélectionne les meilleurs artisans et experts certifiés RGE pour vos devis."}
           </h2>
 
           <div className="mt-8 flex flex-col items-center gap-4">
@@ -83,7 +107,7 @@ export default async function ClimatisationPage() {
             </Link>
             <Link href="/inscription">
               <Button size="lg" className="bg-[#1F2D3D] hover:bg-[#2c3e50] text-white font-bold px-12 py-8 rounded-full text-lg shadow-2xl transform hover:scale-105 transition-transform w-full sm:w-auto">
-                Devenir membre Expert Gainable.fr
+                Devenir membre Expert {brand.siteName}
               </Button>
             </Link>
           </div>

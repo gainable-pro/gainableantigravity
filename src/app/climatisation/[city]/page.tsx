@@ -151,21 +151,43 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const canonicalUrl = `${siteDomain}/climatisation/${city.slug}`;
 
     if (moroccoProfile) {
-        const cleanMaTitle = moroccoProfile.metaTitle.replace(/\s*\|\s*Gainable\.(fr|ma)\s*$/i, '').trim();
+        const rawMaTitle = moroccoProfile.metaTitle.replace(/\s*\|\s*Gainable\.(fr|ma)\s*$/i, '').trim();
+        const hasActionIntent = /(installat|soci[eé]t[eé]|entreprise|pose)/i.test(rawMaTitle);
+        const commercialMaTitle = hasActionIntent
+            ? rawMaTitle
+            : /^Climatisation\s+/i.test(rawMaTitle) && rawMaTitle.length <= 52
+              ? rawMaTitle.replace(/^Climatisation\s+/i, 'Installation Climatisation ')
+              : `Installation Climatisation & Gainable à ${city.name} : Sociétés CVC`;
+
+        const moroccoKeywords = [
+            `installation climatisation ${city.name}`,
+            `société de climatisation ${city.name}`,
+            `entreprise climatisation ${city.name}`,
+            `installateur climatisation ${city.name}`,
+            `climatisation gainable ${city.name}`,
+            `climatisation VRV ${city.name}`,
+            `entretien climatisation ${city.name}`,
+            `entreprise CVC ${city.name}`,
+            `bureau d'étude CVC ${city.name}`,
+            `devis climatisation ${city.name} Maroc`,
+        ];
+
         return {
             title: {
-                absolute: `${cleanMaTitle} | Gainable.ma`,
+                absolute: `${commercialMaTitle} | Gainable.ma`,
             },
             description: moroccoProfile.metaDesc,
+            keywords: moroccoKeywords,
             robots: robotsDirective,
             alternates: {
                 canonical: canonicalUrl,
             },
             openGraph: {
-                title: `${cleanMaTitle} | Gainable.ma`,
+                title: `${commercialMaTitle} | Gainable.ma`,
                 description: moroccoProfile.metaDesc,
                 url: canonicalUrl,
                 siteName: 'Gainable.ma',
+                locale: 'fr_MA',
                 type: 'website',
                 images: [moroccoProfile.imageHero || '/gainable-fr-climatisation-villa-residentiel.png'],
             }
@@ -316,10 +338,10 @@ export default async function CityPage({ params }: PageProps) {
     // ** SPINTAX ENGINE FOR UNIQUE TEXT (100% TERRITORY-ACCURATE) **
     const zipSuffix = (!isInternational && city.zip && /^\d{4,5}$/.test(city.zip)) ? ` (${city.zip})` : '';
     const heroH1 = pick(seed, isMorocco ? [
-        `Climatisation Gainable & VRV \n<span class="text-[#D59B2B]">à ${city.name}</span>`,
-        `Installation Climatisation Réversible \n<span class="text-[#D59B2B]">à ${city.name}</span>`,
-        `Spécialistes CVC & Climatisation \n<span class="text-[#D59B2B]">à ${city.name}</span>`,
-        `Votre Génie Climatique & Gainable \n<span class="text-[#D59B2B]">à ${city.name}</span>`
+        `Installation Climatisation & Gainable \n<span class="text-[#D59B2B]">à ${city.name}</span>`,
+        `Installateur Climatisation Gainable & VRV \n<span class="text-[#D59B2B]">à ${city.name}</span>`,
+        `Sociétés de Climatisation & Experts CVC \n<span class="text-[#D59B2B]">à ${city.name}</span>`,
+        `Entreprises de Climatisation & Gainable \n<span class="text-[#D59B2B]">à ${city.name}</span>`
     ] : isTropical ? [
         `Climatisation Gainable & Inverter \n<span class="text-[#D59B2B]">à ${city.name}${zipSuffix}</span>`,
         `Installation de Climatisation \n<span class="text-[#D59B2B]">à ${city.name}</span>`,
@@ -475,7 +497,12 @@ export default async function CityPage({ params }: PageProps) {
         "@graph": [
             {
                 "@type": "Service",
-                "name": `Installation Climatisation Gainable à ${city.name}`,
+                "name": isMorocco
+                    ? `Installation Climatisation, Gainable & Sociétés CVC à ${city.name}`
+                    : `Installation Climatisation Gainable à ${city.name}`,
+                "serviceType": isMorocco
+                    ? "Installation de climatisation, climatisation gainable, systèmes VRV/DRV, entretien CVC"
+                    : "Installation et entretien de climatisation gainable et pompe à chaleur",
                 "provider": {
                     "@type": "Organization",
                     "name": isMorocco ? "Gainable.ma" : "Gainable.fr",
@@ -489,7 +516,9 @@ export default async function CityPage({ params }: PageProps) {
                         "name": territory.countryIso
                     }
                 },
-                "description": `Mise en relation avec des installateurs vérifiés pour l'étude, la pose et l'entretien de climatisation gainable à ${city.name}.`
+                "description": isMorocco
+                    ? `Mise en relation directe avec des sociétés de climatisation, frigoristes et bureaux d'études CVC vérifiés pour l'installation et l'entretien de climatisation gainable et VRV à ${city.name}.`
+                    : `Mise en relation avec des installateurs vérifiés pour l'étude, la pose et l'entretien de climatisation gainable à ${city.name}.`
             },
             {
                 "@type": "BreadcrumbList",
@@ -654,7 +683,11 @@ export default async function CityPage({ params }: PageProps) {
                 <section className="py-16 bg-white border-b border-slate-100">
                     <div className="container mx-auto px-6 max-w-6xl">
                         <div className="text-center mb-12">
-                            <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4">Installateurs recommandés autour de {city.name}</h2>
+                            <h2 className="text-3xl font-bold text-[#1F2D3D] mb-4">
+                                {isMorocco
+                                    ? `Sociétés de climatisation & installateurs CVC autour de ${city.name}`
+                                    : `Installateurs recommandés autour de ${city.name}`}
+                            </h2>
                             <p className="text-slate-500">Entreprises CVC vérifiées sélectionnées pour leur proximité géographique.</p>
                         </div>
                         <div className="grid md:grid-cols-3 gap-8">

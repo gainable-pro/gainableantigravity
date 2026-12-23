@@ -69,16 +69,28 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const baseUrl = isMoroccoRegion ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
 
     const title = isMoroccoRegion
-        ? `Installateurs Climatisation Gainable & VRV en ${regionName} | Gainable.ma`
+        ? `Sociétés de Climatisation & Installateurs CVC en ${regionName} | Gainable.ma`
         : `Trouvez votre Installateur Climatisation & Pompe à Chaleur en ${regionName}`;
 
     const description = isMoroccoRegion
-        ? `Trouvez les meilleurs frigoristes et entreprises CVC certifiées en région ${regionName}. Devis gratuit en Dirhams pour villas, riads et locaux tertiaires.`
+        ? `Comparez les sociétés de climatisation, frigoristes et bureaux d'études CVC vérifiés en région ${regionName}. Installation climatisation gainable, VRV et devis gratuit en Dirhams (MAD).`
         : `Comparez les meilleurs artisans et installateurs RGE certifiés Gainable pour votre projet de climatisation ou de chauffage en ${regionName}. Obtenez un devis local gratuit.`;
 
     return {
         title: isMoroccoRegion ? { absolute: title } : title,
         description,
+        ...(isMoroccoRegion
+            ? {
+                  keywords: [
+                      `société de climatisation ${regionName}`,
+                      `installation climatisation ${regionName}`,
+                      `installateur climatisation ${regionName}`,
+                      `climatisation gainable ${regionName}`,
+                      `entreprise CVC ${regionName}`,
+                      `climatisation VRV ${regionName}`,
+                  ],
+              }
+            : {}),
         alternates: {
             canonical: `${baseUrl}/trouver-installateur/${regionSlug}`,
         }

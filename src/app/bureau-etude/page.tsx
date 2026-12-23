@@ -8,22 +8,34 @@ import { headers } from 'next/headers';
 
 export async function generateMetadata(): Promise<Metadata> {
     const headerList = await headers();
-    const host = (headerList.get('host') || '').toLowerCase();
+    const host = (headerList.get('x-forwarded-host') || headerList.get('host') || '').toLowerCase();
     const isMorocco = host.includes('gainable.ma');
     const baseUrl = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
     const siteName = isMorocco ? 'Gainable.ma' : 'Gainable.fr';
 
     const title = isMorocco
-        ? "Bureau d’étude CVC & thermique : climatisation & VRV Maroc | Gainable.ma"
+        ? "Bureau d’Étude CVC & Thermique au Maroc : Climatisation, Gainable & VRV | Gainable.ma"
         : "Bureau d’étude CVC & thermique : climatisation gainable | Gainable.fr";
 
     const description = isMorocco
-        ? "Trouvez un bureau d’étude CVC et thermique pour vos projets de climatisation gainable, VRV et tertiaire au Maroc (études d'exécution, bilans thermiques)."
+        ? "Trouvez un bureau d’étude CVC, fluides et thermique au Maroc pour vos projets de climatisation gainable, VRV/DRV, hôtellerie et tertiaire (bilans thermiques, RTCM, études d'exécution)."
         : "Trouvez un bureau d’étude CVC et thermique pour vos projets de climatisation gainable, tertiaire ou résidentiel (RE2020, rénovation) avec Gainable.fr.";
 
     return {
-        title,
+        title: isMorocco ? { absolute: title } : title,
         description,
+        ...(isMorocco
+            ? {
+                  keywords: [
+                      "bureau d'étude CVC Maroc",
+                      "bureau d'étude thermique Maroc",
+                      "bureau d'étude climatisation Maroc",
+                      "ingénierie fluides CVC Maroc",
+                      "dimensionnement climatisation VRV Maroc",
+                      "bilan thermique RTCM Maroc",
+                  ],
+              }
+            : {}),
         openGraph: {
             title,
             description,
@@ -41,24 +53,33 @@ export async function generateMetadata(): Promise<Metadata> {
             canonical: `${baseUrl}/bureau-etude`,
             languages: {
                 'fr-MA': 'https://www.gainable.ma/bureau-etude',
-                'ar-MA': 'https://www.gainable.ma/bureau-etude?lang=ar',
                 'fr-FR': 'https://www.gainable.fr/bureau-etude',
             }
         }
     };
 }
 
-export default function BureauEtudePage() {
+export default async function BureauEtudePage() {
+    const headerList = await headers();
+    const host = (headerList.get('x-forwarded-host') || headerList.get('host') || '').toLowerCase();
+    const isMorocco = host.includes('gainable.ma');
+    const baseUrl = isMorocco ? 'https://www.gainable.ma' : 'https://www.gainable.fr';
+    const siteName = isMorocco ? 'Gainable.ma' : 'Gainable.fr';
+
     // JSON-LD for SEO
     const jsonLd = {
         "@context": "https://schema.org",
         "@type": "EngineeringService",
-        "name": "Bureau d'Étude Thermique Gainable.fr",
-        "description": "Études thermiques RE2020, dimensionnement CVC et audit énergétique.",
-        "url": "https://gainable.fr/bureau-etude",
-        "logo": "https://gainable.fr/gainable-fr-logo-officiel-climatisation.png",
-        "areaServed": "FR",
-        "knowsAbout": ["Climatisation", "Chauffage", "RE2020", "Audit Énergétique"]
+        "name": `Bureau d'Étude CVC & Thermique ${siteName}`,
+        "description": isMorocco
+            ? "Études thermiques RTCM, dimensionnement CVC, climatisation gainable, VRV/DRV et ingénierie des fluides au Maroc."
+            : "Études thermiques RE2020, dimensionnement CVC et audit énergétique.",
+        "url": `${baseUrl}/bureau-etude`,
+        "logo": `${baseUrl}/gainable-fr-logo-officiel-climatisation.png`,
+        "areaServed": isMorocco ? "MA" : "FR",
+        "knowsAbout": isMorocco
+            ? ["Climatisation Gainable", "VRV / DRV", "Ingénierie CVC", "RTCM Maroc", "Traitement d'Air"]
+            : ["Climatisation", "Chauffage", "RE2020", "Audit Énergétique"]
     };
 
     return (
