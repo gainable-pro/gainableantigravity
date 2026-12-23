@@ -7,7 +7,7 @@ import { MapPin, ShieldCheck, Award, Globe2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ItemListJsonLd } from '@/components/seo/JsonLd';
 import { HomeFaqAccordion } from '@/components/features/home-faq-accordion';
-import { resolveGainableBrand } from '@/lib/seo-directory';
+import { isSearchOrAiCrawler, resolveGainableBrand } from '@/lib/seo-directory';
 import { getCountryMapView, normalizeExpertCountryIso } from '@/lib/geo-sort';
 
 async function getRequestBrand() {
@@ -130,27 +130,33 @@ export default async function SearchPage({
     const resolvedParams = searchParams ? await searchParams : {};
     const h = await headers();
     const host = h.get('x-forwarded-host') || h.get('host') || '';
+    const userAgent = h.get('user-agent') || '';
+    const isCrawler = isSearchOrAiCrawler(userAgent);
     const brand = resolveGainableBrand(host);
     const isMaroc = brand.country === 'MA';
 
     const testCountryParam = typeof resolvedParams.testCountry === 'string' ? resolvedParams.testCountry : '';
     const rawIpCountry = h.get('x-vercel-ip-country') || h.get('cf-ipcountry') || '';
+    const defaultDomainCountry = isMaroc ? 'MA' : brand.country || 'FR';
+
+    // Search & AI crawlers (Googlebot, OAI-SearchBot, PerplexityBot, Claude-SearchBot, Bingbot)
+    // crawl from US datacenters: never treat their US IP as an American visitor on gainable.fr/gainable.ma
     const detectedCountry = testCountryParam
         ? normalizeExpertCountryIso(testCountryParam)
-        : rawIpCountry
-          ? normalizeExpertCountryIso(rawIpCountry)
-          : isMaroc
-            ? 'MA'
-            : brand.country || 'FR';
+        : isCrawler
+          ? defaultDomainCountry
+          : rawIpCountry
+            ? normalizeExpertCountryIso(rawIpCountry)
+            : defaultDomainCountry;
 
-    // gainable.ma stays dedicated to Morocco unless explicit testCountry is passed; gainable.fr follows visitor IP country
+    // gainable.ma stays dedicated to Morocco unless explicit testCountry is passed; gainable.fr follows human visitor IP country
     const effectiveIpCountry = isMaroc && !testCountryParam ? 'MA' : detectedCountry;
 
     const testLat = typeof resolvedParams.testLat === 'string' ? parseFloat(resolvedParams.testLat) : undefined;
     const testLng = typeof resolvedParams.testLng === 'string' ? parseFloat(resolvedParams.testLng) : undefined;
-    const hdrLat = h.get('x-vercel-ip-latitude') ? parseFloat(h.get('x-vercel-ip-latitude')!) : undefined;
-    const hdrLng = h.get('x-vercel-ip-longitude') ? parseFloat(h.get('x-vercel-ip-longitude')!) : undefined;
-    const useIpCoords = Boolean(testLat && testLng) || !isMaroc || detectedCountry === 'MA';
+    const hdrLat = !isCrawler && h.get('x-vercel-ip-latitude') ? parseFloat(h.get('x-vercel-ip-latitude')!) : undefined;
+    const hdrLng = !isCrawler && h.get('x-vercel-ip-longitude') ? parseFloat(h.get('x-vercel-ip-longitude')!) : undefined;
+    const useIpCoords = Boolean(testLat && testLng) || (!isCrawler && (!isMaroc || detectedCountry === 'MA'));
     const ipLat = useIpCoords ? (Number.isFinite(testLat) ? testLat : hdrLat) : undefined;
     const ipLng = useIpCoords ? (Number.isFinite(testLng) ? testLng : hdrLng) : undefined;
 
@@ -163,11 +169,35 @@ export default async function SearchPage({
         ipLng: Number.isFinite(ipLng) ? ipLng : undefined,
     });
 
-    const domainFilteredExperts = isMaroc
-        ? allExperts.filter((e) => /^(ma|maroc|morocco)$/i.test(String(e.country || '').trim()))
-        : allExperts.filter((e) => !/^(ma|maroc|morocco)$/i.test(String(e.country || '').trim()));
+    const coreGainableFrIsos = new Set(['FR', 'BE', 'CH', 'LU']);
 
-    const expertsForDomain = domainFilteredExperts.length > 0 ? domainFilteredExperts : allExperts;
+    // Schema.org ItemList on gainable.fr must strictly feature francophone FR/BE/CH/LU experts
+    // (never DuctedExpert-canonical US/AE/SA/QA/DE/ES/IT/FI profiles)
+    const schemaExperts = isMaroc
+        ? allExperts.filter((e) => normalizeExpertCountryIso(e.country) === 'MA')
+        : [
+              ...allExperts.filter((e) => normalizeExpertCountryIso(e.country) === 'FR'),
+              ...allExperts.filter((e) => {
+                  const iso = normalizeExpertCountryIso(e.country);
+                  return iso !== 'FR' && coreGainableFrIsos.has(iso);
+              }),
+          ];
+
+    // Keep initial SSR HTML ~75% lighter (~190 KB instead of 765 KB) and 100% semantically French/Francophone
+    // for crawlers and FR/BE/CH visitors, while preserving instant local country cards when a human visits from abroad
+    const domainFilteredExperts = isMaroc
+        ? allExperts.filter((e) => {
+              const iso = normalizeExpertCountryIso(e.country);
+              return iso === 'MA' || (Boolean(testCountryParam) && iso === effectiveIpCountry);
+          })
+        : allExperts.filter((e) => {
+              const iso = normalizeExpertCountryIso(e.country);
+              if (iso === 'MA') return false;
+              if (coreGainableFrIsos.has(iso)) return true;
+              return !coreGainableFrIsos.has(effectiveIpCountry) && iso === effectiveIpCountry;
+          });
+
+    const expertsForDomain = domainFilteredExperts.length > 0 ? domainFilteredExperts : schemaExperts;
 
     // Lean client payload: strip unused long-form descriptions & street addresses so initial HTML stays < 150 KB
     const clientExperts = expertsForDomain.map((exp) => ({
@@ -251,7 +281,7 @@ export default async function SearchPage({
                 }
                 baseUrl={brand.baseUrl}
                 defaultCountry={isMaroc ? 'MA' : 'FR'}
-                items={expertsForDomain.slice(0, 12).map((expert) => ({
+                items={(schemaExperts.length > 0 ? schemaExperts : expertsForDomain).slice(0, 12).map((expert) => ({
                     name: expert.name,
                     slug: expert.slug,
                     city: expert.city,

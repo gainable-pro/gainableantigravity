@@ -46,15 +46,31 @@ export function normalizeCountryIso(raw?: string | null, fallback: string = 'FR'
   if (v === 'ma' || v.includes('maroc') || v.includes('morocco')) return 'MA';
   if (v === 'ch' || v.includes('suisse') || v.includes('switzerland') || v.includes('schweiz')) return 'CH';
   if (v === 'be' || v.includes('belgique') || v.includes('belgium') || v.includes('belgi')) return 'BE';
-  if (v === 'ca' || v.includes('canada')) return 'CA';
+  if (v === 'ca' || v.includes('canada') || v.includes('quebec') || v.includes('québec')) return 'CA';
+  if (v === 'us' || v === 'usa' || v.includes('united states') || v.includes('états-unis') || v.includes('etats-unis')) return 'US';
+  if (v === 'au' || v.includes('australia') || v.includes('australie')) return 'AU';
+  if (v === 'sa' || v.includes('saudi') || v.includes('arabie saoudite')) return 'SA';
+  if (v === 'ae' || v === 'uae' || v.includes('emirates') || v.includes('émirats') || v.includes('emirats') || v.includes('dubai')) return 'AE';
+  if (v === 'qa' || v.includes('qatar')) return 'QA';
   if (v === 'lu' || v.includes('luxembourg')) return 'LU';
   if (v === 'de' || v.includes('germany') || v.includes('deutschland') || v.includes('allemagne')) return 'DE';
   if (v === 'es' || v.includes('spain') || v.includes('espagne') || v.includes('espa')) return 'ES';
   if (v === 'it' || v.includes('italy') || v.includes('italie') || v.includes('italia')) return 'IT';
   if (v === 'fi' || v.includes('finland') || v.includes('finlande') || v.includes('suomi')) return 'FI';
-  if (v === 'gb' || v === 'uk' || v.includes('united kingdom') || v.includes('royaume-uni')) return 'GB';
+  if (v === 'gb' || v === 'uk' || v.includes('united kingdom') || v.includes('royaume-uni') || v.includes('england')) return 'GB';
+  if (v === 'pt' || v.includes('portugal')) return 'PT';
+  if (v === 'nl' || v.includes('netherlands') || v.includes('pays-bas')) return 'NL';
+  if (v === 'at' || v.includes('austria') || v.includes('autriche')) return 'AT';
   if (v.length === 2) return v.toUpperCase();
   return fallback;
+}
+
+const CRAWLER_UA_REGEX =
+  /googlebot|google-inspectiontool|google-extended|googleother|storebot-google|apis-google|mediapartners-google|adsbot|bingbot|msnbot|adidxbot|oai-searchbot|chatgpt-user|gptbot|perplexitybot|perplexity-user|claudebot|claude-searchbot|claude-user|applebot|duckduckbot|slurp|yandex|baiduspider|facebookexternalhit|linkedinbot|twitterbot|whatsapp|telegrambot|discordbot|lighthouse|pagespeed|gtmetrix|ahrefsbot|semrushbot|dotbot|mj12bot|petalbot|bytespider|ccbot|bot\b|crawl|spider|headlesschrome/i;
+
+export function isSearchOrAiCrawler(userAgent?: string | null): boolean {
+  if (!userAgent) return false;
+  return CRAWLER_UA_REGEX.test(userAgent);
 }
 
 export function resolveGainableBrand(host?: string | null, fallbackCountry?: string | null): SiteBrandConfig {
@@ -89,6 +105,15 @@ export function formatE164Phone(rawPhone?: string | null, countryIso: string = '
     FI: '+358',
     GB: '+44',
     LU: '+352',
+    US: '+1',
+    CA: '+1',
+    AU: '+61',
+    AE: '+971',
+    SA: '+966',
+    QA: '+974',
+    PT: '+351',
+    NL: '+31',
+    AT: '+43',
   };
   const prefix = dialByCountry[countryIso] || '+33';
   if (cleaned.startsWith('0')) {

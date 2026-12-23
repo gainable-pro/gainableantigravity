@@ -142,7 +142,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
         const isDuctedExpertCanonical =
             expert.slug.startsWith("hvac-") ||
-            ["ES", "IT", "DE", "GB", "FI", "US", "AE", "SA", "QA"].includes(countryIso);
+            ["ES", "IT", "DE", "GB", "FI", "US", "AU", "AE", "SA", "QA"].includes(countryIso);
         const ductedLocale =
             countryIso === "ES"
                 ? "es"

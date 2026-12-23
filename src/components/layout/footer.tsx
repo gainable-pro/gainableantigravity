@@ -168,7 +168,7 @@ export function Footer() {
                             Accès Professionnels
                         </Link>
                         <span className="text-slate-700" aria-hidden="true">·</span>
-                        <Link href="/commercial/login" className="hover:text-slate-300 transition-colors">
+                        <Link href="/commercial/login" rel="nofollow" className="hover:text-slate-300 transition-colors">
                             Accès Commercial
                         </Link>
                     </div>

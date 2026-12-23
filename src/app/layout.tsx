@@ -52,11 +52,6 @@ export async function generateMetadata(): Promise<Metadata> {
     description: defaultDescription,
     alternates: {
       canonical: "./",
-      languages: {
-        "fr-FR": "https://www.gainable.fr/",
-        "fr-MA": "https://www.gainable.ma/",
-        "x-default": "https://www.gainable.fr/",
-      },
     },
     openGraph: {
       type: "website",

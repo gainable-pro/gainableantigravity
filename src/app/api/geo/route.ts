@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { normalizeExpertCountryIso } from "@/lib/geo-sort";
+import { isSearchOrAiCrawler } from "@/lib/seo-directory";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +8,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const host = (request.headers.get("host") || "").toLowerCase();
     const isMoroccoHost = host.includes("gainable.ma");
+    const isCrawler = isSearchOrAiCrawler(request.headers.get("user-agent"));
+    const defaultHostCountry = isMoroccoHost ? "MA" : "FR";
 
     const rawIpCountry =
         request.headers.get("x-vercel-ip-country") ||
@@ -15,17 +18,17 @@ export async function GET(request: Request) {
     const testCountry = searchParams.get("testCountry");
     const ipCountry = testCountry
         ? normalizeExpertCountryIso(testCountry)
-        : rawIpCountry
-          ? normalizeExpertCountryIso(rawIpCountry)
-          : isMoroccoHost
-            ? "MA"
-            : "FR";
+        : isCrawler
+          ? defaultHostCountry
+          : rawIpCountry
+            ? normalizeExpertCountryIso(rawIpCountry)
+            : defaultHostCountry;
 
-    // On gainable.ma, default primary country to MA even if previewed from abroad; on gainable.fr, strictly follow visitor IP
+    // On gainable.ma, default primary country to MA even if previewed from abroad; crawlers always get host country
     const effectiveCountry = isMoroccoHost && !testCountry ? "MA" : ipCountry;
 
-    const latStr = request.headers.get("x-vercel-ip-latitude");
-    const lngStr = request.headers.get("x-vercel-ip-longitude");
+    const latStr = isCrawler ? null : request.headers.get("x-vercel-ip-latitude");
+    const lngStr = isCrawler ? null : request.headers.get("x-vercel-ip-longitude");
     const testLat = searchParams.get("testLat");
     const testLng = searchParams.get("testLng");
 
