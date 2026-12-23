@@ -51,11 +51,32 @@ export function Footer() {
                         <span className="text-xl font-bold text-white tracking-tight block">
                             {siteTitle}
                         </span>
-                        <p className="text-sm text-slate-400 leading-relaxed">
+                            <p className="text-sm text-slate-400 leading-relaxed">
                             {isMaroc
                                 ? "La plateforme marocaine de référence dédiée aux installateurs de climatisation gainable, VRV/DRV et bureaux d'études CVC."
                                 : "La plateforme de référence dédiée aux installateurs certifiés en climatisation gainable, pompes à chaleur et génie climatique."}
                         </p>
+                        {!isMaroc && (
+                            <div className="flex items-center gap-4 pt-1 text-xs font-semibold">
+                                <a
+                                    href="https://www.youtube.com/@gainablefr"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-slate-300 hover:text-[#D59B2B] transition-colors"
+                                >
+                                    YouTube @gainablefr
+                                </a>
+                                <span className="text-slate-700" aria-hidden="true">•</span>
+                                <a
+                                    href="https://www.linkedin.com/company/gainable-fr"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-slate-300 hover:text-[#D59B2B] transition-colors"
+                                >
+                                    LinkedIn
+                                </a>
+                            </div>
+                        )}
                     </div>
 
                     {/* Annuaire & Ressources */}
@@ -69,6 +90,13 @@ export function Footer() {
                                     {isMaroc ? "Annuaire Installateurs CVC Maroc" : "Annuaire Installateurs RGE"}
                                 </Link>
                             </li>
+                            {!isMaroc && (
+                                <li>
+                                    <Link href="/guides" className="text-slate-200 font-medium hover:text-[#D59B2B] transition-colors">
+                                        Guides &amp; Budget Gainable
+                                    </Link>
+                                </li>
+                            )}
                             {!isMaroc && (
                                 <li>
                                     <Link href="/materiel" className="hover:text-[#D59B2B] transition-colors">

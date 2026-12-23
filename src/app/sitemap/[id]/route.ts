@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma, withDbRetry } from '@/lib/prisma';
 import { DEDUPED_ALL_CITIES, shouldIndexCityPage } from '@/lib/local-seo-engine';
 import { slugify } from '@/lib/utils';
+import { AEO_GUIDES } from '@/data/aeo-guides';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,6 +72,8 @@ export async function GET(
             '/pourquoi-gainable',
             '/faq-visibilite-referencement',
             '/labels',
+            ...(isMoroccoHost ? [] : ['/guides']),
+            ...(isMoroccoHost ? [] : AEO_GUIDES.map((g) => `/guides/${g.slug}`)),
             ...(isMoroccoHost ? [] : ['/materiel']),
             ...(isMoroccoHost ? [] : ['/articles']),
             '/plan-du-site',
@@ -78,7 +81,17 @@ export async function GET(
         ];
 
         for (const route of staticRoutes) {
-            pushUrl(route, STABLE_RELEASE_LASTMOD, 'weekly', route === '' ? '1.0' : '0.8');
+            const prio =
+                route === ''
+                    ? '1.0'
+                    : route === '/guides' || route.startsWith('/guides/')
+                      ? '0.92'
+                      : '0.8';
+            const lastmod =
+                route === '/guides' || route.startsWith('/guides/')
+                    ? '2026-12-23'
+                    : STABLE_RELEASE_LASTMOD;
+            pushUrl(route, lastmod, 'weekly', prio);
         }
 
         // 2. Active real professionals (excluding fake self-profile /pro/gainable-fr & system accounts)

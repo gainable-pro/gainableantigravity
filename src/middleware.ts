@@ -60,6 +60,7 @@ const MOROCCO_REGION_SLUGS = new Set([
 ]);
 
 const MOROCCO_410_PREFIXES = [
+    '/guides',
     '/materiel',
     '/diagnostic-immobilier',
     '/articles',

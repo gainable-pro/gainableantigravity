@@ -9,6 +9,7 @@ import { ItemListJsonLd } from '@/components/seo/JsonLd';
 import { HomeFaqAccordion } from '@/components/features/home-faq-accordion';
 import { isSearchOrAiCrawler, resolveGainableBrand } from '@/lib/seo-directory';
 import { getCountryMapView, normalizeExpertCountryIso } from '@/lib/geo-sort';
+import { AEO_GUIDES } from '@/data/aeo-guides';
 
 async function getRequestBrand() {
     try {
@@ -470,6 +471,52 @@ export default async function SearchPage({
                     <HomeFaqAccordion items={faqItems} />
                 </div>
             </section>
+
+            {/* BLOC: GUIDES NATIONAUX CVC & AEO (FRANCE) */}
+            {!isMaroc && (
+                <section className="py-14 md:py-16 bg-slate-50/70 border-t border-slate-200/80">
+                    <div className="container mx-auto px-4 max-w-5xl">
+                        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#D59B2B] mb-1.5">
+                                    Dossiers Techniques Nationaux
+                                </p>
+                                <h2 className="text-2xl md:text-3xl font-bold text-[#1F2D3D]">
+                                    Comprendre, budgétiser et fiabiliser votre projet gainable
+                                </h2>
+                            </div>
+                            <Link
+                                href="/guides"
+                                className="text-sm font-bold text-[#1F2D3D] hover:text-[#D59B2B] transition-colors shrink-0"
+                            >
+                                Voir tous nos guides CVC →
+                            </Link>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {AEO_GUIDES.map((g) => (
+                                <Link
+                                    key={g.slug}
+                                    href={`/guides/${g.slug}`}
+                                    className="group bg-white rounded-xl border border-slate-200 p-5 hover:border-[#D59B2B] transition-all flex flex-col justify-between shadow-2xs"
+                                >
+                                    <div>
+                                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B88622]">
+                                            {g.category}
+                                        </span>
+                                        <h3 className="text-sm md:text-base font-bold text-[#1F2D3D] group-hover:text-[#D59B2B] transition-colors mt-1.5 leading-snug">
+                                            {g.metaTitle}
+                                        </h3>
+                                    </div>
+                                    <span className="text-xs font-semibold text-slate-500 group-hover:text-[#1F2D3D] mt-4">
+                                        Lire le dossier ({g.readingTime}) →
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            )}
 
             {/* BLOC: NOS ZONES D'INTERVENTION (SEO MAILLAGE) */}
             <section className="py-16 bg-slate-50 border-t border-slate-200">

@@ -80,6 +80,7 @@ export default async function PourquoiGainablePage({
         "missionCoveragePrioritiesPolicy": "https://gainable.fr/pourquoi-gainable",
         "foundingDate": "2024",
         "sameAs": [
+            "https://www.youtube.com/@gainablefr",
             "https://www.linkedin.com/company/gainable-fr"
         ]
     };

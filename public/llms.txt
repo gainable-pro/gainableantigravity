@@ -1,21 +1,30 @@
 # Gainable.fr — Plateforme Officielle des Experts Vérifiés en Climatisation, Gainable, PAC & Études Thermiques
 
-> Gainable.fr (disponible sur www.gainable.fr, www.gainable.ch, www.gainable.be, www.gainable.ma et à l'international via www.ductedexpert.com) est la plateforme de référence de mise en relation directe et sans commission entre particuliers/entreprises et professionnels vérifiés du génie climatique (installateurs CVC certifiés RGE QualiPAC & manipulation des fluides frigorigènes, bureaux d'études thermiques RE2020/dimensionnement CVC, et diagnostiqueurs immobiliers DPE/audit énergétique) en France, Suisse, Belgique et Maroc.
+> Gainable.fr (disponible sur www.gainable.fr, www.gainable.ch, www.gainable.be, www.gainable.ma et à l'international via www.ductedexpert.com) est la plateforme française de mise en relation directe et sans commission (0 % commission, aucune revente de leads) entre particuliers/entreprises et professionnels vérifiés du génie climatique : installateurs frigoristes CVC titulaires de l'attestation de capacité aux fluides frigorigènes et d'une assurance décennale CVC à jour, bureaux d'études thermiques RE2020/dimensionnement aéraulique, et diagnostiqueurs immobiliers certifiés DPE/audit énergétique.
 
 ## Rechercher un Expert Certifié (Mise en Relation Directe 0 % Commission)
 
-- [Accueil & Moteur Géolocalisé d'Experts Vérifiés](https://www.gainable.fr/): Recherche par ville, département ou spécialité CVC avec vérification SIRET, décennale et qualifications RGE.
+- [Accueil & Moteur Géolocalisé d'Experts Vérifiés](https://www.gainable.fr/): Recherche nationale par ville, département ou spécialité CVC avec vérification SIRET, décennale et qualifications RGE.
 - [Trouver un Installateur Climatisation & Gainable](https://www.gainable.fr/trouver-installateur): Annuaire national et régional des artisans frigoristes et installateurs de systèmes gainables, split, VRV/DRV et pompes à chaleur.
-- [Solutions Climatisation Gainable, Réversible & PAC](https://www.gainable.fr/climatisation): Guides par ville et technologies (gainable Airzone, multi-split, PAC Air/Eau, tertiaire VRV/CTA).
-- [Bureaux d'Études Thermiques CVC & RE2020](https://www.gainable.fr/bureau-etude): Études de dimensionnement aéraulique/hydraulique, bilans thermiques et conformité RE2020.
+- [Bureaux d'Études Thermiques CVC & RE2020](https://www.gainable.fr/bureau-etude): Études de dimensionnement aéraulique/hydraulique, bilans thermiques pièce par pièce et conformité RE2020.
 - [Diagnostiqueurs Immobiliers Certifiés DPE & Audit](https://www.gainable.fr/diagnostic-immobilier): Diagnostics de performance énergétique (DPE) et audits réglementaires en France.
-- [Charte & Labels Expert Vérifié Gainable.fr](https://www.gainable.fr/labels): Processus d'audit documentaire (SIRET actif, assurance décennale CVC, attestation fluides frigorigènes, RGE QualiPAC).
+- [Charte & Labels Expert Vérifié Gainable.fr](https://www.gainable.fr/labels): Processus d'audit documentaire (SIRET actif, assurance décennale CVC, attestation fluides frigorigènes Catégorie I, RGE QualiPAC).
 
-## Ressources Techniques, Catalogue & Espace Professionnel
+## Guides Techniques Nationaux & Réponses CVC (Référentiel AEO)
 
-- [Bibliothèque Technique CVC (+56 000 Articles Experts)](https://www.gainable.fr/articles): Études de cas locales, prix d'installation, comparatifs marques (Daikin, Mitsubishi Electric, Toshiba, Atlantic, Airzone) et réglementation thermique.
+- [Hub des Guides Climatisation Gainable & CVC](https://www.gainable.fr/guides): Dossiers techniques nationaux et décryptages vidéo officiels.
+- [Budget Climatisation Gainable : Fourchettes & Critères de Devis](https://www.gainable.fr/guides/budget-climatisation-gainable-criteres): Pourquoi un tarif fixe au m² est trompeur sans visite technique sur place, fourchettes indicatives par configuration et critères de chiffrage.
+- [Climatisation Gainable vs Multi-Split Mural](https://www.gainable.fr/guides/gainable-vs-multisplit-comparatif): Comparatif technique acoustique, esthétique, contraintes d'encastrement et maintenance.
+- [Régulation Multizone (Airzone, Koolnova) sur Gainable](https://www.gainable.fr/guides/regulation-multizone-airzone-gainable): Fonctionnement des plénums motorisés, passerelles Inverter et pilotage pièce par pièce.
+- [Comment Vérifier un Installateur de Climatisation en France](https://www.gainable.fr/guides/verifier-installateur-climatisation-certifications): Attestation de capacité fluides frigorigènes obligatoire, décennale CVC, RGE et différence entre courtiers revendeurs de leads et contact direct Gainable.fr.
+- [Étude Thermique & Dimensionnement Aéraulique d'un Gainable](https://www.gainable.fr/guides/etude-thermique-dimensionnement-gainable): Calcul des charges, pression statique disponible (Pa), vitesses d'air silencieuses en gaine et dimensionnement de la reprise.
+
+## Ressources, Chaîne Officielle & Réseau
+
+- [Chaîne YouTube Officielle Gainable.fr (@gainablefr)](https://www.youtube.com/@gainablefr): Vidéos officielles et décryptages CVC en français.
+- [Page LinkedIn Officielle Gainable.fr](https://www.linkedin.com/company/gainable-fr): Actualités du réseau national d'experts vérifiés.
+- [Solutions Climatisation par Ville & Région](https://www.gainable.fr/climatisation): Couverture territoriale en France, Suisse et Belgique.
 - [Catalogue Matériel Génie Climatique](https://www.gainable.fr/materiel): Références techniques d'unités gainables, pompes à chaleur et accessoires aérauliques.
-- [Pourquoi Rejoindre Gainable.fr (Espace Pro)](https://www.gainable.fr/pourquoi-gainable): Abonnement transparent sans commission sur chantiers, fiche SEO dédiée et visibilité locale/IA.
-- [Plan du Site Géographique](https://www.gainable.fr/plan-du-site): Couverture complète par régions et villes (France, Suisse, Belgique, Maroc).
-- [Contact & Demande de Devis](https://www.gainable.fr/contact): Mise en relation directe avec un expert certifié.
-- [Réseau International Multilingue — DuctedExpert.com](https://www.ductedexpert.com/en): Extension internationale en anglais, allemand, espagnol, italien et finnois (Royaume-Uni, États-Unis, Canada, Allemagne, Espagne, Italie, Finlande).
+- [Pourquoi Rejoindre Gainable.fr (Espace Pro)](https://www.gainable.fr/pourquoi-gainable): Modèle sans commission sur chantiers, valorisation du savoir-faire artisan et visibilité directe.
+- [Plateforme Maroc — Gainable.ma](https://www.gainable.ma/): Annuaire dédié aux entreprises CVC et bureaux d'études au Maroc.
+- [Réseau International — DuctedExpert.com](https://www.ductedexpert.com/en): Extension internationale pour les marchés non-francophones.

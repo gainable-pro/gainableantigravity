@@ -64,6 +64,8 @@ export function OrganizationJsonLd({ country, host }: OrganizationJsonLdProps = 
       'https://www.gainable.fr',
       'https://www.gainable.ma',
       'https://www.ductedexpert.com',
+      'https://www.youtube.com/@gainablefr',
+      'https://www.linkedin.com/company/gainable-fr',
     ],
   };
 
