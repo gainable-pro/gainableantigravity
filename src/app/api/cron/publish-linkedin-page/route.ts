@@ -109,6 +109,7 @@ export async function GET(req: Request) {
         const webhookUrl = process.env.MAKE_LINKEDIN_PAGE_WEBHOOK_URL?.trim() || DEFAULT_MAKE_WEBHOOK_URL;
         const webhookSecret = process.env.MAKE_LINKEDIN_PAGE_WEBHOOK_SECRET?.trim() || DEFAULT_MAKE_WEBHOOK_SECRET;
         const title = extractCleanTitle(duePost.content);
+        const mediaType = /\.mp4(\?|$)/i.test(duePost.imageUrl || "") ? "video" : "image";
 
         try {
             const resp = await fetch(webhookUrl, {
@@ -116,6 +117,7 @@ export async function GET(req: Request) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     secret: webhookSecret,
+                    mediaType,
                     title,
                     altText: `${title} - Gainable.fr La plateforme des experts`,
                     caption: duePost.content,

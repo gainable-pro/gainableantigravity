@@ -19,7 +19,7 @@
         },
         {
             "path": "/api/cron/publish-linkedin-page",
-            "schedule": "5 8,9 * * 1-4"
+            "schedule": "5 8,9 * * 1-5"
         }
     ]
 }
