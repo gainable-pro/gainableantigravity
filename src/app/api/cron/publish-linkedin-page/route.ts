@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCronOrAdmin } from "@/lib/cron-auth";
+import { sendSocialPostNotificationEmail } from "@/lib/social-post-notification";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -109,7 +110,7 @@ export async function GET(req: Request) {
         const webhookUrl = process.env.MAKE_LINKEDIN_PAGE_WEBHOOK_URL?.trim() || DEFAULT_MAKE_WEBHOOK_URL;
         const webhookSecret = process.env.MAKE_LINKEDIN_PAGE_WEBHOOK_SECRET?.trim() || DEFAULT_MAKE_WEBHOOK_SECRET;
         const title = extractCleanTitle(duePost.content);
-        const mediaType = /\.mp4(\?|$)/i.test(duePost.imageUrl || "") ? "video" : "image";
+        const mediaType: "image" | "video" = /\.mp4(\?|$)/i.test(duePost.imageUrl || "") ? "video" : "image";
 
         try {
             const resp = await fetch(webhookUrl, {
@@ -128,16 +129,35 @@ export async function GET(req: Request) {
             });
 
             const bodyText = await resp.text();
+            const makeConfirmedOk = resp.ok && bodyText.includes('"ok":true');
 
-            if (!resp.ok) {
+            if (!makeConfirmedOk) {
+                const errDetail = !resp.ok
+                    ? `Make webhook HTTP ${resp.status}: ${bodyText.slice(0, 240)}`
+                    : `Scénario Make en pause ou réponse incomplète (réponse reçue : "${bodyText.slice(0, 160)}"). Vérifiez le scénario Make #10404420 et la connexion Facebook/LinkedIn.`;
+
                 await prisma.scheduledPost.update({
                     where: { id: duePost.id },
-                    data: { status: "PENDING" },
+                    data: { status: "FAILED" },
                 });
+
+                await sendSocialPostNotificationEmail({
+                    brand: "GAINABLE",
+                    ok: false,
+                    postId: duePost.id,
+                    title,
+                    caption: duePost.content,
+                    imageUrl: duePost.imageUrl,
+                    mediaType,
+                    scheduledAt: duePost.scheduledAt,
+                    remainingPending: Math.max(0, pendingCount - 1),
+                    errorDetail: errDetail,
+                });
+
                 return NextResponse.json(
                     {
                         success: false,
-                        error: `Make webhook HTTP ${resp.status}: ${bodyText.slice(0, 200)}`,
+                        error: errDetail,
                         postId: duePost.id,
                     },
                     { status: 502 }
@@ -149,6 +169,19 @@ export async function GET(req: Request) {
                 data: { status: "PUBLISHED" },
             });
 
+            const remainingPending = Math.max(0, pendingCount - 1);
+            const emailRes = await sendSocialPostNotificationEmail({
+                brand: "GAINABLE",
+                ok: true,
+                postId: duePost.id,
+                title,
+                caption: duePost.content,
+                imageUrl: duePost.imageUrl,
+                mediaType,
+                scheduledAt: duePost.scheduledAt,
+                remainingPending,
+            });
+
             return NextResponse.json({
                 success: true,
                 published: true,
@@ -156,12 +189,25 @@ export async function GET(req: Request) {
                 title,
                 scheduledAt: duePost.scheduledAt,
                 makeResponse: bodyText.slice(0, 120),
-                remainingPending: Math.max(0, pendingCount - 1),
+                emailSent: emailRes.success,
+                remainingPending,
             });
-        } catch (dispatchErr) {
+        } catch (dispatchErr: any) {
             await prisma.scheduledPost.update({
                 where: { id: duePost.id },
                 data: { status: "PENDING" },
+            });
+            await sendSocialPostNotificationEmail({
+                brand: "GAINABLE",
+                ok: false,
+                postId: duePost.id,
+                title,
+                caption: duePost.content,
+                imageUrl: duePost.imageUrl,
+                mediaType,
+                scheduledAt: duePost.scheduledAt,
+                remainingPending: pendingCount,
+                errorDetail: `Erreur réseau avant exécution Make : ${dispatchErr?.message || String(dispatchErr)}`,
             });
             throw dispatchErr;
         }
