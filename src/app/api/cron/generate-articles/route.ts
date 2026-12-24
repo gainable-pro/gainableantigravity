@@ -8,10 +8,17 @@ import { CITIES_100 } from "@/data/cities-100";
 import { CITIES_EXTENDED } from "@/data/cities-extended";
 import { CITIES_MEDIUM } from "@/data/cities-medium";
 import { submitUrlsToIndexNow } from "@/lib/indexnow";
+import { haversineDistanceKm, normalizeExpertCountryIso } from "@/lib/geo-sort";
 
 export const dynamic = "force-dynamic";
 
 const ALL_CITIES = [...CITIES_100, ...CITIES_EXTENDED, ...CITIES_MEDIUM];
+const SYSTEM_EXPERT_SLUGS = [
+  "gainable-fr",
+  "redaction-gainable",
+  "gainable-redaction",
+  "bureau-etude-gainable",
+];
 
 const B2C_TOPICS = [
   "climatisation réversible",
@@ -77,24 +84,84 @@ export async function GET(req: Request) {
       // ==========================================
       console.log("[Cron Generate Articles] Generating B2C Client Article...");
     
-    // Find next untargeted city
+    // Load active French real experts (strictly excluding system accounts & non-FR countries)
+    const activeFrenchExperts = (
+      await prisma.expert.findMany({
+        where: {
+          status: "active",
+          slug: { notIn: SYSTEM_EXPERT_SLUGS },
+        },
+      })
+    ).filter((exp) => normalizeExpertCountryIso(exp.pays) === "FR");
+
+    const frenchCities = ALL_CITIES.filter((c) => !c.country || c.country === "FR");
+
+    // Helper: check if a city genuinely lies within an expert's real intervention zone (address/radius/department)
+    const findMatchingLocalExperts = (city: (typeof ALL_CITIES)[number]) => {
+      const cityLat = typeof (city as any).lat === "number" ? (city as any).lat : 0;
+      const cityLng = typeof (city as any).lng === "number" ? (city as any).lng : 0;
+      const hasCityCoords = cityLat !== 0 && cityLng !== 0;
+      const cityDept = (city.department || (city.zip || "").slice(0, 2)).trim();
+
+      return activeFrenchExperts.filter((exp) => {
+        const expCity = (exp.ville || "").trim().toLowerCase();
+        if (expCity && expCity === city.name.trim().toLowerCase()) return true;
+
+        const expLat = typeof exp.lat === "number" ? exp.lat : 0;
+        const expLng = typeof exp.lng === "number" ? exp.lng : 0;
+        const maxRadiusKm = Math.min(Math.max(exp.intervention_radius || 50, 25), 80);
+
+        if (hasCityCoords && expLat !== 0 && expLng !== 0) {
+          return haversineDistanceKm(cityLat, cityLng, expLat, expLng) <= maxRadiusKm;
+        }
+
+        const expDept = (exp.code_postal || "").trim().slice(0, 2);
+        return Boolean(cityDept && expDept && cityDept === expDept);
+      });
+    };
+
+    // Keep ONLY cities that actually belong to at least one registered local expert's zone (no blind national fallback!)
+    const coveredCandidates = frenchCities
+      .map((city) => ({ city, matchingExperts: findMatchingLocalExperts(city) }))
+      .filter((entry) => entry.matchingExperts.length > 0);
+
     const existingB2CArticles = await prisma.article.findMany({
-      where: { targetCity: { not: null } },
-      select: { targetCity: true }
+      where: {
+        targetCity: { not: null },
+        expert: { slug: { notIn: SYSTEM_EXPERT_SLUGS } },
+      },
+      select: { targetCity: true },
     });
     const targetedCities = new Set(
-      existingB2CArticles.map(a => a.targetCity).filter(Boolean) as string[]
+      existingB2CArticles.map((a) => a.targetCity).filter(Boolean) as string[]
     );
-    const untargetedCities = ALL_CITIES.filter(city => !targetedCities.has(city.name));
-    
-    const b2cCity = untargetedCities.length > 0
-      ? untargetedCities[0]
-      : ALL_CITIES[Math.floor(Math.random() * ALL_CITIES.length)];
+    const untargetedCovered = coveredCandidates.filter(
+      (entry) => !targetedCities.has(entry.city.name)
+    );
 
-    if (b2cCity) {
-      const citySeed = b2cCity.name.length + b2cCity.slug.length;
-      const themeIndex = citySeed % 3; // 0 = CVC, 1 = DPE, 2 = Bureau d'étude
-      const theme = themeIndex === 1 ? "dpe" : themeIndex === 2 ? "bureau_etude" : "cvc";
+    const chosenEntry =
+      untargetedCovered.length > 0
+        ? untargetedCovered[0]
+        : coveredCandidates.length > 0
+          ? coveredCandidates[Math.floor(Math.random() * coveredCandidates.length)]
+          : null;
+
+    const b2cCity = chosenEntry?.city || null;
+    const b2cExpert = chosenEntry
+      ? chosenEntry.matchingExperts[
+          Math.floor(Math.random() * chosenEntry.matchingExperts.length)
+        ]
+      : null;
+
+    if (b2cCity && b2cExpert) {
+      const citySeed = b2cCity.name.length + b2cCity.slug.length + b2cExpert.nom_entreprise.length;
+      // Match article topic strictly to the expert's actual registered trade
+      const theme =
+        b2cExpert.expert_type === "diagnostics_dpe"
+          ? "dpe"
+          : b2cExpert.expert_type === "bureau_detude"
+            ? "bureau_etude"
+            : "cvc";
 
       let b2cTopic = "";
       if (theme === "dpe") {
@@ -106,21 +173,7 @@ export async function GET(req: Request) {
       }
       const b2cKeyword = `${b2cTopic} à ${b2cCity.name}`;
 
-      // Resolve local expert or fallback
-      let b2cExpert = await prisma.expert.findFirst({
-        where: {
-          status: 'active',
-          OR: [
-            { ville: { contains: b2cCity.name, mode: 'insensitive' } },
-            { code_postal: { startsWith: b2cCity.department } }
-          ]
-        }
-      });
-      if (!b2cExpert) {
-        b2cExpert = await prisma.expert.findFirst({ where: { status: 'active' } });
-      }
-
-      if (b2cExpert) {
+      {
         const b2cPrompt = `
         Tu es un rédacteur et ingénieur thermicien senior rédigeant pour le portail Gainable.fr.
         Rédige un article de blog SEO B2C de qualité éditoriale exceptionnelle, complet et haut de gamme, ciblant les propriétaires de maisons.
@@ -153,7 +206,7 @@ export async function GET(req: Request) {
           - Mentionne des technologies spécifiques : la régulation par zone (comme le système Airzone avec registres motorisés et thermostats individuels), la discrétion sonore (niveaux de pression acoustique inférieurs à 20-22 dB(A) pour les unités intérieures), et l'intégration esthétique (plénums de soufflage, grilles de diffusion linéaires ou à double déflexion intégrées dans les faux-plafonds).
           - Fais référence à des constructeurs reconnus (Daikin, Mitsubishi Electric, Toshiba) et à leurs gammes adaptées aux combles ou faux-plafonds.
           - Mentionne les garanties indispensables : l'assurance décennale, la certification RGE QualiPAC, l'attestation de capacité de manipulation des fluides frigorigènes.
-          - CONVICTION TARIFATION RÉELLE (CRITIQUE) : Pour tout chiffrage ou mention de tarif d'une climatisation gainable (système réversible encastré), le coût d'une installation complète de qualité (matériel, gaines, plénums, grilles, régulation multizone type Airzone et main d'œuvre) se situe obligatoirement dans une fourchette de 10 000 € à 20 000 € minimum selon la puissance et le nombre de zones. Interdiction absolue de citer des prix bas erronés comme 3 000 €, 5 000 € ou 8 000 € pour du gainable complet (ces petits budgets correspondent à des mono-splits muraux simples). Rappelle que le gainable de qualité exige un budget de départ de 10 000 € minimum.
+          - CONVICTION TARIFATION RÉELLE (CRITIQUE) : Ne donne jamais de prix fixe trompeur au m². Pour toute mention de budget d'une climatisation gainable complète (matériel, gaines, plénums, grilles, régulation multizone type Airzone et main d'œuvre), évoque uniquement une fourchette large indicative (10 000 € à 20 000 €+ selon la configuration du bâti, la puissance et le nombre de zones) en précisant systématiquement qu'aucun devis sérieux n'est possible sans visite technique et bilan thermique sur place par l'artisan. Interdiction absolue de citer des prix d'appel irréalistes comme 3 000 € ou 5 000 € (qui correspondent à de simples mono-splits muraux).
         `}
         
         - ORIENTATION ACQUISITION & CONVERSION (CRITIQUE) : Cet article doit être fortement orienté vers la conversion et l'acquisition de prospects qualifiés. Intègre de manière naturelle et convaincante dans le texte des appels à l'action (CTA) clairs (par exemple : demander une étude thermique gratuite, faire une simulation d'aides CEE/MaPrimeRénov', faire estimer son DPE ou solliciter un diagnostic immobilier complet auprès des partenaires agréés de la plateforme). Insiste sur les bénéfices financiers et de confort pour inciter le lecteur à utiliser le service de mise en relation de Gainable.fr.
@@ -344,15 +397,13 @@ export async function GET(req: Request) {
       // ==========================================
       console.log("[Cron Generate Articles] Generating B2B Pro/Artisan Article...");
 
-    // Resolve the platform expert (gainable-fr)
+    // Resolve the platform expert (gainable-fr) — never fall back to a real customer artisan profile
     let b2bExpert = await prisma.expert.findFirst({
       where: { slug: "gainable-fr" }
     });
     if (!b2bExpert) {
       b2bExpert = await prisma.expert.findFirst({
-        where: { slug: { contains: "gainable" } }
-      }) || await prisma.expert.findFirst({
-        where: { status: 'active' }
+        where: { slug: { in: SYSTEM_EXPERT_SLUGS } }
       });
     }
 
