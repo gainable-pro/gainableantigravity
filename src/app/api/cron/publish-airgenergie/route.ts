@@ -1,0 +1,171 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { verifyCronOrAdmin } from "@/lib/cron-auth";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const PLATFORM_KEY = "SOCIAL_AIRGENERGIE";
+const DEFAULT_MAKE_WEBHOOK_URL = "https://hook.eu2.make.com/cpw2t8dnuum1xnggy0hti0xrbt51gghh";
+const DEFAULT_MAKE_WEBHOOK_SECRET = "airgenergie_social_hook_2027_7a3d9e1b";
+
+function extractCleanTitle(caption: string): string {
+    const firstLine = (caption.split(/\r?\n/).find((l) => l.trim().length > 0) || "Air G Énergie - Votre confort, notre priorité")
+        .replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!firstLine) return "Air G Énergie - Votre confort, notre priorité";
+    return firstLine.length > 110 ? `${firstLine.slice(0, 107).trim()}...` : firstLine;
+}
+
+export async function GET(req: Request) {
+    if (!(await verifyCronOrAdmin(req))) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const dryRun = searchParams.get("dryRun") === "1" || searchParams.get("dryRun") === "true";
+
+    try {
+        const now = new Date();
+
+        const [pendingCount, publishedCount, nextUpcoming] = await Promise.all([
+            prisma.scheduledPost.count({
+                where: { platform: PLATFORM_KEY, status: "PENDING" },
+            }),
+            prisma.scheduledPost.count({
+                where: { platform: PLATFORM_KEY, status: "PUBLISHED" },
+            }),
+            prisma.scheduledPost.findFirst({
+                where: { platform: PLATFORM_KEY, status: "PENDING" },
+                orderBy: { scheduledAt: "asc" },
+            }),
+        ]);
+
+        if (dryRun) {
+            return NextResponse.json({
+                success: true,
+                dryRun: true,
+                now: now.toISOString(),
+                queue: {
+                    pendingCount,
+                    publishedCount,
+                    nextScheduledAt: nextUpcoming?.scheduledAt ?? null,
+                    nextId: nextUpcoming?.id ?? null,
+                    nextTitle: nextUpcoming ? extractCleanTitle(nextUpcoming.content) : null,
+                    nextImageUrl: nextUpcoming?.imageUrl ?? null,
+                },
+            });
+        }
+
+        // Recover any stuck PROCESSING lock older than 30 minutes
+        const staleLockCutoff = new Date(now.getTime() - 30 * 60 * 1000);
+        await prisma.scheduledPost.updateMany({
+            where: {
+                platform: PLATFORM_KEY,
+                status: "PROCESSING",
+                updatedAt: { lt: staleLockCutoff },
+            },
+            data: { status: "PENDING" },
+        });
+
+        // Take at most 1 due post per execution so LinkedIn & Facebook never receive bursts
+        const duePost = await prisma.scheduledPost.findFirst({
+            where: {
+                platform: PLATFORM_KEY,
+                status: "PENDING",
+                scheduledAt: { lte: now },
+            },
+            orderBy: { scheduledAt: "asc" },
+        });
+
+        if (!duePost) {
+            return NextResponse.json({
+                success: true,
+                published: false,
+                message: "No Air G Énergie post due at this time.",
+                queue: {
+                    pendingCount,
+                    publishedCount,
+                    nextScheduledAt: nextUpcoming?.scheduledAt ?? null,
+                },
+            });
+        }
+
+        const claim = await prisma.scheduledPost.updateMany({
+            where: { id: duePost.id, status: "PENDING" },
+            data: { status: "PROCESSING" },
+        });
+
+        if (claim.count === 0) {
+            return NextResponse.json({
+                success: true,
+                published: false,
+                message: "Post already claimed by another worker.",
+            });
+        }
+
+        const webhookUrl = process.env.MAKE_AIRGENERGIE_WEBHOOK_URL?.trim() || DEFAULT_MAKE_WEBHOOK_URL;
+        const webhookSecret = process.env.MAKE_AIRGENERGIE_WEBHOOK_SECRET?.trim() || DEFAULT_MAKE_WEBHOOK_SECRET;
+        const title = extractCleanTitle(duePost.content);
+        const mediaType = /\.mp4(\?|$)/i.test(duePost.imageUrl || "") ? "video" : "image";
+
+        try {
+            const resp = await fetch(webhookUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    secret: webhookSecret,
+                    mediaType,
+                    title,
+                    altText: `${title} - Air G Énergie Climatisation & Pompe à Chaleur`,
+                    caption: duePost.content,
+                    imageUrl: duePost.imageUrl,
+                    campaignName: "Calendrier B2C Automatisé Air G Énergie 2027",
+                    postId: duePost.id,
+                }),
+            });
+
+            const bodyText = await resp.text();
+
+            if (!resp.ok) {
+                await prisma.scheduledPost.update({
+                    where: { id: duePost.id },
+                    data: { status: "PENDING" },
+                });
+                return NextResponse.json(
+                    {
+                        success: false,
+                        error: `Make webhook HTTP ${resp.status}: ${bodyText.slice(0, 200)}`,
+                        postId: duePost.id,
+                    },
+                    { status: 502 }
+                );
+            }
+
+            await prisma.scheduledPost.update({
+                where: { id: duePost.id },
+                data: { status: "PUBLISHED" },
+            });
+
+            return NextResponse.json({
+                success: true,
+                published: true,
+                postId: duePost.id,
+                title,
+                scheduledAt: duePost.scheduledAt,
+                makeResponse: bodyText.slice(0, 120),
+                remainingPending: Math.max(0, pendingCount - 1),
+            });
+        } catch (dispatchErr) {
+            await prisma.scheduledPost.update({
+                where: { id: duePost.id },
+                data: { status: "PENDING" },
+            });
+            throw dispatchErr;
+        }
+    } catch (error) {
+        console.error("[Cron publish-airgenergie] Error:", error);
+        return NextResponse.json({ error: "Server Error" }, { status: 500 });
+    }
+}
