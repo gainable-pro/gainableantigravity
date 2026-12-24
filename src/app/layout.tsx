@@ -82,6 +82,9 @@ export async function generateMetadata(): Promise<Metadata> {
         "N7eNofZ3dnrFYXk25IIYUbpEIWQ3WacFoGn",
         "7CpozW1B0HyKKwPSynXwVeV6-y7CK65t7Lb6MpMINgE",
       ],
+      other: {
+        "business-profile-verification": "drTpiskX-K7zwRkEjpXMdUVhxtjWZzA0TsTPIt0bCFE",
+      },
     },
     robots: {
       index: true,
